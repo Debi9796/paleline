@@ -25,7 +25,7 @@ export class Peds {
   say(p, k, force) { const G = this.G; if (!force && (this.sub > 0 || p.cd > 0)) return; const a = SAY[k === 'talk' && p.loop ? 'walled' : k]; this.sub = 2.4; p.cd = 5; G.hud?.bark(p.h, a[Math.floor(Math.random() * a.length)], k === 'talk' ? 5 : 2.4); G.audio?.mutter(p.h.pos, p.h.female); }
   // Something loud: everyone near ducks for a moment with their hands over their heads, then runs, hides or freezes. Far away a few film it. The street needs a minute to forget
   scare(pos, r, kind) {
-    const gun = kind === 'gun'; if (gun) this.calm = 60;
+    this.G.mascots.scare(pos, r); const gun = kind === 'gun'; if (gun) this.calm = 60;
     for (const p of this.list) {
       if (p.far || !p.near || p.st === 'hit' || p.st === 'down' || p.st === 'limp' || p.st === 'door') continue; const h = p.h, dx = h.pos.x - pos.x, dz = h.pos.z - pos.z, d = Math.hypot(dx, dz); if (d > r || Math.abs(h.pos.y - pos.y) > 30) continue;
       p.fx = dx; p.fz = dz; if (p.st === 'flee' || p.st === 'hide' || p.st === 'duck') { if (p.st === 'flee') p.t = Math.min(p.t, 3); continue; } if (p.st === 'cower') { p.t = Math.min(p.t, 2); continue; } if (p.st === 'film' && gun && d > 20) continue;
