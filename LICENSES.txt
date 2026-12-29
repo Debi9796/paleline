@@ -1,0 +1,108 @@
+Paleline uses the following third-party work.
+
+== three.js r180
+The MIT License
+
+Copyright © 2010-2025 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+== Microsoft Rocketbox avatars and animations (character models, repainted, and some character clips)
+MIT License
+
+Copyright (c) Microsoft Corporation.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+== Mesh2Motion animation clips
+Released under Creative Commons CC0 1.0, public domain.
+
+== Archivo and Archivo Narrow (loaded from Google Fonts)
+SIL Open Font License 1.1.
+
+== Recorded sounds (assets/snd/a.txt and b.txt)
+Every recording below was released by its author under Creative Commons Zero (CC0 1.0), the public domain
+dedication: https://creativecommons.org/publicdomain/zero/1.0/ . No credit is required. It is given with thanks.
+All were cut, filtered, layered, levelled and encoded again for this game. Numbers are Freesound sound numbers
+(https://freesound.org/s/NUMBER/).
+
+Copied from the public repository github.com/Tonitee/fogtown, whose audio/CREDITS.md states the author and the CC0
+licence of each file:
+  Pistol, SMG and shotgun shots: Glock 19X by areniporgen (828786); Single Pistol Gunshot 2, 3 and 4.2 by
+    morganpurkis (371440, 385811, 391846); Shotgun Shot 01 by LilMati (405504)
+  Echoes and distant shots: Sniper Shot Echoey and Sniper Shot in Field 3 by qubodup (815476, 855608); Gun_Shot_87
+    by SignatureSoundsOrg (876006); Distant Gunshot by Resaural (541164)
+  Handling: Sig Sauer P229 slide rack by nikkolaus (442560); Handgun clip change by CoalescenceGames (812532);
+    Glock 17 Trigger Pull by qubodup (842748); Shotgun Shell Load by Bratish (500293); Shotgun Pump by Dentrabert
+    (673320); Gun draw holster by huddwink (239959); GUN HOLSTER by MTJohnson (426314); Brass bullet shell casing drop
+    onto concrete by GrayJoy (210102)
+  Footsteps: Footsteps on concrete by florianreichelt (459964); Footsteps on Old Concrete Slabs by SiriusS19YT (868548);
+    footsteps shoes walk road asphalt hard and hard floor stone by kyles (637556, 637555); Footsteps boots run on
+    asphalt by YannSauvin (777606); Hiking Boot Footsteps on Stone by Fission9 (521590); Footsteps stone floor by
+    HenKonen (757207); Footsteps on Wood Floor by mrh4hn (426620); Footsteps on Wooden Pier by sdavega (881591);
+    Footsteps, Tile, Male Tennis Shoes and Male Sneakers by SpliceSound (170501, 170506); Footsteps outdoors gravel
+    by jedg (505831)
+  Sliding, scuffing, clothes and blows: Drag Body Across Floor by craigsmith (481862); Dragging a body across a
+    concrete floor 2 by PostProdDog (578493); Jacket/Cloth Rustle 9 by brandondelehoy (494797); Punches/hits by
+    Wigglesworth (853588)
+  Vehicles: Car Interior, Driving on Highway, Wet Pavement by bmacphail (795866); tire-squeal by JeffPearson (850041);
+    Car Crash (with Glass) by magnuswaker (592388); Clank Car Crash Collision by qubodup (151624); Closing Car Door by
+    Woodylein (213563); Car Door Close 2 by AardsReal (842580); auto police car door open by kyles (637193); car door
+    opening5 by supersnd (260078); SFX_Car_Engine_Outside_Start by GiocoSound (401558); old car engine start and stop
+    by launemax (250009); Kickstand3 by RoofDog (78980); bicycle crash 5 by bouncyballblue (534161); old two tone horn
+    by SieuAmThanh (615566)
+  Glass: bottle beer glass drop fall smash by kyles (450780); Glass Bottle Breaking by IENBA (607910)
+
+Engines, copied from the public repository github.com/Jxstrr0/350Chev, whose sounds/CREDITS.md states the author and
+licence of each file. Only its CC0 files are used:
+  Car: 2004 Saturn Vue engine by tbsounddesigns (405322); Chevrolet Lacetti 1.4 by AlexanderChe (362942); Peugeot 308
+    by Nox_Sound (522221); Scion FR-S on a DynoJet by dezoris (183654)
+  Van: VW New Beetle TDI by Evilmikie (448217)
+  Bus and heavy vehicles: Semi-trailer truck idle and Mack semi pull-away by kyles (637916, 451935)
+  Motorbike: Ducati Panigale V4 exhaust by rsn267 (584116); BMW F800GS by brucehep (724080); Ferrari 360 Spider engine
+    by PritzProductions (241083), used for the high revs
+
+Copied from the public repository github.com/lavenderdotpet/cc0-public-domain-sounds (CC0 1.0, see its LICENSE):
+  75-cc0-breaking-falling-hit-sfx, 100-CC0-SFX, 100-cc0-sfx-2, 100-CC0-wood-metal-SFX, 30-cc0-sfx-loops and
+    40-cc0-water-splash-slime-sfx: glass, metal, wet steps, splashes, wet tyres, elevator and zipline
+  Impact Sounds and RPG Audio by Kenney (www.kenney.nl): carpet and grass steps, glass and metal hits, clothes, latches
+  Organic Wooshes by Abstraction (Ben Burnes, abstractionmusic.com): rushes of air
+
+The runners' arms (assets/arms): shape made from the base body and shape targets of MakeHuman (www.makehumancommunity.org,
+  public repository github.com/makehumancommunity/makehuman, folder makehuman/data), released by its authors under CC0 1.0.
+  None of MakeHuman's program code is used. Muscles, sleeves, wrist bands, skin pictures and materials are our own work
+  (tools/arms-build).
+
+PeerJS 1.5.5 (js/lib/peerjs.min.js), used for online play outside claude.ai: Copyright (c) 2015 Michelle Bu and Eric Zhang, MIT License (github.com/peers/peerjs).

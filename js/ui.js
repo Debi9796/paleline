@@ -1,0 +1,248 @@
+// Menus: title, missions, runner, settings, controls, pause. Plain DOM over the live city.
+import { PARTS, lookOf } from './wardrobe.js';
+import { SET } from './main.js';
+import { MODES, FULL, cleanName } from './race.js';
+import { COURSES } from './route.js';
+import { INVITE } from './net/link.js';
+const $ = (id) => document.getElementById(id);
+const RELOAD = 'Reload. An empty magazine drops to the ground, one with rounds left goes back into your pocket. An empty gun also reloads when you fire. With a full gun you turn it over and look at it', EARN = 'Finish objectives or fill the solar cell';
+const KEYBOARD = [
+  ['W A S D', 'Move. Hold W to build up to a sprint'], ['Mouse', 'Look. Left button fires or punches, right button aims'],
+  ['Space', 'Jump. At a car you vault over it, at a ledge you pull up'], ['Jump beside a wall', 'Wall run, two seconds at most'],
+  ['Shift or C', 'Slide. Tap just before landing for a clean roll'],
+  ['A ladder', 'Walk into it and you hold on. W and S climb, Space lets go backwards, Shift slides down. Ladders are the only way up a wall'],
+  ['Z', 'Dive, at any time. From the ground: over low walls or through a window into a roll. In the air: head first. On a ladder, wall or zipline it pushes you off'],
+  ['F', 'High in the air: open the wingsuit'], ['G', 'Open the parachute, with more than one floor of air below you. Press it again to cut it'], ['Space while gliding', 'Open the parachute'],
+  ['A launch pad', 'Step on it to fly up. Hold Space to reach the tallest roof'], ['Space with the jetpack', 'Hold it in the air to fly. The jetpack is one of three powers of a full solar cell'],
+  ['E', 'Zipline, talk, objective, and in or out of a parked car or taxi'], ['Elevators', 'Closed cabins. E calls one, the doors open, and E inside takes you up or down'],
+  ['Driving', 'W A S D drives and steers, Space is the handbrake. E beside a moving car or on its roof breaks in, and pulls a rider off a motorbike'], ['Motorbikes', 'Ride with E, get off with E. W A S D rides, brakes and steers. Space jumps clear and Z dives off, both with the speed you had'],
+  ['1 to 8 or wheel', 'The weapons you have found. X puts them away. You start with none: take them off gang members, or find one under a ray in the sky'],
+  ['Bare hands', 'Left button punches, the third in a row lands hard. Right button is your guard: raise it just before a punch arrives and it is a parry. Z steps aside when someone is close. Both slow down time'], ['R', RELOAD], ['More ammo', EARN],
+  ['Q', 'Turn around'], ['V', 'Body camera on or off. While driving: from behind or from the seat'], ['T', 'Hold to speed up the day'], ['M or Tab', 'Map'], ['H', 'This list'], ['P or Esc', 'Pause'],
+];
+const TOUCH = [
+  ['Left thumb', 'Drag to move. Push to the ring to sprint'], ['Push past the ring', 'Upward, then let go: you keep running. Touch the left side again to stop'],
+  ['Right thumb', 'Drag to look. Slow is exact, a quick swipe turns you round. It also works from a held button'],
+  ['Jump', 'Jump. At a car you vault over it, at a ledge you pull up'], ['Jump beside a wall', 'Wall run, two seconds at most'],
+  ['Slide or Roll', 'Slide on the ground. Tap it just before landing for a clean roll'],
+  ['A ladder', 'Walk into it and you hold on. The stick climbs, Let go drops you off backwards, Slide goes down fast. Ladders are the only way up a wall'],
+  ['Dive', 'Always there. From the ground: over low walls or through a window into a roll. In the air: head first. On a ladder, wall or zipline it pushes you off'], ['Wing', 'Shows high in the air: open the wingsuit'], ['Chute', 'Shows with more than one floor of air below you: open the parachute. Tap Cut to let it go'], ['Jump while gliding', 'Open the parachute'],
+  ['A launch pad', 'Step on it to fly up. Hold Jump to reach the tallest roof'], ['Jet', 'Jump turns into Jet with the jetpack, one of three powers of a full solar cell. Hold it in the air to fly'],
+  ['Use', 'Shows when it does something: zipline, talk, objective, parked car or taxi. Hold it when asked'], ['Elevators', 'Closed cabins. Use calls one, the doors open, and Use inside takes you up or down'],
+  ['Driving', 'Use beside a moving car or on its roof breaks in. The stick drives and steers. Brake is the handbrake, Get out stops and leaves the car'], ['Motorbikes', 'Ride with Use. The stick rides, brakes and steers. Jump jumps clear and Dive dives off, both with the speed you had'],
+  ['Punch or Fire', 'Punch with empty hands, fire with a gun. Hold it for the SMG'], ['Gun', 'Next gun, then empty hands. Hold it to put the gun away'], ['Aim or Guard', 'Tap to aim and again to stop, or hold it. With empty hands it is your guard: raise it just before a punch arrives and it is a parry, which slows down time. Dive steps aside when someone is close'], ['Weapons', 'You start with none: take them off gang members, or find one under a ray in the sky'],
+  ['Reload', RELOAD], ['More ammo', EARN],
+  ['Turn', 'Turn around'], ['Cam', 'Body camera on or off'], ['The clock', 'Hold it to speed up the day'], ['Map', 'Open and close the map'], ['Two bars', 'Pause'],
+];
+const GAMEPAD = [
+  ['Left stick', 'Move. Push it all the way to sprint'], ['Right stick', 'Look. Press it to turn around'], ['A or left bumper', 'Jump. At a car you vault over it, at a ledge you pull up'],
+  ['B or right bumper', 'Slide. Tap just before landing for a clean roll'], ['A ladder', 'Walk into it and you hold on. The stick climbs, A lets go backwards, B slides down'],
+  ['Press the left stick', 'Dive, at any time. Over low walls, through windows, off ladders, or head first in the air'], ['Y', 'High in the air: open the wingsuit. Then A opens the parachute'], ['X in the air', 'Open the parachute, with more than one floor of air below you. Press it again to cut it'], ['A launch pad', 'Step on it to fly up. Hold A to reach the tallest roof'], ['A with the jetpack', 'Hold it in the air to fly'],
+  ['X', 'Zipline, talk, objective, and in or out of a car'], ['Elevators', 'Closed cabins. X calls one, the doors open, and X inside takes you up or down'], ['Driving', 'Right trigger drives, left trigger brakes, the left stick steers, A is the handbrake. X beside a moving car or on its roof breaks in'], ['Motorbikes', 'Ride with X. The triggers and the left stick work as in a car. A jumps clear, and pressing the left stick dives off'],
+  ['Triggers', 'Right fires or punches, left aims. With empty hands left is your guard: raise it just before a punch arrives and it is a parry. Pressing the left stick steps aside when someone is close. You start without weapons: take them off gang members, or find one under a ray in the sky'], ['D-pad left and right', 'Change the gun'], ['D-pad down', RELOAD], ['More ammo', EARN], ['D-pad up', 'Body camera on or off'], ['View', 'Map'], ['Start', 'Pause'],
+];
+const LISTS = { key: ['Keyboard', KEYBOARD], pad: ['Gamepad', GAMEPAD], touch: ['Touch', TOUCH] };
+const pct = (v) => Math.round(v * 100) + '%';
+const SHOW = { sens: (v) => (+v).toFixed(2), fov: (v) => v + '°', motion: pct, bob: pct, blur: pct, vol: pct, music: pct };
+const LEVELS = { base: 'Simple', phone: 'Phone', low: 'Balanced', medium: 'Medium', high: 'High', ultra: 'Ultra' }, WEATHER = { auto: 'Changing', clear: 'Clear', fog: 'Fog', rain: 'Rain', storm: 'Storm', snow: 'Snow' }, HOUR = { auto: 'As it comes', dawn: 'Dawn', day: 'Day', dusk: 'Dusk', night: 'Night' };
+const time = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+// the three ways to play, each with its own scene behind the menu (stage.js)
+const KINDS = {
+  single: { name: 'Single Player', text: 'The whole city to yourself. Run it, take a job, or race five bots.', acts: [['free', 'Run the city'], ['races', 'Race the bots'], ['missions', 'Missions']] },
+  coop: { name: 'Co-Op', text: `Up to ${FULL} friends in one team, against three bots. You cannot hurt each other.`, acts: [['host', 'Open a room']], friends: true },
+  pvp: { name: 'PvP', text: `Up to ${FULL} armed runners, point 1 to point 4. Shoot a parachute and it is gone for ten seconds.`, acts: [['host', 'Open a room'], ['races', 'Practise on bots']], friends: true },
+};
+export class UI {
+  constructor(G) {
+    this.G = G; this.el = $('menu'); this.view = 'main'; this.kind = 'single'; this.shownAt = 0;
+    G.onPause = (k) => this.pauseKey(k);
+    G.onHelp = () => { this.pause(); this.list = ''; this.show('controls'); };
+    G.onUnlock = G.onBlur = () => this.pause();
+    G.onFree = (before) => G.hud.toast(before ? 'Click the view to capture the mouse again' : 'Mouse capture is blocked here. Move the mouse to look, and rest it near an edge to keep turning.', 6);
+    this.el.addEventListener('click', (e) => this.click(e));
+    this.el.addEventListener('input', (e) => this.input(e));
+    this.el.addEventListener('keydown', (e) => this.key(e));
+    // a drag that the menu cannot use must not pull the whole page along
+    this.el.addEventListener('touchstart', (e) => { this.fy = e.touches?.[0]?.clientY; }, { passive: true });
+    this.el.addEventListener('touchmove', (e) => {
+      const m = this.el, d = (e.touches?.[0]?.clientY ?? 0) - this.fy; if (e.cancelable === false || Math.abs(d) < 10 || /INPUT|SELECT/.test(e.target.tagName)) return;
+      if (d > 0 ? m.scrollTop <= 0 : m.scrollTop + m.clientHeight >= m.scrollHeight - 1) e.preventDefault();
+    }, { passive: false });
+    addEventListener('touchend', () => this.sound(), { capture: true, passive: true });
+    document.addEventListener('fullscreenchange', () => { const b = this.el.querySelector('[data-a="full"]'); if (b) b.textContent = this.fullName(); });
+  }
+  get open() { return !this.el.hidden; }
+
+  // ---- pages
+  show(v = 'main', focus = '') {
+    const G = this.G, playing = G.mode === 'play', from = this.view; this.view = v; this.shownAt = performance.now();
+    this.el.innerHTML = `<div class="panel ${v}">${this[v](playing)}</div>`; this.el.classList.toggle('dim', playing || (v !== 'main' && v !== 'clothes')); this.el.classList.toggle('see', v === 'clothes'); if (G.stage) G.stage.want = v === 'clothes' ? 'dress' : this.kind; if (G.stage && v !== 'clothes') G.stage.part = -1; this.el.hidden = false; this.el.scrollTop = 0;
+    const back = focus || (v === 'main' && from !== 'main' ? from : ''), t = (back && this.el.querySelector(`[data-a="${back}"]`)) || this.el.querySelector('.big') || this.el.querySelector('h2'); t?.focus?.({ preventScroll: true });
+  }
+  hide() { this.el.hidden = true; }
+  main(playing) {
+    const G = this.G, m = G.missions, b = (a, s) => `<button data-a="${a}">${s}</button>`, full = !document.fullscreenEnabled ? '' : b('full', this.fullName());
+    if (playing) return `<h2>Paused</h2>${m.cur ? `<p class="lead">${m.cur.name}: ${m.st?.text || ''}</p>` : ''}<nav><button class="big" data-a="resume">Resume</button>${G.race.hunt ? '' : b('respawn', 'Back to the last safe spot')}${G.race.on ? (G.race.online ? '' : b('restart', 'Restart race')) : m.cur ? b('restart', 'Restart mission') : ''}${G.race.on ? '' : b('races', 'Races') + b('missions', 'Missions')}${b('settings', 'Settings')}${b('controls', 'Controls')}${full}${b('quit', 'Main menu')}</nav>`;
+    const who = (k, n) => `<button data-a="${k}" aria-pressed="${G.sex === k}">${n}</button>`;
+    const k = KINDS[this.kind], links = (q) => q.map(([a, t], i) => `<button${i ? '' : ' class="big"'} data-a="${a}">${t}</button>`).join('');
+    if (G.race.online) return this.room();
+    return `<h1>Paleline</h1><div class="modes" role="group" aria-label="Mode">${Object.entries(KINDS).map(([id, q]) => `<button data-a="k:${id}" aria-pressed="${id === this.kind}">${q.name}</button>`).join('')}</div><p class="lead">${k.text}</p><nav class="acts">${links(k.acts)}</nav>${k.friends ? `<div class="who join"><input type="text" id="code" maxlength="5" size="6" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="Code" aria-label="Code of the room"><button data-a="join">Join</button><input type="text" data-n="name" maxlength="12" size="9" autocomplete="off" placeholder="Your name" aria-label="Your name" value="${cleanName(SET.name)}"></div>` : ''}<div class="who" role="group" aria-label="Runner">${who('isa', 'Isa')}${who('ren', 'Ren')}${b('clothes', 'Clothes')}</div><nav class="foot">${b('settings', 'Settings')}${b('controls', 'Controls')}${full}</nav>${this.G.gpuTip ? `<p class="note tip">${this.G.gpuTip}</p>` : ''}`;
+  }
+  // the runner, then one line for each part of the body: a step back or on through the things for it
+  clothes() {
+    const now = lookOf(SET.wear), who = (id, n) => `<button data-a="${id}" aria-pressed="${this.G.sex === id}">${n}</button>`; return `<h2 tabindex="-1">Clothes</h2><div class="who tabs" role="group" aria-label="Runner">${who('isa', 'Isa')}${who('ren', 'Ren')}</div><div class="parts">${PARTS.map(([part, ...list], i) => `<div role="group" aria-label="${part}"><span>${part}</span><button data-a="w:${i}-" aria-label="${part}: the one before">‹</button><b aria-live="polite">${list[now[i]]}</b><button data-a="w:${i}+" aria-label="${part}: the next one">›</button></div>`).join('')}</div>${BACK}`;
+  }
+  async wear(a) { const i = +a[0], w = [...lookOf(SET.wear)]; w[i] = (+w[i] + (a[1] === '+' ? 1 : 5)) % 6; this.G.stage.part = i; const go = this.G.dressUp(w.join('')); if (this.view === 'clothes') this.show('clothes', 'w:' + a); if (await go === false) this.note('These clothes could not be loaded. Check the connection and try again.'); }
+  missions() {
+    const m = this.G.missions, li = (q) => `<li><button data-a="m:${q.id}"><b>${q.name}</b><span>${q.brief}</span>${m.done[q.id] ? `<i>Done, best ${time(m.done[q.id])}</i>` : ''}</button></li>`;
+    return `<h2 tabindex="-1">Missions</h2><ol class="ms">${m.list.map(li).join('')}</ol>${BACK}`;
+  }
+  // ---- races, alone or in a room
+  races() {
+    const R = this.G.race;
+    return `<h2 tabindex="-1">Race the bots</h2><p class="lead">From point 1 in the street to point 4 inside a building, by way of point 2 or 3. You start without a weapon, and a parachute that is shot needs ten seconds.</p><ol class="ms">${COURSES.map((c, i) => `<li><button data-a="r:${i}"><b>${c.name}</b><span>${c.brief}</span></button></li>`).join('')}</ol>${BACK}`;
+  }
+  room() {
+    const R = this.G.race; if (!R.online) return this.main(false); const boss = R.boss, p = R.pick, opt = (a, L, on) => Object.entries(L).map(([k, v]) => `<button data-a="${a}:${k}" aria-pressed="${String(on) === k}">${v}</button>`).join('');
+    return `<h2 tabindex="-1">Room <span class="code">${R.code}</span></h2><p class="lead">Friends open this page, choose Co-Op or PvP and join with the code.${INVITE}</p><ol class="ms">${R.roll.map((q) => `<li><b>${q.name}${q.me ? ' (you)' : ''}</b>${q === R.host ? '<span>Chooses the race</span>' : ''}</li>`).join('')}</ol>${boss ? `${p.m === 'last' ? '' : `<h3>Course</h3><div class="who tabs">${opt('rc', COURSES.filter((c) => !c.last).map((c) => c.name), p.c)}</div>`}<h3>Mode</h3><div class="who tabs">${opt('rm', MODES, p.m)}</div><p class="note tight">${p.m === 'last' ? 'A race into the walled city. Then everyone hunts everyone, and the gang. Nobody comes back.' : p.m === 'coop' ? 'Three bots race against the team. You cannot hurt each other.' : 'Bots take the free places.'}</p><nav><button class="big" data-a="start">Start the race</button></nav>` : `<p class="note">Waiting for ${R.host?.name || 'the host'} to start.</p>`}<button class="lnk" data-a="exit">Leave the room</button>`;
+  }
+  result() {
+    const R = this.G.race, q = R.result; return `<h2 tabindex="-1">${q.win === null ? q.course : q.win ? 'Your team won' : 'The bots won'}</h2><ol class="ms rank">${q.rows.map((r) => `<li><b style="border-color:${r.color}">${r.name}${r.me ? ' (you)' : r.bot ? ' (bot)' : ''}</b><span>${r.t}</span></li>`).join('')}</ol><nav>${R.online ? '<button class="big" data-a="room">Back to the room</button>' : '<button class="big" data-a="again">Race again</button><button data-a="races">Other races</button>'}<button data-a="quit">Main menu</button></nav>`;
+  }
+  // from race.js: the room or the race has changed
+  roomChanged() { if (this.open && this.view === 'room') { const a = document.activeElement?.dataset?.a; this.show('room', a || ''); } }
+  raceOn() { this.play(); }
+  raceOver() { const G = this.G; G.input.live = false; G.input.unlock(); G.mode = 'menu'; G.stage.begin(); this.awake(false); this.show('result'); }
+  lost(why) { const G = this.G; if (G.mode === 'play') G.toMenu(); this.show('main'); this.note(why); }
+  async enter(code) { const G = this.G; if (this.busy) return; this.busy = true; this.note(code === undefined ? 'Opening a room' : 'Looking for the room', 6e4); try { if (await G.race.enter(code)) { $('note').hidden = true; this.show('room'); } } catch (e) { this.note(e.message, 2e4); } this.busy = false; }
+  controls() {
+    const now = this.G.input.touch ? 'touch' : this.G.input.device === 'pad' ? 'pad' : 'key', k = LISTS[this.list] ? this.list : now;
+    const tabs = Object.entries(LISTS).map(([n, [s]]) => `<button data-a="l:${n}" aria-pressed="${n === k}">${s}</button>`).join('');
+    return `<h2 tabindex="-1">Controls</h2><div class="who tabs" role="group" aria-label="Controls for">${tabs}</div><dl>${LISTS[k][1].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>${BACK}`;
+  }
+  settings() {
+    const range = (k, n, a, b, s) => `<label class="row"><span>${n}</span><input type="range" data-s="${k}" min="${a}" max="${b}" step="${s}" value="${SET[k]}"><output>${SHOW[k](SET[k])}</output></label>`;
+    const check = (k, n) => `<label class="row"><span>${n}</span><input type="checkbox" data-s="${k}" ${SET[k] ? 'checked' : ''}></label>`;
+    const pick = (k, n, L, on) => `<label class="row"><span>${n}</span><select data-s="${k}">${Object.entries(L).map(([v, s]) => `<option ${v === on ? 'selected' : ''} value="${v}">${s}</option>`).join('')}</select></label>`;
+    const own = this.G.best, L = own ? { auto: `Automatic: ${LEVELS[this.G.auto?.() ?? own]}`, ...LEVELS } : LEVELS;
+    return `<h2 tabindex="-1">Settings</h2>${pick('quality', 'Graphics', L, own && SET.by === 'auto' ? 'auto' : SET.quality)}<p class="note tight">Balanced suits graphics built into the processor. Medium and above need a separate graphics card.</p>${check('auto', 'Lower resolution to stay smooth')}${pick('weather', 'Weather', WEATHER, SET.weather)}${pick('hour', 'Time of day', HOUR, SET.hour)}<p class="note tight">For free running. The clock goes on from there, and missions set their own time.</p>${range('bob', 'Head bob', 0, 1, 0.05)}<p class="note tight">Lower head bob is easier on the stomach.</p>${range('motion', 'Camera motion', 0, 1, 0.05)}<p class="note tight">At zero it also turns off the tumble when you roll.</p>${range('sens', 'Look speed', 0.2, 3, 0.05)}${check('inv', 'Invert vertical look')}${range('fov', 'Field of view', 75, 115, 1)}${range('blur', 'Motion blur', 0, 1.5, 0.05)}${range('vol', 'Volume', 0, 1, 0.05)}${range('music', 'Music', 0, 1, 0.05)}${check('chase', 'Drive with the camera behind the vehicle')}${check('fps', 'Show frame rate')}${this.G.gpu ? `<p class="note">Drawn by ${this.G.gpu}.${this.G.gpuTip ? ' ' + this.G.gpuTip : ''}</p>` : ''}${BACK}`;
+  }
+
+  // ---- in and out of the game
+  pause() {
+    const G = this.G; if (G.mode !== 'play' || G.paused) return;
+    G.paused = true; G.input.live = false; G.input.unlock(); G.hud.map = false; this.awake(false); this.pausedAt = performance.now(); this.view = 'main'; this.show('main');
+  }
+  // Esc only ever steps back. It cannot resume, because the browser will not give the mouse back on that key
+  pauseKey(k) {
+    const G = this.G; if (G.mode === 'play' && !G.paused) { this.pause(); return; }
+    if (!this.open || performance.now() - (this.pausedAt || -1e9) < 250) return;
+    if (this.view === 'result') { this.G.toMenu(); this.show('main'); } else if (this.view !== 'main') this.show('main'); else if (k !== 'Escape' && G.mode === 'play') this.play();
+  }
+  play() {
+    const G = this.G; this.hide(); G.audio.start(); G.paused = false; G.input.live = true; G.input.release();
+    G.canvas.focus?.({ preventScroll: true }); G.input.capture(); if (G.input.touch || this.quiet) this.sound(); if (G.input.touch) { this.awake(true); this.sideways(); }
+  }
+  // ---- phones
+  // the page went to the background. The sound comes back with the next touch, never by itself
+  sleep() { const a = this.G.audio; this.pause(); a.mute(true); if (this.G.input.touch) { this.quiet = true; try { a.c?.suspend?.()?.catch?.(() => {}); } catch {} } }
+  wake() { if (!this.quiet) this.G.audio.mute(false); }
+  // browsers allow sound only from a touch that has ended, so each one checks
+  sound() { const a = this.G.audio; if (document.hidden || (!this.quiet && a.on && (!a.c || a.c.state === 'running'))) return; this.quiet = false; a.start(); a.mute(false); }
+  // keep the screen on while playing. Not every phone or page may do this, and that is fine
+  awake(on) {
+    if (!on) { try { this.lamp?.release?.()?.catch?.(() => {}); } catch {} this.lamp = null; return; }
+    try { navigator.wakeLock?.request?.('screen')?.then((l) => { if (this.G.paused || this.G.mode !== 'play') l.release?.(); else this.lamp = l; }, () => {}); } catch {}
+  }
+  // said once on each phone, after the opening title has gone
+  sideways() {
+    const up = () => innerHeight > innerWidth; if (this.told || !up()) return; this.told = true; try { if (localStorage.getItem('paleline.turn')) return; } catch {}
+    setTimeout(() => { const G = this.G; if (G.mode !== 'play' || G.paused || !up()) { this.told = false; return; } G.hud.toast('Turn the phone on its side for a wider view', 4); try { localStorage.setItem('paleline.turn', '1'); } catch {} }, 7000);
+  }
+  fullName() { return document.fullscreenElement ? 'Leave full screen' : 'Full screen'; }
+  async full() {
+    const d = document;
+    try { if (d.fullscreenElement) await d.exitFullscreen(); else { await d.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (this.G.input.touch) try { await screen.orientation.lock('landscape'); } catch {} } }
+    catch { this.note(this.G.input.touch ? 'Full screen is blocked here. The game still works.' : 'Full screen is blocked in this frame. Press F11 instead.'); }
+  }
+  note(s, ms = 6000) { const n = $('note'); n.textContent = s; n.hidden = false; clearTimeout(this.nt); this.nt = setTimeout(() => { n.hidden = true; }, ms); }
+  async runner(k) {
+    const G = this.G; if (this.busy || G.sex === k) return; this.busy = true; this.note(`Calling ${cap(k)}`);
+    try { await G.pickRunner(k); $('note').hidden = true; } catch (e) { console.error(e); this.note(`${cap(k)} could not be loaded. Check the connection and try again.`); }
+    this.busy = false; if (this.open && this.view === 'main' && G.mode === 'menu') this.show('main', k);
+  }
+
+  // ---- input
+  click(e) {
+    const b = e.target.closest?.('[data-a]'); if (!b) return;
+    // the second half of a double click must not press what has just appeared under the pointer
+    if (e.detail > 1 && performance.now() - this.shownAt < 450) return;
+    const a = b.dataset.a, G = this.G; G.audio.start(); G.audio.click(1.1);
+    if (this.busy && (a === 'free' || a.startsWith('m:'))) return;
+    if (a === 'free') { G.free(); this.play(); }
+    else if (a === 'resume') this.play();
+    else if (a === 'respawn') { G.respawn(); this.play(); }
+    else if (a === 'restart' && G.race.on) { G.race.start(); this.play(); }
+    else if (a.startsWith('r:')) { G.race.pick.c = +a.slice(2); G.race.start(); this.play(); }
+    else if (a === 'again' || a === 'start') { G.race.start(); this.play(); }
+    else if (a.startsWith('k:')) { this.kind = a.slice(2); this.show('main', a); }
+    else if (a === 'host') { G.race.pick.m = this.kind === 'coop' ? 'coop' : 'pvp'; this.enter(); } else if (a === 'join') this.enter($('code').value);
+    else if (a === 'exit') { G.race.leave(); this.show('main'); }
+    else if (a.startsWith('w:')) this.wear(a.slice(2)); else if (a.startsWith('rc:')) { G.race.pick.c = +a.slice(3); this.show('room', a); } else if (a.startsWith('rm:')) { G.race.pick.m = a.slice(3); this.show('room', a); }
+    else if (a === 'restart') { if (G.missions.cur) G.mission(G.missions.cur.id); this.play(); }
+    else if (a === 'quit') { G.paused = false; G.toMenu(); this.view = 'main'; this.show('main'); }
+    else if (a === 'back') this.show('main');
+    else if (a === 'full') this.full();
+    else if (a === 'isa' || a === 'ren') this.runner(a);
+    else if (a.startsWith('l:')) { this.list = a.slice(2); this.show('controls', a); }
+    else if (a.startsWith('m:')) { G.mission(a.slice(2)); this.play(); }
+    else { this.list = ''; this.show(a); }
+  }
+  input(e) {
+    const t = e.target, k = t.dataset.s, G = this.G; if (t.dataset.n) { SET.name = cleanName(t.value); G.save(); return; } if (!k) return;
+    const v = t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value, o = t.parentElement.querySelector('output');
+    if (k === 'quality') { SET.by = v === 'auto' ? 'auto' : 'you'; const q = v === 'auto' ? G.auto?.() ?? G.best : v; if (q !== SET.quality || q !== G.pipe.qn) G.pick ? G.pick(q) : G.setQuality(q); SET.quality = q; G.save(); return; }
+    SET[k] = v; if (o) o.textContent = SHOW[k](v);
+    if (k === 'weather') this.weather(); if (k === 'hour') G.setHour?.();
+    if (k === 'sens' || k === 'inv') G.input[k] = v;
+    if (k === 'vol') { G.audio.vol = v; G.audio.mute(false); }
+    if (k === 'music') G.audio.mus = v;
+    if (k === 'fps') G.hud.showFps = v;
+    if (k === 'auto' && !v) { G.pipe.scale = 1; G.pipe.size(G.pw, G.ph); G.pipe.reset = true; }
+    G.save();
+  }
+  // the sky follows at once. Changing weather is left to weather.js, which reads the setting itself
+  weather(now) { const w = this.G.wx, v = SET.weather; if (this.G.stage?.sky) { this.G.stage.sky.w = v === 'auto' ? 'clear' : v; return; } if (v !== 'auto') w?.set?.(v, now); else if (!now) w?.auto?.(); }
+  key(e) {
+    if (e.target.type === 'text') { if (e.key === 'Enter' && e.target.id === 'code') this.enter(e.target.value); if (e.key !== 'Escape') e.stopPropagation(); return; }
+    // holding Enter must not press one page after another
+    if (e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return; }
+    if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || this.view === 'controls' || e.target.tagName === 'SELECT') return;
+    e.preventDefault(); this.move(e.key === 'ArrowDown' ? 1 : -1);
+  }
+  move(n) {
+    const L = [...this.el.querySelectorAll('button, select, input')], i = L.indexOf(document.activeElement); if (!L.length) return;
+    L[i < 0 ? (n > 0 ? 0 : L.length - 1) : (i + n + L.length) % L.length].focus();
+  }
+  // left and right on a gamepad change the setting that has focus
+  nudge(n) {
+    const t = document.activeElement; if (!t?.dataset?.s) return this.move(n);
+    if (t.type === 'range') t[n > 0 ? 'stepUp' : 'stepDown'](t.dataset.s === 'fov' ? 5 : 2);
+    else if (t.tagName === 'SELECT') t.selectedIndex = Math.max(0, Math.min(t.options.length - 1, t.selectedIndex + n));
+    else return;
+    t.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  // menus from a gamepad. The game reads the pad itself while it is running
+  tick() {
+    if (!this.open || this.G.input.live) return; const g = this.G.input.padRead(); if (!g) return; const { a, hit } = g, y = Math.abs(a[1]) > 0.6 ? Math.sign(a[1]) : 0;
+    if (this.G.input.device === 'pad') this.el.classList.add('pad');
+    const list = this.view === 'controls'; if (list && (y || g.b[12] || g.b[13])) this.el.scrollTop += (y || (g.b[13] ? 1 : -1)) * 14;
+    else if (hit(13) || (y > 0 && !this.py)) this.move(1); else if (hit(12) || (y < 0 && !this.py)) this.move(-1);
+    this.py = y; if (hit(15)) this.nudge(1); if (hit(14)) this.nudge(-1);
+    if (hit(0)) { const t = document.activeElement; if (this.el.contains(t)) t.click(); }
+    else if (hit(1)) this.pauseKey('Escape'); else if (hit(9)) this.pauseKey('pad');
+  }
+}
+const BACK = '<button class="lnk" data-a="back">Back</button>';
