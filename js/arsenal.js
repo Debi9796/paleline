@@ -37,7 +37,7 @@ export class Arsenal {
     const l = m.v.length() * dt; _d.copy(m.v).normalize(); const h = G.phys.ray(m.p, _d, l, { pass: (q) => q.k === 'rail' }), f = m.t > 0.03 && G.foes.hit(m.p, _d, h ? h.t : l), s = f ? f.t : h ? h.t : l; m.p.addScaledVector(_d, f || h ? Math.max(0, s - 0.15) : l);
     m.m.quaternion.setFromUnitVectors(_p.set(0, 0, 1), _d); m.m.position.copy(m.p); if (F.rate('fly' + m.k, b.g ? 25 : 70, dt)) { F.smoke(m.p.x - _d.x * 0.3, m.p.y - _d.y * 0.3, m.p.z - _d.z * 0.3, 0, 0.2, 0, 1.3, 0.1, 0.6, [0.7, 0.7, 0.72], 0.4); if (!b.g) F.flash(m.p, 0.22, [1, 0.6, 0.25]); }
     // someone else's goes on until they say where it went off
-    if (f || h || m.t > 9 || m.p.y < -5) { const p = m.p.clone(); this.drop(m); if (m.mine) { this.blast(p, m.k, true); G.race.tell('b', '', [m.k, ...[p.x, p.y, p.z].map((q) => Math.round(q * 100) / 100)]); } } }
+    if (f || h || m.t > 9 || m.p.y < -5) { const p = m.p.clone(); /* to the centimetre, as the others hear it: the same walls break for all */ for (const k of 'xyz') p[k] = Math.round(p[k] * 100) / 100; this.drop(m); if (m.mine) { this.blast(p, m.k, true); G.race.tell('b', '', [m.k, p.x, p.y, p.z]); } } }
   // ---- going off. Only the one who fired hurts others; everybody looks after themselves
   blast(p, k, mine, id = '') {
     if (!mine) { const m = this.fly.find((q) => !q.mine && q.id === id && q.k === k); if (m) this.drop(m); }
@@ -45,6 +45,7 @@ export class Arsenal {
     F.flash(p, R * 0.6, [1, 0.7, 0.35]); F.spark(p, up, 40, [1, 0.6, 0.25], 14); F.embers(p, 30); F.dust(p.x, p.y, p.z, 26, R * 0.5, [0.35, 0.33, 0.32]); for (let i = 0; i < 14; i++) { const a = i * 2.4, u = R * 0.09 * (1 + (i % 4)), v = 1.5 + (i % 3) * 1.5; F.add({ x: p.x + Math.cos(a) * u, y: p.y + 0.3 + (i % 5) * R * 0.07, z: p.z + Math.sin(a) * u, vx: Math.cos(a) * v * 1.4, vy: 1.5 + v, vz: Math.sin(a) * v * 1.4, T: 0.35 + (i % 4) * 0.12, s0: R * 0.22, s1: R * 0.5, c: [1, 0.55, 0.2], a: 0.8, ty: 1, drag: 2 }); }
     for (let i = 0; i < 18; i++) { const a = i * 0.63; F.smoke(p.x + Math.cos(a) * R * 0.2, p.y + 0.4, p.z + Math.sin(a) * R * 0.2, Math.cos(a) * 2, 2 + (i % 3), Math.sin(a) * 2, 2.5 + (i % 4) * 0.5, R * 0.22, R * 0.7, [0.13, 0.13, 0.14], 0.95); }
     G.light?.(p, [1, 0.6, 0.28], 14, 0.4, R * 5); G.audio?.boom(p); G.audio?.shot('sawed', p, 1.4); G.peds.scare(p, 60, 'gun'); G.shake = Math.min(1, (G.shake || 0) + clamp(1 - far(P.p) / (R * 6))); G.foes.alarm(p, 80);
+    G.holes.blast(p, R);
     // windows all round
     const L = G.phys.gather(p.x - R * 0.7, p.y - R * 0.7, p.z - R * 0.7, p.x + R * 0.7, p.y + R * 0.7, p.z + R * 0.7), W = []; for (let i = 0; i < L.n && W.length < 14; i++) { const b = L.a[i]; if (b.k === 'glass' || b.k === 'partition') W.push({ k: b.k, ref: b.ref, s: b.s, b: b.b, f: b.f, x: (b.x0 + b.x1) / 2 - p.x, z: (b.z0 + b.z1) / 2 - p.z }); } for (const b of W) { const l = Math.hypot(b.x, b.z) || 1; G.breakPane(b, { x: (b.x / l) * 6, y: 1, z: (b.z / l) * 6 }); }
     for (const c of [...G.traffic.cars, ...G.traffic.parked]) { const q = { x: c.x, y: (c.y || 0) + 0.7, z: c.z }, e = soft(Math.max(0, far(q) - 1.5)); if (!e || c.dead) continue; const l = Math.hypot(c.x - p.x, c.z - p.z) || 1; G.traffic.wreck.crash(c, { x: p.x, y: q.y, z: p.z }, { x: (c.x - p.x) / l, y: 0, z: (c.z - p.z) / l }, 12 + 40 * e); }

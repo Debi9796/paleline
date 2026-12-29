@@ -16,6 +16,11 @@ const BACK = { office: ['cabinet', 'vending', 'locker'], lab: ['locker', 'cabine
 const EDGES = { office: ['cabinet', 'plant', 'notice', 'locker'], lab: ['locker', 'cabinet'], servers: ['cooler', 'crate'], lounge: ['sofa', 'plant', 'notice'], watch: ['locker', 'notice'], archive: ['shelf', 'crate'], lobby: ['sofa', 'notice', 'planter'], home: ['bed', 'stove', 'tv', 'shrine', 'fridge', 'shelf', 'bed'], works: ['press', 'shelf', 'crate', 'sack'], store: ['shelf', 'shelf', 'fridge', 'sack', 'crate'] };
 const WALL_T = 0.34;
 const cache = new Map();
+// what explosions took (holes.js): for each storey a test that says whether the thing in this box is gone
+export const harm = new Map();
+export const forget = (key) => cache.delete(key);
+// takes the rectangle o out of a list of rectangles [x0, z0, x1, z1]
+export const cut = (rects, o) => { for (let i = rects.length - 1; i >= 0; i--) { const r = rects[i]; if (o[0] >= r[2] || o[2] <= r[0] || o[1] >= r[3] || o[3] <= r[1]) continue; rects.splice(i, 1); if (o[1] > r[1]) rects.push([r[0], r[1], r[2], o[1]]); if (o[3] < r[3]) rects.push([r[0], o[3], r[2], r[3]]); const a = Math.max(r[1], o[1]), b = Math.min(r[3], o[3]); if (o[0] > r[0]) rects.push([r[0], a, o[0], b]); if (o[2] < r[2]) rects.push([o[2], a, r[2], b]); } return rects; };
 export function plan(s, f) {
   const key = s.id * 128 + f; let P = cache.get(key); if (P) return P; if (cache.size > 260) cache.delete(cache.keys().next().value);
   const r = rng(s.seed * 31 + f * 977 + 11), kind = floorKind(s, f), items = [], glass = [], walls = [], rooms = [], flat = []; const y = s.y0 + f * FH, c = s.core;
@@ -94,7 +99,7 @@ export function plan(s, f) {
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = s.x0 + 1.8 + (i + 0.5) * cw, z = s.z0 + 1.8 + (j + 0.5) * cd, t = r(); if (!hitCore(x - 1, z - 1, x + 1, z + 1, 0.8)) CELL[kind](x, z, t); }
   ducts();
   if (c) { const t = 0.18, h = FH - 0.3, sx = c.x0 + 3.2; walls.push([c.x0, y, c.z0, c.x0 + t, y + h, c.z1], [c.x0, y, c.z1 - t, c.x1, y + h, c.z1], [sx, y, c.z0, sx + t, y + h, c.z1], [c.x1 - t, y, c.z0, c.x1, y + h, c.z1], [sx + t, y, c.z0, c.x1, y + h, c.z0 + t], [c.x0 + t, y, c.z0, c.x0 + 0.5, y + h, c.z0 + t], [c.x0 + 2.7, y, c.z0, sx, y + h, c.z0 + t], [c.x0 + 0.5, y + 2.5, c.z0, c.x0 + 2.7, y + h, c.z0 + t]); }
-  P = { s, f, y, fy, kind, items, glass, walls, rooms, flat, lit: hash(s.seed, f, 3) }; cache.set(key, P); return P;
+  P = { s, f, y, fy, kind, items, glass, walls, rooms, flat, lit: hash(s.seed, f, 3) }; const gone = harm.get(key); if (gone) { const flat = (q) => gone([q[0], fy, q[1], q[2], fy + 0.01, q[3]]); P.items = items.filter((q) => !gone(q.b)); P.walls = walls.filter((w) => !thin.includes(w) || !gone(w)); P.rooms = rooms.filter((q) => !flat(q)); P.flat = P.flat.filter((q) => !flat(q.slice(1))); } cache.set(key, P); return P;
   // the desk that faces the street door, and a line of gates in front of the stairs
   function reception() {
     const bay = doorBay(s, 0), x = bay < 0 ? (s.x0 + s.x1) / 2 : s.x0 + (bay + 0.5) * s.bw[0];

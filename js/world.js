@@ -6,7 +6,7 @@ import { QUALITY } from './gfx/pipeline.js';
 import { FH, N, PITCH, HALF, EDGE, STYLES, blockOrigin, B, lineAt, addPools, poolAt, archOf, DEEP, RIM, RIM_W } from './city.js';
 import { mk, MODEL, slimmer } from './gfx/core.js';
 import { topShader, jetShader } from './gfx/water.js';
-import { floorKind, doorBay } from './plan.js';
+import { floorKind, doorBay, cut } from './plan.js';
 import { WALL } from './walled.js';
 import { BUSTEE } from './bustee.js';
 import { quarter } from './quarter.js';
@@ -50,15 +50,15 @@ export class World {
   block(bl) {
     const c = this.city, rowsA = [], rowsB = [], rowsC = [], rowsD = []; const g = this.pots[0].reset(), d = this.low ? g : this.pots[1].reset(), slab = this.slabAt(bl.ox + 32, bl.oz + 32), big = slab, K = new Kit(this.lite ? 1024 : 2048); g.kit = d.kit = slab.kit = K; g.twin = !this.lite; const own = bl.walled || bl.bustee; if (!own) { this.signs(bl, big); street(this, bl, big, g); } let bx = new T.Box3(); const V = new T.Vector3();
     for (const s of bl.secs) { const col = lin(s.col); s.strip = []; bx.expandByPoint(V.set(s.x0, s.y0, s.z0)); bx.expandByPoint(V.set(s.x1, s.y1, s.z1));
-      for (let f = 0; f < s.n; f++) { const lit = hash(s.seed, f, 3); for (let sd = 0; sd < 4; sd++) { const ax = sd % 2; s.strip.push(rowsA.length / 4); const x = sd === 1 ? s.x1 : s.x0, z = sd === 2 ? s.z1 : s.z0; rowsA.push(x, s.y0 + f * FH, z, sd); rowsB.push(ax ? s.D : s.W, FH, ax ? s.nbz : s.nbx, s.style); rowsC.push(...col, hash(s.seed, 1)); rowsD.push(0, f, lit, doorBay(s, sd)); } }
+      for (let f = 0; f < s.n; f++) { for (let sd = 0; sd < 4; sd++) { s.strip.push(rowsA.length / 4); const r = this.row(s, f, sd); rowsA.push(...r[0]); rowsB.push(...r[1]); rowsC.push(...r[2]); rowsD.push(...r[3]); } }
       // roof, kept out from under the towers that stand on it
-      const y = s.y1, ab = s.above; const rects = [[s.x0, s.z0, s.x1, s.z1]]; const cutr = (o) => { for (let i = rects.length - 1; i >= 0; i--) { const r = rects[i]; if (o[0] >= r[2] || o[2] <= r[0] || o[1] >= r[3] || o[3] <= r[1]) continue; rects.splice(i, 1); if (o[1] > r[1]) rects.push([r[0], r[1], r[2], o[1]]); if (o[3] < r[3]) rects.push([r[0], o[3], r[2], r[3]]); const a = Math.max(r[1], o[1]), b = Math.min(r[3], o[3]); if (o[0] > r[0]) rects.push([r[0], a, o[0], b]); if (o[2] < r[2]) rects.push([o[2], a, r[2], b]); } }; for (const a of ab) cutr([a.x0, a.z0, a.x1, a.z1]); if (s.core?.roof) cutr([s.core.x0 + 0.18, s.core.z0 + 1.5, s.core.x0 + 3.2, s.core.z1 - 0.18]);
-      slab.mat(own ? lin([0.40, 0.40, 0.38]) : ROOF, 0.78, 0, 0, 'roof'); for (const r of rects) slab.box(r[0], y - 0.1, r[1], r[2], y, r[3], 8);
+      const y = s.y1, ab = s.above; const rects = [[s.x0, s.z0, s.x1, s.z1]]; const cutr = (o) => cut(rects, o); for (const a of ab) cutr([a.x0, a.z0, a.x1, a.z1]); if (s.core?.roof) cutr([s.core.x0 + 0.18, s.core.z0 + 1.5, s.core.x0 + 3.2, s.core.z1 - 0.18]);
+      s.roof = rects; slab.mat(own ? lin([0.40, 0.40, 0.38]) : ROOF, 0.78, 0, 0, 'roof'); for (const r of rects) slab.box(r[0], y - 0.1, r[1], r[2], y, r[3], 8);
       if (s.core?.roof) this.hut(big, s);
       this.trim(d, s, col); if (!own && !s.hk) grow(this, big, d, s, col); } if (bl.walled) dress(this, bl, big, g, d); if (bl.bustee) quarter(this, bl, big, g, d);
     const near = []; for (const b of c.boxes) { if (b.k === 'seawall') continue; if (b.x0 < bl.ox - 9 || b.x0 >= bl.ox + 73 || b.z0 < bl.oz - 9 || b.z0 >= bl.oz + 73) { if (!(bl.i === 0 && b.x0 < bl.ox - 9 && b.x0 > -EDGE && b.z0 >= bl.oz - 9 && b.z0 < bl.oz + 73) && !(bl.j === 0 && b.z0 < bl.oz - 9 && b.x0 >= bl.ox - 9 && b.x0 < bl.ox + 73)) continue; } const o = BIG.has(b.k) && (this.low || b.k !== 'wallrun') ? big : g; if (this.lite || !furnish(this, b, o, d)) this.prop(b, o, d); near.push(b); } if (!this.lite) fine(this, bl, near);
     this.routes(bl, d); this.rungs(bl);
-    if (rowsA.length) { const q = new T.InstancedBufferGeometry(); q.setAttribute('position', new T.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); q.setAttribute('normal', new T.BufferAttribute(new Float32Array(12), 3)); q.setIndex([0, 1, 2, 0, 2, 3]); q.setAttribute('iA', new T.InstancedBufferAttribute(new Float32Array(rowsA), 4)); q.setAttribute('iB', new T.InstancedBufferAttribute(new Float32Array(rowsB), 4)); q.setAttribute('iC', new T.InstancedBufferAttribute(new Float32Array(rowsC), 4)); const D = new T.InstancedBufferAttribute(new Float32Array(rowsD), 4); q.setAttribute('iD', D); q.instanceCount = rowsA.length / 4; const s = new T.Sphere(); bx.getBoundingSphere(s); q.boundingSphere = s; const m = this.add(new T.Mesh(q, facade), { cube: true }); bl.stripD = D; bl.mesh = m; for (const k of ['position', 'normal', 'iA', 'iB', 'iC']) q.attributes[k].onUpload(function () { this.array = new this.array.constructor(0); });
+    if (rowsA.length) { const q = new T.InstancedBufferGeometry(); q.setAttribute('position', new T.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); q.setAttribute('normal', new T.BufferAttribute(new Float32Array(12), 3)); q.setIndex([0, 1, 2, 0, 2, 3]); q.setAttribute('iA', new T.InstancedBufferAttribute(new Float32Array(rowsA), 4)); q.setAttribute('iB', new T.InstancedBufferAttribute(new Float32Array(rowsB), 4)); q.setAttribute('iC', new T.InstancedBufferAttribute(new Float32Array(rowsC), 4)); const D = new T.InstancedBufferAttribute(new Float32Array(rowsD), 4); q.setAttribute('iD', D); q.instanceCount = rowsA.length / 4; const s = new T.Sphere(); bx.getBoundingSphere(s); q.boundingSphere = s; const m = this.add(new T.Mesh(q, facade), { cube: true }); bl.stripD = D; bl.mesh = m; bl.stripB = q.attributes.iB; for (const k of ['position', 'normal', 'iA', 'iC']) q.attributes[k].onUpload(function () { this.array = new this.array.constructor(0); });
       // phones draw the storeys with a real floor behind them in a mesh of their own
       const o = (bl.open = this.add(new T.Mesh(q, facadeOpen), { cast: false })); o.userData.phone = true; o.userData.on = 0; o.visible = false; }
     g.kit = d.kit = slab.kit = null; { const m = this.add(new T.Mesh(K.geo(), world), { cube: true }); m.userData.kit = m.geometry.userData.kit; m.name = 'kit'; bl.kit = m; } if (g.n) this.add(new T.Mesh(g.geo(), world), { cube: true, clutter: true, casc: 1 }); if (d.n && d !== g) this.add(new T.Mesh(d.geo(), world), { casc: 1, trim: true });
@@ -178,6 +178,10 @@ export class World {
     }
     this.add(new T.Mesh(g.geo(), world), { cast: false, cube: true });
   }
-  setActive(s, f, on) { const D = s.bl.stripD, o = s.bl.open, i = s.strip[f * 4] * 4; if (on !== D.array[i] > 0) o.userData.on += on ? 1 : -1; o.visible = !!this.G.pipe?.phone && o.userData.on > 0; for (let sd = 0; sd < 4; sd++) D.array[s.strip[f * 4 + sd] * 4] = on ? 1 : 0; D.needsUpdate = true; }
+  // one side of one storey as the building skin's shader reads it: corner and side; width, height, bays, style; colour and seed; real floor behind, storey, light, bay of the door
+  row(s, f, sd) { const ax = sd % 2; return [[sd === 1 ? s.x1 : s.x0, s.y0 + f * FH, sd === 2 ? s.z1 : s.z0, sd], [ax ? s.D : s.W, FH, ax ? s.nbz : s.nbx, s.style], [...lin(s.col), hash(s.seed, 1)], [0, f, hash(s.seed, f, 3), doorBay(s, sd)]]; }
+  // a strip with no width is not drawn: another mesh does this side of the storey now (holes.js)
+  fold(s, f, sd, on) { const A = s.bl.stripB, i = s.strip[f * 4 + sd] * 4; A.array[i] = on ? 0 : sd % 2 ? s.D : s.W; A.needsUpdate = true; }
+  setActive(s, f, on) { this.G.holes?.show(s, f, on);  const D = s.bl.stripD, o = s.bl.open, i = s.strip[f * 4] * 4; if (on !== D.array[i] > 0) o.userData.on += on ? 1 : -1; o.visible = !!this.G.pipe?.phone && o.userData.on > 0; for (let sd = 0; sd < 4; sd++) D.array[s.strip[f * 4 + sd] * 4] = on ? 1 : 0; D.needsUpdate = true; }
 }
 void STYLES; void floorKind;

@@ -38,7 +38,7 @@ export class Kit {
   geo() {
     const n = this.n, S = this.S, o = new Uint32Array(n); for (let i = 0; i < n; i++) o[i] = (65535 - S[i]) * 65536 + i; o.sort(); for (let i = 0; i < n; i++) o[i] &= 65535; const P = new Float32Array(n * 4), A = new Int16Array(n * 4), B = new Int16Array(n * 4), C = new Uint8Array(n * 4), M = new Uint8Array(n * 4), W = new Uint16Array(n);
     for (let i = 0; i < n; i++) { const k = o[i], p = k * 4, q = k * 8, d = i * 4; W[i] = S[k]; for (let t = 0; t < 4; t++) { P[d + t] = this.P[p + t]; A[d + t] = this.Q[q + t]; B[d + t] = this.Q[q + 4 + t]; C[d + t] = this.C[q + t]; M[d + t] = this.C[q + 4 + t]; } }
-    const g = new T.InstancedBufferGeometry(), u = bar(), set = (k, a, norm) => { const t = new T.InstancedBufferAttribute(a, 4, norm); t.onUpload(letGo); g.setAttribute(k, t); }; g.setAttribute('position', u.p); g.setIndex(u.i); set('iP', P); set('iA', A); set('iB', B); set('aC', C, true); set('aM', M, true); g.instanceCount = n; g.userData.kit = W; const c = this.lo.map((v, i) => (v + this.hi[i]) / 2);
+    const g = new T.InstancedBufferGeometry(), u = bar(), set = (k, a, norm) => { const t = new T.InstancedBufferAttribute(a, 4, norm); if (k !== 'iP') t.onUpload(letGo); /* where the bars are stays: explosions take some of them away */ g.setAttribute(k, t); }; g.setAttribute('position', u.p); g.setIndex(u.i); set('iP', P); set('iA', A); set('iB', B); set('aC', C, true); set('aM', M, true); g.instanceCount = n; g.userData.kit = W; const c = this.lo.map((v, i) => (v + this.hi[i]) / 2);
     g.boundingSphere = new T.Sphere(new T.Vector3(...c), n ? Math.hypot(this.hi[0] - c[0], this.hi[1] - c[1], this.hi[2] - c[2]) : 0); return g;
   }
 }
