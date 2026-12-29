@@ -3,11 +3,12 @@ import { clamp, damp, wrap, PI, lerp } from './util.js';
 import { GUNS } from './guns.js';
 import { HALF, B, blockOrigin } from './city.js';
 import { WALL } from './walled.js';
+import { BUSTEE } from './bustee.js';
 import { DIVE } from './input.js';
 import { unbend } from './gfx/final.js';
 const F = '"Archivo Narrow","Arial Narrow",Arial,sans-serif', AMB = '#ffb03a', INK = '#0b1218', SOFT = 'rgba(255,255,255,.88)', WELL = 'rgba(10,18,26,.62)', MIN = 13;
 const MONO = 'ui-monospace,"Roboto Mono","Cascadia Mono",Consolas,Menlo,"DejaVu Sans Mono",monospace', DEVICE = 'Corvane B3'; // the chest camera, an invented make
-const SPAN = HALF * 2 + 200, MID = 84; // metres on the map from side to side, the walled city included, and the x in its middle
+const SPAN = WALL.x1 - BUSTEE.x0 + 24, MID = (WALL.x1 + BUSTEE.x0) / 2; // metres on the map from side to side, the quarters on both quays included, and the x in its middle
 const two = (n) => String(n).padStart(2, '0'), clock = (s) => `${Math.floor(s / 60)}:${two(Math.floor(s % 60))}`;
 const POWER = { leap: 'High leap', surge: 'Surge speed', jet: 'Jetpack' }, LADDER = '#c3a8ff', PAD = '#6fe39a', CAR = '#ff8fc4';
 const sky = (w) => (!w ? '' : w.storm > 0.4 ? 'Storm' : w.fog > 0.5 && !(w.rain > 0.2) ? 'Fog' : w.rain > 0.6 ? 'Heavy rain' : w.rain > 0.2 ? 'Rain' : w.rain > 0.03 ? 'Light rain' : w.wet > 0.4 ? 'Wet ground' : '');
@@ -311,7 +312,7 @@ export class Hud {
     const m = G.missions, to = m.target(); if (to) this.dia(c, ...spot(to, 1), 6.5 * k, 1); else if (!m.cur) for (const q of m.list) { const at = spot(q.start); if (at) this.dia(c, ...at, 5 * k, 1); }
     c.beginPath(); c.arc(x, y, R, 0, 7); this.line('rgba(255,255,255,.85)', 1.6 * k); const nn = spot({ x: p.x, z: p.z - 1e4 }, 1); c.beginPath(); c.arc(nn[0], nn[1], 8.5 * k, 0, 7); c.fillStyle = INK; c.fill(); this.text('N', nn[0], nn[1] + 4.6 * k, 13 * k, { a: 'center', w: 600, sh: 0 });
     c.beginPath(); c.moveTo(x, y - 9 * k); c.lineTo(x + 6.5 * k, y + 7 * k); c.lineTo(x, y + 3.5 * k); c.lineTo(x - 6.5 * k, y + 7 * k); c.closePath(); c.fillStyle = '#ff5a3c'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.4; c.stroke();
-    if (!t) this.text(p.x > WALL.x0 ? 'Walled city' : Math.abs(p.z) > HALF || p.x < -HALF ? 'Waterfront' : 'City centre', x + R + 10 * k, y + R - 4 * k, 16 * k, { c: SOFT });
+    if (!t) this.text(p.x > WALL.x0 ? 'Walled city' : p.x < BUSTEE.x1 ? 'Dharavi' : Math.abs(p.z) > HALF || p.x < -HALF ? 'Waterfront' : 'City centre', x + R + 10 * k, y + R - 4 * k, 16 * k, { c: SOFT });
   }
   // ---- the whole city on one sheet, taller roofs whiter. What stands still is drawn once and kept
   drawMap(c, W, H, k) {
@@ -339,6 +340,7 @@ export class Hud {
     for (const b of C.blocks) { c.fillStyle = b.lz ? 'rgba(120,160,150,.34)' : 'rgba(190,206,220,.13)'; c.fillRect(X(blockOrigin(b.i)), Z(blockOrigin(b.j)), B * s, B * s); }
     this.secs ||= [...C.secs].sort((a, b) => a.y1 - b.y1);
     for (const q of this.secs) { const t = clamp(q.y1 / 190); c.fillStyle = `rgb(${lerp(96, 246, t)},${lerp(116, 250, t)},${lerp(136, 253, t)})`; c.fillRect(X(q.x0), Z(q.z0), (q.x1 - q.x0) * s, (q.z1 - q.z0) * s); }
+    c.fillStyle = 'rgb(122,140,156)'; for (const q of C.houses) c.fillRect(X(q.x0), Z(q.z0), (q.x1 - q.x0) * s, (q.z1 - q.z0) * s);
     c.strokeStyle = AMB; c.lineWidth = 1.8; c.beginPath(); for (const z of C.zips) { c.moveTo(X(z.a.x), Z(z.a.z)); c.lineTo(X(z.b.x), Z(z.b.z)); } c.stroke();
     for (const l of C.lifts) { dot(X(l.x), Z(l.z), 5 * k); c.fillStyle = '#4fb4e8'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke(); }
     c.strokeStyle = 'rgba(255,90,74,.9)'; c.fillStyle = 'rgba(255,90,74,.2)'; c.lineWidth = 1.8; for (const q of this.G.gangs.areas) { c.beginPath(); c.rect(X(q.x0), Z(q.z0), (q.x1 - q.x0) * s, (q.z1 - q.z0) * s); c.fill(); c.stroke(); }

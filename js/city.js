@@ -1,6 +1,7 @@
 // The city as plain data: blocks, buildings, rooftops, bridges, ziplines, lifts. No graphics in here, so physics and drawing share one truth.
 import { rng, hash, clamp } from './util.js';
 import { walled, WALL } from './walled.js';
+import { bustee, BUSTEE } from './bustee.js';
 import { estates } from './estates.js';
 export const FH = 4, N = 9, PITCH = 82, ROAD = 10, WALK = 4, ST = 18, B = 64, HALF = (N * PITCH) / 2, EDGE = HALF + 26;
 export const lineAt = (i) => -HALF + i * PITCH; // centre line of street i
@@ -36,6 +37,7 @@ export function buildCity(seed = 20261224) {
   }
   estates(C, sec, PLAN);
   walled(C, sec, box);
+  bustee(C, sec, box);
   // stair and lift cores
   for (const s of C.secs) { if (s.W < 15 || s.D < 15) continue; const free = (x, z) => !s.above.some((a) => x < a.x1 + 1.2 && x + 7.4 > a.x0 - 1.2 && z < a.z1 + 1.2 && z + 7.4 > a.z0 - 1.2); const c = [(s.W - 7.4) / 2, (s.D - 7.4) / 2]; const cand = [c, [3.6, 3.6], [s.W - 11, 3.6], [3.6, s.D - 11], [s.W - 11, s.D - 11], [c[0], 3.6], [c[0], s.D - 11], [3.6, c[1]], [s.W - 11, c[1]]]; let p = null, open = true; for (const q of cand) if (free(s.x0 + q[0], s.z0 + q[1])) { p = q; break; } if (!p) { p = c; open = false; } s.core = { x0: s.x0 + p[0], z0: s.z0 + p[1], x1: s.x0 + p[0] + 7.4, z1: s.z0 + p[1] + 7.4, roof: open && s.n > 0 }; }
   // outside glass lifts on tall sections
@@ -63,7 +65,7 @@ export function buildCity(seed = 20261224) {
   for (let i = 0; i <= N; i++) for (let j = 0; j < N; j++) for (const ax of [0, 1]) for (const f of [0.25, 0.75]) for (const sd of [-1, 1]) { const a = lineAt(i) + sd * (ROAD / 2 + 0.7), b = blockOrigin(j) + B * f; const x = ax ? b : a, z = ax ? a : b; C.lamps.push({ x, z, ax, sd }); box(x - 0.09, 0, z - 0.09, x + 0.09, 6.2, z + 0.09, 'lamp', { ax, sd }); }
   for (const bl of C.blocks) { const r = rng(bl.id * 77 + 3); for (let k = 0; k < 9; k++) { const sd = r.i(0, 3), u = r.f(4, 60), o = 1.6; const [x, z] = sd === 0 ? [bl.ox + u, bl.oz - o] : sd === 1 ? [bl.ox + B + o, bl.oz + u] : sd === 2 ? [bl.ox + u, bl.oz + B + o] : [bl.ox - o, bl.oz + u]; if (nearLift(x, z, 3)) continue; const t = r(); if (t < 0.4) box(x - 0.8, 0.15, z - 0.8, x + 0.8, 0.75, z + 0.8, 'planter'); else if (t < 0.6) box(x - 0.45, 0.15, z - 0.45, x + 0.45, 2.3, z + 0.45, 'kiosk'); else box(x - (sd % 2 ? 0.25 : 1), 0.15, z - (sd % 2 ? 1 : 0.25), x + (sd % 2 ? 0.25 : 1), 0.62, z + (sd % 2 ? 1 : 0.25), 'bench'); } }
   // sea wall
-  for (const s of [-1, 1]) { box(-EDGE, 0.15, s * EDGE - 0.3, EDGE, 1.15, s * EDGE + 0.3, 'seawall'); box(EDGE - 0.3, 0.15, s > 0 ? WALL.z : -EDGE, EDGE + 0.3, 1.15, s > 0 ? EDGE : -WALL.z, 'seawall'); } box(-EDGE - 0.3, 0.15, -EDGE, -EDGE + 0.3, 1.15, EDGE, 'seawall');
+  for (const s of [-1, 1]) { box(-EDGE, 0.15, s * EDGE - 0.3, EDGE, 1.15, s * EDGE + 0.3, 'seawall'); box(EDGE - 0.3, 0.15, s > 0 ? WALL.z : -EDGE, EDGE + 0.3, 1.15, s > 0 ? EDGE : -WALL.z, 'seawall'); box(-EDGE - 0.3, 0.15, s > 0 ? BUSTEE.z : -EDGE, -EDGE + 0.3, 1.15, s > 0 ? EDGE : -BUSTEE.z, 'seawall'); }
   C.nearLift = nearLift; return C;
 }
 // Shallow water: a long basin before the pavilion of each park, a round fountain on each plaza, a flat basin on two roof terraces. The shaders read the same list (gfx/water.js), so its numbers are fixed.

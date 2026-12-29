@@ -37,5 +37,6 @@ export function addPads(C, phys) {
     if (bl.lz) { for (let k = 0; k < 20; k++) { const a = R() * 6.28, d = R.f(14, 22); if (put(bl.lz.x + Math.cos(a) * d, 0.15, bl.lz.z + Math.sin(a) * d)) break; } continue; }
     let ok = false; for (let k = 0; k < 30 && !ok; k++) { const sd = R.i(0, 3), u = R.f(6, 58), o = 1.9; const [x, z] = sd === 0 ? [bl.ox + u, bl.oz - o] : sd === 1 ? [bl.ox + 64 + o, bl.oz + u] : sd === 2 ? [bl.ox + u, bl.oz + 64 + o] : [bl.ox - o, bl.oz + u]; ok = put(x, 0.15, z); }
     if (near) { const s = bl.secs.filter((q) => q.y0 === 0 && q.n > 2).sort((a, b) => a.n - b.n)[0]; if (s) for (let k = 0; k < 40; k++) if (put(R.f(s.x0 + 2.5, s.x1 - 2.5), s.y1, R.f(s.z0 + 2.5, s.z1 - 2.5))) break; } }
+  for (const q of C.springs) put(...q);
   return C.pads;
 }

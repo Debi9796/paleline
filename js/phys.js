@@ -1,6 +1,7 @@
 // Collision world: every wall, floor, window, stair and prop as axis-aligned boxes, produced on demand around whoever asks.
 import { FH, HALF, EDGE, ROAD, N, PITCH, STYLES, blockOrigin, B } from './city.js';
 import { WALL } from './walled.js';
+import { BUSTEE } from './bustee.js';
 import { plan, stairs, hole, paneKey, hasGlass, doorBay, glassRect } from './plan.js';
 export const T = 0.34; // facade thickness
 class List { constructor() { this.a = []; this.n = 0; } reset() { this.n = 0; return this; } push(x0, y0, z0, x1, y1, z1, k, ref) { const o = this.a[this.n] || (this.a[this.n] = {}); this.n++; o.x0 = x0; o.y0 = y0; o.z0 = z0; o.x1 = x1; o.y1 = y1; o.z1 = z1; o.k = k; o.ref = ref; o.s = null; return o; } }
@@ -16,7 +17,7 @@ export class Phys {
       const e = this.sgrid.get(k); if (e) for (const s of e) { if (s.st === st) continue; s.st = st; if (s.x0 < x1 && s.x1 > x0 && s.y0 - 0.4 < y1 && s.y1 + 3.2 > y0 && s.z0 < z1 && s.z1 > z0) this.section(s, x0, y0, z0, x1, y1, z1, L); } }
     // ground
     if (y0 < 0.16) { if (Math.abs(x0) < EDGE + 30 && Math.abs(z0) < EDGE + 30) { L.push(-EDGE, -2, -EDGE, EDGE, 0, EDGE, 'road', null); for (let i = Math.floor((x0 + HALF) / PITCH) - 1; i <= Math.floor((x1 + HALF) / PITCH) + 1; i++) for (let j = Math.floor((z0 + HALF) / PITCH) - 1; j <= Math.floor((z1 + HALF) / PITCH) + 1; j++) { const a0 = i < 0 ? -EDGE : -HALF + i * PITCH + ROAD / 2, a1 = i < 0 ? -HALF - ROAD / 2 : i >= N ? EDGE : -HALF + (i + 1) * PITCH - ROAD / 2, b0 = j < 0 ? -EDGE : -HALF + j * PITCH + ROAD / 2, b1 = j < 0 ? -HALF - ROAD / 2 : j >= N ? EDGE : -HALF + (j + 1) * PITCH - ROAD / 2; if (a0 < x1 && a1 > x0 && b0 < z1 && b1 > z0 && a1 > a0 && b1 > b0) L.push(a0, -1, b0, a1, 0.15, b1, 'walk', null); } } }
-    if (y0 < 0.16 && x1 > WALL.x0 && x0 < WALL.x1 && z1 > -WALL.z && z0 < WALL.z) L.push(WALL.x0, -2, -WALL.z, WALL.x1, 0.15, WALL.z, 'walk', null);
+    if (y0 < 0.16) for (const w of [WALL, BUSTEE]) if (x1 > w.x0 && x0 < w.x1 && z1 > -w.z && z0 < w.z) L.push(w.x0, -2, -w.z, w.x1, 0.15, w.z, 'walk', null);
     for (const b of this.dyn) if (!b.off && b.x0 < x1 && b.x1 > x0 && b.y0 < y1 && b.y1 > y0 && b.z0 < z1 && b.z1 > z0) L.push(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, b.k, b);
     return L;
   }
