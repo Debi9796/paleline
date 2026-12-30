@@ -1,6 +1,6 @@
 // Material factory. Every material shares one lighting model, one set of uniforms, and has a matching shadow version.
 import * as T from '../lib/three.module.min.js';
-import { COMMON, COMMON_P, OUT, OUT_P, ATMO } from './glsl.js';
+import { COMMON, COMMON_P, OUT, OUT_P } from './glsl.js';
 import { GROUND_IN } from './ground.js';
 import { POOL_A, POOL_B } from './water.js';
 import { down, lower } from './guard.js';
@@ -14,7 +14,7 @@ export const U = { uOne: { value: 1 }, uNet: { value: null }, uPoolA: { value: P
 export const all = [];
 // Which version of the shaders is in use: the full one, or the lighter one for phones (its own source text, so nothing of the full one is compiled there)
 // WIDE: the city itself, with mirror streets, light under water and the patterns of the ground. WETF: puddles and rings of rain. GLOWW: what can catch light thrown back by water. Everything else (people, cloth, hair, bits) does without
-const PARTS = { world: '#define WIDE\n#define WETF\n#define GLOWW\n', worldI: '#define WETF\n#define GLOWW\n', facade: '#define GLOWW\n', facadeOpen: '#define GLOWW\n', skin: '#define SNOWY .7\n', hair: '#define SNOWY .7\n' };
+const PARTS = { world: '#define WIDE\n#define WETF\n#define GLOWW\n', worldI: '#define WETF\n#define GLOWW\n', facade: '#define GLOWW\n#define STREAM\n', facadeOpen: '#define GLOWW\n#define STREAM\n', skin: '#define SNOWY .7\n', hair: '#define SNOWY .7\n' };
 // materials that stopped this graphics card before get a stand-in: the small shader of the simplest picture, writing into the full one (base.js gives the maker)
 // '+': every surface gets a small one with real light, '*': every surface gets the plain one
 let stand = null, stood = new Set(); export function standIns(f, names) { stand = f; stood = new Set(names); }

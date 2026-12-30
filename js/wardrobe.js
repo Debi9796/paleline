@@ -88,8 +88,12 @@ async function paintArm(av, data, cover) {
 }
 const arms = new WeakMap(); // the pictures belong to the arms of one level and go when those go
 export async function sleeve(rig) {
-  const A = rig.arms, id = rig.look || OWN; if (!A) return; const O = TOPS[id[3]], n = +id[4], cover = []; if (n === 1 || O?.long) cover.push([O ? O.sleeve : 0x20242c, -9, -0.004]); if (SLEEVES[n]) cover.push(SLEEVES[n]); const data = A.data; if (!cover.length) { A.u.uMapC.value = data.maps.c; return; }
-  let m = arms.get(data); if (!m) arms.set(data, (m = {})); const key = cover.join(); const map = await (m[key] ||= paintArm(rig.av, data, cover).catch((e) => { delete m[key]; throw e; })); if (rig.look === id && A.data === data) A.u.uMapC.value = map;
+  const A = rig.arms, id = rig.look || OWN; if (!A) return; const O = TOPS[id[3]], n = +id[4], cover = []; if (n === 1 || O?.long) cover.push([O ? O.sleeve : 0x20242c, -9, -0.004]); if (SLEEVES[n]) cover.push(SLEEVES[n]); const data = A.data, hooked = rig.hooked || '';
+  // the arm with the grappling hook has half a sleeve: nothing that comes down from the shoulder
+  await Promise.all([['R', A.u], ['L', A.uL]].map(async ([side, u]) => {
+    const C = hooked === side ? cover.filter((c) => c[1] > -9) : cover; if (!C.length) { u.uMapC.value = data.maps.c; return; }
+    let m = arms.get(data); if (!m) arms.set(data, (m = {})); const key = C.join(); const map = await (m[key] ||= paintArm(rig.av, data, C).catch((e) => { delete m[key]; throw e; })); if (rig.look === id && A.data === data && (rig.hooked || '') === hooked) u.uMapC.value = map;
+  }));
 }
 // puts a look on a body. Returns once it is on
 export async function wear(rig, w) {

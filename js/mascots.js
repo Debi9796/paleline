@@ -20,7 +20,7 @@ export function crew(P) {
     const q = seats[(i + k0) % seats.length]; let w = null;
     for (const t of P.items) { if (!TOP[t.k]) continue; const b = t.b, dx = Math.max(b[0] - q.x, 0) - Math.max(q.x - b[3], 0), dz = Math.max(b[2] - q.z, 0) - Math.max(q.z - b[5], 0), d = Math.abs(dx + dz); if ((dx && dz) || !d || d > 0.75 || (w && d >= w.d)) continue; w = { d, fx: Math.sign(dx), fz: Math.sign(dz), top: TOP[t.k], deep: t.k === 'desk' ? 0.36 : -0.19, pc: t.k === 'desk' }; }
     if (!w || L.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < 0.9)) continue; const seat = SEAT[q.k], y = Math.max(seat, w.top - 0.25), e = 0.12; // the chair stands a little off the desk, so they sit on its front edge
-    L.push({ x: q.x + w.fx * e, z: q.z + w.fz * e, y: P.fy + y, floor: P.fy + 0.02, lift: y - seat, top: P.fy + w.top, d: w.d - e, deep: w.deep, pc: w.pc, fx: w.fx, fz: w.fz, yaw: Math.atan2(w.fx, w.fz), kind: (k0 + L.length) % 3, n: L.length, t: q.v * 9, duck: 0, look: 0, turn: 0, hide: 0, cd: 0 });
+    q.kept = true; L.push({ x: q.x + w.fx * e, z: q.z + w.fz * e, y: P.fy + y, floor: P.fy + 0.02, lift: y - seat, top: P.fy + w.top, d: w.d - e, deep: w.deep, pc: w.pc, fx: w.fx, fz: w.fz, yaw: Math.atan2(w.fx, w.fz), kind: (k0 + L.length) % 3, n: L.length, t: q.v * 9, duck: 0, look: 0, turn: 0, hide: 0, cd: 0 });
   } return L;
 }
 // what they need to work, built into the room: books to sit on, and a small computer where the desk has none

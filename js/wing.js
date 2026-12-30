@@ -16,7 +16,7 @@ const arc = (a, b, c, t) => { const s = 1 - t; return s * s * a + 2 * s * t * b 
 // smooth, never repeating, about -1 to 1
 const gust = (t) => Math.sin(t) * 0.5 + Math.sin(t * 1.73 + 1.1) * 0.3 + Math.sin(t * 2.91 + 4.2) * 0.2;
 // how a hand gets there, right side: right, up, forward; where the fingers point; where the thumb points
-const CROSS = [-0.07, -0.25, 0.35, -0.8, 0.42, 0.42, 0.15, 0.85, -0.35], REACH = [0.2, 0.17, 0.74, 0.05, 1.1, 0.9, -1, 0.35, 0.1], WIDE = [0.51, 0.0, 0.38, 0.8, 0.16, 0.6, -0.6, -0.05, 0.8];
+const CROSS = [-0.07, -0.25, 0.35, -0.8, 0.42, 0.42, 0.15, 0.85, -0.35], REACH = [0.2, 0.17, 0.74, 0.05, 1.1, 0.9, -1, 0.35, 0.1], WIDE = [0.58, 0.0, 0.38, 0.8, 0.16, 0.6, -0.6, -0.05, 0.8];
 export class Wing {
   constructor(body) {
     const G = (this.G = body.G); this.body = body; this.mesh = new T.Mesh(new T.BufferGeometry(), cloth); this.build(SET?.quality === 'phone'); const m = this.mesh; m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; m.layers.enable(1); m.userData.casc = 1; G.scene.add(m); G.world.casters.push(m);
@@ -85,7 +85,7 @@ export class Wing {
   reach(g, sg, P) {
     if (sg > 0) this.limbs(P); const t = this.t, W = this.G.feel?.W || 0, i = sg > 0 ? 0 : 1, c = this.clock, a = smooth(TUCK - 0.02, OUT, t), w = smooth(0.5, CALM, t), q = this.q, tu = this.turn * sg, D = this.dive, F = this.flare * (1 - D), J = this.jerk.x, S = this.slow;
     // a narrow picture (a phone held upright) wants the arms closer, so that you still see them
-    const vw = this.G.view, edge = Math.tan((vw.fov * PI) / 360) * vw.aspect, tall = smooth(1.1, 0.6, edge), far = lerp(0.42, 0.54, tall), x0 = lerp(clamp(edge * 0.36, 0.2, 0.47), 0.5, W * (1 - tall));
+    const vw = this.G.view, edge = Math.tan((vw.fov * PI) / 360) * vw.aspect, tall = smooth(1.1, 0.6, edge), far = lerp(0.45, 0.54, tall), x0 = lerp(clamp(edge * 0.41, 0.2, 0.55), 0.55, W * (1 - tall));
     // gliding: once open the arms stay out. A turn drops the inside arm and lifts the other, a flare presses both down a little
     const gx = x0 - 0.02 * D - 0.04 * F - 0.02 * Math.max(0, tu), gy = -0.05 - 0.09 * tu - 0.03 * D - 0.05 * F + 0.008 * S * Math.sin(c * 1.9 + 0.5) - 0.02 * this.load, gz = far - 0.03 * D + 0.05 * F - 0.03 * tu;
     const p = (n, l) => arc(CROSS[n], REACH[n], n === 0 ? lerp(WIDE[0], 0.23, tall) : n === 2 ? lerp(WIDE[2], 0.52, tall) : WIDE[n], a) * (1 - w) + l * w, k = i * (1 - a), low = 0.22 * W; // the chest camera sits a little ahead of the eyes, level with the ground
@@ -104,7 +104,7 @@ export class Wing {
     const nose = 0.1 + 0.25 * this.flare - 0.2 * tuck - 0.25 * this.dive * (1 - this.hang) + 1.45 * this.hang + 0.02 * this.jerk.x; _r.set(-fz, 0, fx); _f.set(fx, 0, fz);
     r.rot.premultiply(_q.setFromAxisAngle(_r, nose)).premultiply(_q.setFromAxisAngle(_f, -P.tilt * 0.8)); r.fk(); const at = r.wp[4]; r.pos.x += cam.position.x - fx * back - at.x; r.pos.y += cam.position.y - down - at.y; r.pos.z += cam.position.z - fz * back - at.z; r.fk();
     // down the body, out of its belly, to its right
-    _u.copy(r.wp[0]).sub(r.wp[3]).normalize(); _e.crossVectors(_u, _r).normalize(); const open = lerp(0.03, 0.27, smooth(0.25, 0.7, t)) * (1 - 0.35 * this.dive), q = this.q;
+    _u.copy(r.wp[0]).sub(r.wp[3]).normalize(); _e.crossVectors(_u, _r).normalize(); const open = lerp(0.03, 0.27, smooth(0.25, 0.7, t)) * (1 - 0.35 * this.dive) * 1.25, q = this.q;
     for (let s = 1; s > -2; s -= 2) { const n = s > 0 ? 'R' : 'L', h = r.wp[s > 0 ? 19 : 15], shake = 0.004 + 0.008 * q; _a.copy(h).addScaledVector(_u, 0.8 - 0.1 * tuck).addScaledVector(_r, s * open + 0.05 * this.turn).addScaledVector(_e, 0.05 * tuck + 0.05 * this.turn * s + Math.sin(this.fine * 4.4 + s) * shake + 0.02 * this.slow * Math.sin(c * 2.7 + s)); _b.copy(_u).addScaledVector(_r, s * 0.25).addScaledVector(_e, 0.25); _c.copy(_e).addScaledVector(_r, s * 0.3); r.leg(n, _a, _b, _c); }
   }
   // ---- after both arms are in place: stretch the cloth. All places are measured from the camera, so that far from the middle of the city nothing trembles by itself
@@ -116,7 +116,7 @@ export class Wing {
     for (let k = 0; k < 2; k++) {
       const sg = k ? -1 : 1, K = r.ik[k ? 'L' : 'R'], S = to(_a.copy(W[K.u])), E = to(_b.copy(W[K.f])), H = to(_c.copy(W[K.h])), D = this.dive;
       // the hem runs from the thumb loop in a curve below you to the waist. Fast air pulls it tight
-      const deep = 0.4 - 0.1 * q - 0.03 * D; to(_d.copy(W[1])); _d.x += sg * 0.13; _d.y -= 0.04; _e.copy(H).lerp(S, 0.35); _e.x -= sg * (0.19 - 0.03 * q); _e.y += -deep + 0.04 + 0.1 * feel; _e.z -= 0.29 + 0.08 * (1 - q); to(r.hand(k ? 'L' : 'R', _g)).lerp(H, 0.45); _g.y -= 0.035;
+      const deep = 0.23 - 0.06 * q - 0.02 * D; to(_d.copy(W[1])); _d.x += sg * 0.13; _d.y -= 0.04; _e.copy(H).lerp(S, 0.35); _e.x -= sg * (0.1 - 0.03 * q); _e.y += -deep + 0.04 + 0.1 * feel; _e.z -= 0.29 + 0.08 * (1 - q); to(r.hand(k ? 'L' : 'R', _g)).lerp(H, 0.45); _g.y -= 0.035;
       this.panel(k, S, E, H, _d, _e, _g, sg, q);
     }
     this.tail(W, to, q); const g = M.geometry.attributes; g.position.needsUpdate = g.normal.needsUpdate = true; cloth.uniforms.uFlap.value = 0; M.position.copy(c); M.quaternion.copy(cam.quaternion); M.updateMatrix(); M.updateMatrixWorld(true);
@@ -125,14 +125,14 @@ export class Wing {
   panel(k, S, E, H, A, B, C, sg, q) {
     const { n, m, us, vs, cell, P, fill } = this, big = 0.5 * this.jerk.x * 0.05, bx = -sg * 0.35, by = 0.55, bz = 0.65;
     const calm = (u, v, f, out, o) => { const s = 1 - u, e = clamp((f * 1.7 - u) / 0.7), in1 = e * e * (3 - 2 * e), near = u < 0.5, l = near ? u * 2 : u * 2 - 1, X = near ? S : E, Y = near ? E : H, a = s * s, b = 2 * s * u, c = u * u, ax = X.x + (Y.x - X.x) * l, ay = X.y + (Y.y - X.y) * l, az = X.z + (Y.z - X.z) * l, vv = v * lerp(0.16, 1, in1); out[o] = ax + (a * A.x + b * B.x + c * C.x - ax) * vv; out[o + 1] = ay + (a * A.y + b * B.y + c * C.y - ay) * vv; out[o + 2] = az + (a * A.z + b * B.z + c * C.z - az) * vv; return in1; };
-    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const u = us[i], v = vs[j], o = (j * n + i) * 3, in1 = calm(u, v, fill, P, o), d = (0.03 + 0.012 * q + big) * (0.3 + 0.7 * cell[i]) * in1 * Math.sin(PI * Math.min(1, v * 0.96 + 0.02)); P[o] += bx * d; P[o + 1] += by * d; P[o + 2] += bz * d; } // the cells between the ribs, filled from the armpit outwards
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const u = us[i], v = vs[j], o = (j * n + i) * 3, in1 = calm(u, v, fill, P, o), d = (0.011 + 0.004 * q + big * 0.5) * (0.3 + 0.7 * cell[i]) * in1 * Math.sin(PI * Math.min(1, v * 0.96 + 0.02)); P[o] += bx * d; P[o + 1] += by * d; P[o + 2] += bz * d; } // the cells between the ribs, filled from the armpit outwards
     this.store(k);
   }
   // the sheet between the legs
   tail(W, to, q) {
     const { n, m, us, vs, cell, P, fill } = this, H = to(_a.copy(W[0])), Rk = to(_b.copy(W[20])), Ra = to(_c.copy(W[21])), Lk = to(_d.copy(W[16])), La = to(_e.copy(W[17])), N = _g.copy(Ra).sub(H).cross(_t.copy(La).sub(H)).normalize();
     const calm = (u, vv, f, out, o) => { const v = vv * lerp(0.35, 1, f), a = v < 0.5, l = a ? v * 2 : v * 2 - 1, A = a ? H : Lk, B = a ? Lk : La, C = a ? H : Rk, D = a ? Rk : Ra; let x = A.x + (B.x - A.x) * l, y = A.y + (B.y - A.y) * l, z = A.z + (B.z - A.z) * l; x += (C.x + (D.x - C.x) * l - x) * u; y += (C.y + (D.y - C.y) * l - y) * u; z += (C.z + (D.z - C.z) * l - z) * u; out[o] = x; out[o + 1] = y; out[o + 2] = z; };
-    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const u = us[i], v = vs[j], o = (j * n + i) * 3, d = Math.sin(PI * u) * v * 0.04 * fill * (0.4 + 0.6 * cell[i]); calm(u, v, fill, P, o); P[o] += N.x * d; P[o + 1] += N.y * d; P[o + 2] += N.z * d; }
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const u = us[i], v = vs[j], o = (j * n + i) * 3, d = Math.sin(PI * u) * v * 0.014 * fill * (0.4 + 0.6 * cell[i]); calm(u, v, fill, P, o); P[o] += N.x * d; P[o + 1] += N.y * d; P[o + 2] += N.z * d; }
     this.store(2);
   }
   // hand the sheet over, with normals from its own neighbours

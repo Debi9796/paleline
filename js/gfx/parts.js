@@ -7,7 +7,7 @@ import { COMMON, COMMON_P, NOISE } from './glsl.js';
 const ROW = 128, TX = 5; // slots in a row, dots of the fixed picture for each
 export const KIND = { dust: 0, smoke: 1, spray: 2, drop: 3, mote: 4, spark: 8, tracer: 9, flash: 10, glitter: 11, ember: 12, flame: 13, glass: 16, chip: 17, leaf: 18, paper: 19 };
 // slots for puffs, glows and bits
-export const COUNT = { phone: [640, 1024, 896], low: [1024, 2048, 2048], medium: [2048, 5120, 5120], high: [4096, 14336, 12288], ultra: [8192, 28672, 24576] };
+export const COUNT = { phone: [640, 1024, 2048], low: [1024, 2048, 4096], medium: [2048, 5120, 8192], high: [4096, 14336, 16384], ultra: [8192, 28672, 32768] };
 /* The fixed picture, five dots for each particle: 0 place, time of birth | 1 first speed, life | 2 size at birth and at death, drag, weight (below zero: it rises) | 3 kind + a random number, colour, strength, length of a tracer
    4 floor under a roof, number of the step it was born in, how much the wind takes it along, spin
    The moving ones: A way from the birthplace, seconds taken off its life | B speed, angle (-1 and below: it lies still, turned by the rest; -9: a drop that has burst) */
@@ -25,7 +25,7 @@ vec4 fixd(ivec2 i,int k){return texelFetch(tS,ivec2(i.x*${TX}+k,i.y),0);}
 `;
 const TOP = `float topAt(vec2 p){return textureLod(uRainH,(p-uRainA.xy)*uRainA.z,0.).r;}
 `;
-const STEP_FS = `precision highp int;${NOISE}${READ}uniform sampler2D uRainH,tD,tN;uniform vec4 uRainA,uStep,uBlow,uDep;uniform mat4 uVP;uniform vec3 uEye;uniform vec2 uQ;
+const STEP_FS = `precision highp int;${NOISE}${READ}uniform sampler2D uRainH,tD,tN;uniform vec4 uRainA,uStep,uBlow,uDep,uFoot,uKick;uniform mat4 uVP;uniform vec3 uEye;uniform vec2 uQ;
 #ifdef PACK
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;layout(location=3) out vec4 o3;
 vec4 p2(vec2 v){v=floor(clamp(v*.5+.5,0.,1.)*65535.+.5);return vec4(floor(v.x/256.),mod(v.x,256.),floor(v.y/256.),mod(v.y,256.))/255.;}
@@ -39,15 +39,18 @@ vec3 swirl(vec3 p,float t){vec3 q=p*.9+vec3(0.,-t*.35,t*.1),o=vec3(sin(q.z)+.8*c
 vec3 unoct(vec2 e){e=e*2.-1.;vec3 n=vec3(e,1.-abs(e.x)-abs(e.y));if(n.z<0.)n.xy=(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.);return normalize(n);}
 void main(){ivec2 i=ivec2(gl_FragCoord.xy);vec4 s1=fixd(i,1),s0=fixd(i,0);float t=uStep.x,age=t-s0.w;if(s1.w<=0.||age>s1.w){keep(vec4(0.),vec4(0.));return;}
  vec4 s2=fixd(i,2),s3=fixd(i,3),s4=fixd(i,4),a,b;int k=int(s3.x);float seed=fract(s3.x);bool puff=k<8,bit=k>=16;if(s4.y==uStep.z){a=vec4(0.);b=vec4(s1.xyz,seed*6.283);}else{a=dynA(i);b=dynB(i);}
- float dt=min(uStep.y,age);if(b.w<-.5||k==9||k==10){keep(a,b);return;}vec3 p=s0.xyz+a.xyz,v=b.xyz;float tp=topAt(p.xz),wet=uBlow.z;bool roof=tp>p.y+1.;
+ float dt=min(uStep.y,age);
+ // glass that lies on the ground is kicked along by your feet
+ if(k==16&&b.w<-.5){vec3 d=s0.xyz+a.xyz-uFoot.xyz;float l=length(d.xz);if(l<uFoot.w&&abs(d.y)<.35&&length(uKick.xy)>.4)b=vec4(uKick.xy*(.25+.45*seed)+d.xz/max(l,.02)*(.5+seed),.5+1.1*seed,seed*6.283).xzyw;}
+ if(b.w<-.5||k==9||k==10){keep(a,b);return;}vec3 p=s0.xyz+a.xyz,v=b.xyz;float tp=topAt(p.xz),wet=uBlow.z;bool roof=tp>p.y+1.;
  // wind, slower near the ground and nearly none under a roof, and swirls
  vec3 air=vec3(0.);if(s4.z>0.){float up=clamp((p.y-max(tp,0.))*.25+.45,.45,1.);vec2 g=sin(p.zx*.11+t*vec2(.9,.7)+seed*2.);air=vec3(uBlow.x,0.,uBlow.y)*s4.z*(roof?.06:up*(1.+.35*g.x*g.y));}
  if(puff&&k!=3||k==12)air+=swirl(p,t+seed*3.)*(k==1?.34:k==4?.05:k==12?.8:.20)*(roof?.6:1.+.05*length(uBlow.xy));
  if(k>=18){float n=t*(2.+seed)+seed*40.;air+=vec3(sin(n*1.7),.0,cos(n*1.3))*.5;float w=length(uBlow.xy);air.y+=max(0.,sin(n*.61)*sin(n*.37+1.))*w*.22*(roof?0.:1.);}
- v=mix(air,v,exp(-s2.z*dt));v.y-=s2.w*dt;vec3 q=p+v*dt,n=vec3(0.);
+ v=mix(air,v,exp(-s2.z*dt));v.y-=s2.w*dt;vec3 q=p+v*dt,n=vec3(0.);bool low=false;
  // roofs, streets and floors from the height picture; the sides of houses from a jump in it
  float drop=.6+max(0.,-v.y*dt),h=topAt(q.xz),r=puff?(k==3||k==4?.004:.10*mix(s2.x,s2.y,sqrt(age/s1.w))):bit?.012:.006;bool open=h<=p.y+drop;
- float fl=open?h:s4.x;if(q.y<fl+r&&v.y<=0.){q.y=fl+r;n.y=1.;}else if(!open&&tp<=p.y+drop){if(topAt(vec2(q.x,p.z))>p.y+drop){n.x=-sign(v.x);q.x=p.x;}else{n.z=-sign(v.z);q.z=p.z;}}
+ float fl=open?h:s4.x;if(q.y<fl+r&&v.y<=0.){q.y=fl+r;n.y=1.;low=true;}else if(!open&&tp<=p.y+drop){if(topAt(vec2(q.x,p.z))>p.y+drop){n.x=-sign(v.x);q.x=p.x;}else{n.z=-sign(v.z);q.z=p.z;}}
  // everything else that the last picture shows: cars, furniture, walls indoors
  else if(uDep.w>.5&&k!=4){vec4 c=uVP*vec4(q,1.);vec2 u=c.xy/c.w*.5+.5;if(c.w>1.3&&all(greaterThan(u,vec2(.002)))&&all(lessThan(u,vec2(.998)))){float d=textureLod(tD,u,0.).r,z=uDep.x*uDep.y/(uDep.y-d*(uDep.y-uDep.x));if(d<.9999995&&z>1.2&&c.w>z&&c.w<z+.22+length(v)*dt*1.5){vec3 m=unoct(textureLod(tN,u,0.).rg);if(dot(m,v)<-.02){n=m;q=uEye+(q-uEye)*(z/c.w)+m*(r+.004);}}}}
  if(dot(n,n)>.5){float vn=dot(v,n),e=puff?0.:k==16?.24:k==17?.32:k>=18?.05:.42,f=puff?.985:k==16?.62:k==17?.66:k>=18?.97:.74;
@@ -55,7 +58,7 @@ void main(){ivec2 i=ivec2(gl_FragCoord.xy);vec4 s1=fixd(i,1),s0=fixd(i,0);float 
   if(vn<0.)v-=n*vn*(1.+e*(vn<-.5?1.:0.));vec3 vt=v-n*dot(v,n);v+=vt*(f-1.);
   // a spark that falls on wet ground goes out with a hiss
   if(k==8||k==12)a.w-=wet*s1.w*.45;
-  if((k==16||k==17)&&n.y>.6&&dot(v,v)<.22){a.xyz=q-s0.xyz;keep(a,vec4(0.,0.,0.,-1.-seed*6.283));return;}
+  if((k==16||k==17)&&low&&dot(v,v)<.22){a.xyz=q-s0.xyz;keep(a,vec4(0.,0.,0.,-1.-seed*6.283));return;}
  }
  if((k==8||k==12)&&uBlow.w>.05&&!roof)a.w-=dt*uBlow.w*.8;
  a.xyz=q-s0.xyz;b=vec4(v,b.w+(bit?s4.w*dt*(k>=18?.3+.25*length(v):1.):0.));if(b.w>12.566)b.w-=12.566;if(b.w<0.)b.w+=12.566;
@@ -148,7 +151,7 @@ export class Parts {
     this.mats = [own('puff', PUFF_VS, PUFF_FS, ring()), own('glint', GLOW_VS, GLOW_FS, ring(), true), mk('bits', { vdecl: `out vec4 vK;out vec3 vC;${LIVE}`, vs: BIT_VS, fs: BIT_FS, o: { side: T.DoubleSide, shadow: false }, u: ring() })];
     { const m = this.mats[2], b = m.build; m.build = () => { b(); if (P8) m.vertexShader = '#define PACK\n' + m.vertexShader; }; }
     this.air = new T.Scene(); this.mesh = this.mats.map((m, i) => { const o = new T.Mesh(i < 2 ? quad() : wedge, m); o.frustumCulled = false; o.renderOrder = i < 2 ? 20 + i : 1; o.matrixAutoUpdate = false; o.name = 'parts'; scene.add(o); return o; });
-    const g = quad(); this.go = new T.Mesh(g, null); this.go.frustumCulled = false; this.sc = new T.Scene(); this.sc.add(this.go); this.cam = new T.Camera(); this.step = uni(new T.Vector4()); this.blow = uni(new T.Vector4()); this.rows = uni(Array.from({ length: 6 }, () => new T.Vector2())); this.old = { tS: S.tS, tA: uni(null), tB: uni(null), tA2: uni(null), tB2: uni(null) };
+    const g = quad(); this.go = new T.Mesh(g, null); this.go.frustumCulled = false; this.sc = new T.Scene(); this.sc.add(this.go); this.cam = new T.Camera(); this.step = uni(new T.Vector4()); this.blow = uni(new T.Vector4()); this.foot = uni(new T.Vector4()); this.kick = uni(new T.Vector4()); this.rows = uni(Array.from({ length: 6 }, () => new T.Vector2())); this.old = { tS: S.tS, tA: uni(null), tB: uni(null), tA2: uni(null), tB2: uni(null) };
     this.dep = { uVP: uni(new T.Matrix4()), uEye: uni(new T.Vector3()), uDep: uni(new T.Vector4()), tD: uni(null), tN: uni(null) }; this.uQ = uni(new T.Vector2());
     // where nobody draws the puffs after the main pass (phones), they stay a part of it. And should the frame forget to move them, it is done right before they are drawn
     this.mesh[2].onBeforeRender = (r) => { if (this.t > this.t0 && this.pipe && !this.pipe.warming) this.flow(this.pipe); };
@@ -163,7 +166,7 @@ export class Parts {
     const p8 = this.kind === T.UnsignedByteType; if (p8 !== P8) { P8 = p8; for (const m of this.mats) m.build(); }
     this.data = new Float32Array(n * TX * 4); const t = (this.tex = new T.DataTexture(this.data, ROW * TX, h, T.RGBAFormat, T.FloatType)); t.minFilter = t.magFilter = T.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; r.initTexture(t); this.up = t.version; this.S.tS.value = t;
     let at = 0; this.rings.forEach((g, i) => { g.cap = this.cap[i]; g.at = at; at += g.cap; g.head = g.tail = g.sent = 0; g.end = new Float32Array(g.cap); this.mats[i].uniforms.uRing.value.set(0, g.cap, g.at, 0); this.mesh[i].geometry.instanceCount = 0; });
-    this.mStep?.dispose(); this.mStep = new T.ShaderMaterial({ name: 'step', glslVersion: T.GLSL3, vertexShader: 'uniform vec2 uRows[6];void main(){vec2 r=uRows[gl_InstanceID];gl_Position=vec4(position.x*2.,mix(r.x,r.y,position.y+.5)*2.-1.,0.,1.);}', fragmentShader: (p8 ? '#define PACK\n' : '') + 'precision highp float;' + STEP_FS, depthTest: false, depthWrite: false, blending: T.NoBlending, uniforms: { ...this.old, ...this.dep, uRainH: U.uRainH, uRainA: U.uRainA, uStep: this.step, uBlow: this.blow, uRows: this.rows, uQ: this.uQ } }); this.go.material = this.mStep; this.swap();
+    this.mStep?.dispose(); this.mStep = new T.ShaderMaterial({ name: 'step', glslVersion: T.GLSL3, vertexShader: 'uniform vec2 uRows[6];void main(){vec2 r=uRows[gl_InstanceID];gl_Position=vec4(position.x*2.,mix(r.x,r.y,position.y+.5)*2.-1.,0.,1.);}', fragmentShader: (p8 ? '#define PACK\n' : '') + 'precision highp float;' + STEP_FS, depthTest: false, depthWrite: false, blending: T.NoBlending, uniforms: { ...this.old, ...this.dep, uRainH: U.uRainH, uRainA: U.uRainA, uStep: this.step, uBlow: this.blow, uFoot: this.foot, uKick: this.kick, uRows: this.rows, uQ: this.uQ } }); this.go.material = this.mStep; this.swap();
   }
   free() { this.dyn?.forEach((t) => t.dispose()); this.dyn = null; this.tex?.dispose(); this.tex = null; }
   // everything goes away: a new run, or the graphics card has forgotten its pictures

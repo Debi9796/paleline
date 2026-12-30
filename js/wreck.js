@@ -15,7 +15,7 @@ const STRONG = 2.4;
 export const WEIGHT = { hawk: 0.95, muscle: 1.15, rally: 1.05, crest: 1.3, pod: 1, coupe: 1, taxi: 1.05, van: 1.5, flat: 2.3, bus: 3, naked: 0.55, sport: 0.52, scoot: 0.45 };
 const TW = 128, PM = 40, DN = 8, D0 = 84, G0 = 102, H0 = 108; // the table: a row for each damaged vehicle. Two texels a piece, two a dent, then four with the state of the panes
 const STEEL = [lin([0.66, 0.69, 0.72]), 0.38, 1, 0, 'steel'], FOAM = [[0.055, 0.060, 0.068], 0.8, 0, 0, 'rubber'];
-const q1 = new Q(), q2 = new Q(), q3 = new Q(), v1 = new V(), v2 = new V(), v3 = new V(), m1 = new M4(), m2 = new M4(), UPV = new V(0, 1, 0), ONE = new V(1, 1, 1);
+const q1 = new Q(), q2 = new Q(), q3 = new Q(), v1 = new V(), v2 = new V(), v3 = new V(), m1 = new M4(), UPV = new V(0, 1, 0), ONE = new V(1, 1, 1);
 // ---- the material: the everything material with dents, moving pieces and breaking glass. Without the piece attribute (the cabin around you) a mesh only takes the dents
 const VS = `vec4 X=floor(aX*255.+.5);int row=int(uRow);vec3 p0=position,n0=normal;float sc=0.;
 for(int i=0;i<${DN};i++){vec4 a=texelFetch(uWk,ivec2(${D0}+i*2,row),0);if(a.w<=0.)break;vec4 b=texelFetch(uWk,ivec2(${D0 + 1}+i*2,row),0);vec3 d=position-a.xyz;float q=dot(d,d)/(a.w*a.w);if(q>4.)continue;

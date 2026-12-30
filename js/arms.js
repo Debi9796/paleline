@@ -5,7 +5,7 @@ import { damp, clamp } from './util.js';
 import { letGo } from './tex.js';
 import { sleeve } from './wardrobe.js';
 const V = T.Vector3, Q = T.Quaternion, N = 24, WIDE = MATS.NB * 3, KINDS = ['skin', 'sleeve', 'band'];
-const _q = new Q(), _p = new Q(), _s = new Q(), _t = new Q(), _u = new Q(), _w = new Q(), _d = new V(), _e = new V(), _v = new V(), ZERO = new V();
+const _q = new Q(), _p = new Q(), _s = new Q(), _t = new Q(), _w = new Q(), _d = new V(), _e = new V(), _v = new V(), ZERO = new V();
 
 // ---- files
 const picture = (i) => { const t = new T.DataTexture(new Uint8Array(i.data.buffer, i.data.byteOffset, i.data.byteLength), i.width, i.height, T.RGBAFormat); t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return letGo(t); };
@@ -28,11 +28,11 @@ function shape(b, p, h, lod) {
   const n = h.n, take = (C, c) => { const a = new C(b.slice(p, p + n * c * C.BYTES_PER_ELEMENT)); p += a.byteLength; return a; }, src = [[take(Float32Array, 3), 3, 'position'], [take(Int8Array, 4), 4, 'normal', 1], [take(Uint16Array, 2), 2, 'uv', 1], [take(Uint8Array, 4), 4, 'joints'], [take(Uint8Array, 4), 4, 'weights', 1], [take(Int8Array, 4), 4, 'flex', 1], [take(Int8Array, 4), 4, 'grip', 1]], I = new (h.wide ? Uint32Array : Uint16Array)(b.slice(p, p + h.index * (h.wide ? 4 : 2)));
   const from = [], idx = [], g = new T.BufferGeometry(); // from: which corner of the file, times two, plus one for the left arm
   KINDS.forEach((name, m) => {
-    const parts = h.parts.filter((q) => q.name === name), mine = parts.filter((q) => q.lod === lod), start = idx.length;
-    for (const q of mine.length ? mine : parts.filter((x) => x.lod === 0)) for (const left of name === 'band' ? [1] : [0, 1]) {
+    const parts = h.parts.filter((q) => q.name === name), mine = parts.filter((q) => q.lod === lod); let start = idx.length;
+    for (const left of name === 'band' ? [1] : [0, 1]) { if (left && name === 'skin') { g.addGroup(start, idx.length - start, 0); start = idx.length; m = KINDS.length; } /* the left arm has a skin picture of its own, see wardrobe.js */ for (const q of mine.length ? mine : parts.filter((x) => x.lod === 0)) {
       const seen = new Map(), v = (i) => { let j = seen.get(i); if (j === undefined) { seen.set(i, (j = from.length)); from.push(i * 2 + left); } return j; };
       for (let i = q.start; i < q.start + q.count; i += 3) { const x = v(I[i]), y = v(I[i + 1]), z = v(I[i + 2]); if (left) idx.push(x, z, y); else idx.push(x, y, z); }
-    }
+    } }
     if (idx.length > start) g.addGroup(start, idx.length - start, m);
   });
   for (const [a, c, name, unit] of src) {
@@ -70,7 +70,7 @@ export class RunnerArms {
   }
   // other meshes and pictures: another level, or a file that came later
   wear(data) {
-    const old = this.mats; this.data = data; const m = MATS.armMats(data.maps, this.tex, data.key); this.u = m.u; this.mats = KINDS.map((k) => m[k]); for (const q of this.mats) for (const o of [q, q.depth]) o.uniforms.uRow ||= { value: 0 }; m.u.uMove?.value.set(...data.move); this.mesh.geometry = data.g; this.mesh.material = this.mats; old?.forEach((q) => { q.dispose(); q.depth.dispose(); }); this.sleeves();
+    const old = this.mats; this.data = data; const m = MATS.armMats(data.maps, this.tex, data.key); this.u = m.u; this.uL = m.uL; this.mats = [...KINDS, 'skinL'].map((k) => m[k]); for (const q of this.mats) for (const o of [q, q.depth]) o.uniforms.uRow ||= { value: 0 }; m.u.uMove?.value.set(...data.move); this.mesh.geometry = data.g; this.mesh.material = this.mats; old?.forEach((q) => { q.dispose(); q.depth.dispose(); }); this.sleeves();
   }
   // the colour of the clothes that the runner wears (wardrobe.js), or none for the first ones
   sleeves() { const c = this.rig.cut; if (c) this.u.uCol.value.set(...c, 1); else this.u.uCol.value.w = 0; if (this.rig.look) sleeve(this.rig).catch(() => {}); }

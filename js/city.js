@@ -1,5 +1,5 @@
 // The city as plain data: blocks, buildings, rooftops, bridges, ziplines, lifts. No graphics in here, so physics and drawing share one truth.
-import { rng, hash, clamp } from './util.js';
+import { rng, hash } from './util.js';
 import { walled, WALL } from './walled.js';
 import { bustee, BUSTEE } from './bustee.js';
 import { estates } from './estates.js';

@@ -105,7 +105,7 @@ void main(){vec3 N=vN,V=normalize(vP-uCam);int st=int(vB.w+.5);float H=vB.y,nb=v
    float ri=floor(bay*.5),h=h21(vec2(ri+vCc.w*91.,fl*7.+3.)),on=step(h,mix(.72,.42,uNight))*step(.12,vD.z);vec3 in_=(uAmbH+uAmbB)*.035+vec3(.95,1.,1.05)*on*mix(.36,.27,uNight);
    float nr=1.-smoothstep(.34,.58,px);if(nr>0.&&fz<.99)in_=mix(in_,inside(vec3(e,rd),normalize(vt+vec3(sin(e.yx*vec2(5.,3.)+pid.x*7.)*.012,0.)),bw,bay,fl,on,h,h21(vec2(ri*3.+5.,fl+vCc.w*53.)),st,o,Lt,sh),nr*(1.-fz));in_+=fz*vec3(.80,.84,.86)*((uAmbH+uAmbB)*.10+uSunC*(sh*Lt.z*.05));
    float bl=h21(pid+11.);if(bl>.80&&!dr&&e.y>mix(lo.y+.4,hi.y,h21(pid+2.)))in_=vec3(.58,.61,.64)*(.75+.25*step(.25,fract(e.y*12.)))*((uAmbH+uAmbB)*.17+uSunC*.05*max(Lt.z,0.))+in_*.12;
-   vec3 tint=mix(st==4||st==0?vec3(.62,.78,.86):vec3(.72,.82,.87),st==4||st==0?vec3(.40,.62,.74):vec3(.53,.68,.76),(1.-nv)*(1.-nv));vec3 c=in_*tint*(1.-F)*.84*(1.-.35*wd.z)+env*(F+.10*wd.z)*(st==0?1.25:1.1)+env*vec3(.035,.05,.06);
+   vec3 tint=mix(st==4||st==0?vec3(.62,.78,.86):vec3(.72,.82,.87),st==4||st==0?vec3(.40,.62,.74):vec3(.53,.68,.76),(1.-nv)*(1.-nv));vec3 c=in_*tint*(1.-F)*.84*(1.-wd.z*(.22+.30*wd.y))+env*(F+wd.z*(.10-.10*wd.y))*(st==0?1.25:1.1)+env*vec3(.035,.05,.06);
    if(sh>0.){vec3 q=normalize(uSun-V);float ns=max(dot(n,uSun),0.);c+=uSunC*sh*(F*(1.-fz)*min(ggx(.085,max(dot(n,q),0.),max(ns,.001),nv),90.)*ns*uSpec+tint*.010);}
    float fr=max(max(ln(e.x-lo.x,.035,px),ln(e.x-hi.x,.035,px)),max(ln(e.y-lo.y,.035,px),ln(e.y-hi.y,.035,px)));if(bw>3.&&st!=2)fr=max(fr,ln(e.x-bw*.5,.022,px));c=mix(c,vec3(.016,.018,.022)*(uAmbH+uAmbB),fr*(1.-far)*.9);
    put(c,n,.12,.35);return;`}}
@@ -132,14 +132,8 @@ const GP = `in vec4 vC;
 void main(){vec3 n=normalize(vN),v=normalize(vP-uCam);if(dot(n,v)>0.)n=-n;vec3 n0=n;vec2 q=abs(n.x)>.5?vP.zy:vP.xy;float px=length(fwidth(q)),kd=vC.a*255.+.5;bool cut=kd>200.&&kd<250.;float fy=fract(vP.y*.25)*4.,fz=kd>250.?1.:kd>41.&&kd<42.?smoothstep(1.42,1.02,fy):0.;if(fz>0.&&fz<1.)fz=mix(smoothstep(.0,.12,fz*1.18-length(fract(q/.028)-.5)*1.42),fz,smoothstep(.004,.011,px));
  vec4 z=texture(uNoise,q*.06);`;
 const GEDGE = `if(cut){vec3 g=vec3(.20,.36,.31)*(r2>=0?roomLight(r2,vP,n)*.42:skyLight(vP,n)*.34)+vec3(.12,.26,.21)*uSunC*max(dot(n,uSun),0.)*.05+env*(.12+.7*pow(1.-nv,5.));o0=vec4(enc(g*.8),.66);O1(vec4(0.));return;}`;
-// Before the first pane of a frame the finished picture behind the glass is copied, with smaller and smaller sizes for etched glass. High and ultra only
-const back = { value: null }, backK = { value: new T.Vector4() }; let seen = -1;
-function behind(r) {
-  const t = r.getRenderTarget(), on = U.uSurfK.value.y > 0.5 && t?.textures?.length === 2; if (!on) { if (backK.value.x) backK.value.x = 0; return; }
-  const f = r.info.render.frame; if (f === seen) return; seen = f; const w = t.width, h = t.height;
-  if (!back.value || back.value.image.width !== w || back.value.image.height !== h) { back.value?.dispose(); const b = (back.value = new T.FramebufferTexture(w, h)); b.type = T.HalfFloatType; b.format = T.RGBAFormat; b.minFilter = T.LinearMipmapLinearFilter; b.magFilter = T.LinearFilter; b.generateMipmaps = false; }
-  r.copyFramebufferToTexture(back.value); const gl = r.getContext(); r.state.bindTexture(gl.TEXTURE_2D, r.properties.get(back.value).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D); r.state.unbindTexture(); backK.value.set(1, 1 / w, 1 / h, 0);
-}
+// a copy of the picture behind the glass would go here; nothing makes one, so the glass shows what is there
+const back = { value: null }, backK = { value: new T.Vector4() };
 export const glass = mk('glass', { vdecl: 'in vec4 aC;out vec4 vC;', vs: `${MODEL}vC=aC;`, o: { glass: true, side: T.DoubleSide }, u: { uBack: back, uBackK: backK },
   pfs: `${GP}n=normalize(n+vec3(z.r-.5,z.g-.5,z.b-.5)*.012);float nv=clamp(dot(n,-v),.02,1.),F=.07+.93*pow(1.-nv,5.);vec3 R=reflect(v,n);int r2=roomAt(vP+n*.35);vec3 env=r2>=0?roomLight(r2,vP,R)*.6:ENV(R,.4+3.6*fz);${GEDGE}${RUNS}vec3 c=env*F;if(r2<0&&dot(n,uSun)>0.){vec3 h=normalize(uSun-v);float ns=max(dot(n,uSun),0.);c+=uSunC*shadowAt(vP,n,distance(vP,uCam),false)*(F*(1.-fz)*min(ggx(.085,max(dot(n,h),0.),max(ns,.001),nv),90.)*ns*uSpec+fz*ns*.05);}float flat_=(1.-nv)*(1.-nv);vec3 am=r2>=0?roomLight(r2,vP,n)*.5:(uAmbH+uAmbB)*.35;c+=fz*vec3(.80,.86,.88)*am*.32+vC.rgb*am*(vC.a*.10+flat_*.03);o0=vec4(enc(c+wc*wd.z),clamp(F+vC.a*(1.-fz)*.35+flat_*.18+fz*.44+wd.z*.55,0.,.95));}`,
   fs: `uniform sampler2D uBack;uniform vec4 uBackK;${GP}

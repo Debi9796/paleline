@@ -21,7 +21,7 @@ export class Missions {
       { id: 'route', name: 'Morning Route', from: 'Odile', time: null, start: a0, brief: 'New runner, old route. Learn how the city holds you up.', steps: [
         { t: 'reach', at: at(this.roofSpot(R1, 1)), text: 'Reach the next roof', say: 'Paths marked in amber are ours. Ladders, cables, launch pads. Walk into the rungs and you are climbing.' },
         { t: 'event', ev: 'wall', n: 1, at: at({ x: (wallP.x0 + wallP.x1) / 2, y: wallP.y0, z: (wallP.z0 + wallP.z1) / 2 }, { r: 3 }), text: 'Run along a wall', say: 'Jump beside a wall and keep running. You get two seconds before the city remembers gravity.' },
-        { t: 'reach', at: at(this.roofSpot(R2, 4)), text: 'Cross to the relay roof', say: 'Good. Falling is fine too: hold forward, tap Shift before you land, and roll it off.' },
+        { t: 'reach', at: at(this.roofSpot(R2, 4)), text: 'Cross to the relay roof', say: 'Good. Falling is fine too: hold forward, tap C before you land, and roll it off.' },
         { t: 'event', ev: 'zip', n: 1, at: at({ x: zipA.a.x, y: zipA.from.y1, z: zipA.a.z }, { r: 3 }), text: 'Ride the zipline', say: 'There is a cable up there. Find the amber rungs, they go all the way.' },
         { t: 'event', ev: 'land', n: 1, text: 'Come down in one piece', say: 'Space lets go early. Or ride it to the end.', soft: 1 }], end: 'You will do. Concord has a file on you now. Congratulations.' },
       { id: 'entry', name: 'Soft Entry', from: 'Odile', start: this.roofSpot(R2, 7), brief: 'A ledger on an office floor lists who gets moved out next. Go through the glass.', steps: [

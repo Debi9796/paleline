@@ -8,7 +8,7 @@ import { Rig, fist, FR, FL } from './rig.js';
 import { rod } from './fingers.js';
 import { HUE } from './gfx/bloom.js';
 import { rng, clamp, damp, lerp, smooth, wrap, PI } from './util.js';
-const V = T.Vector3, Q = T.Quaternion, E = T.Euler, M4 = T.Matrix4, GR = 9.81, { WHITE, GREY, DARK, STEEL, AMBER, PALE } = COL;
+const V = T.Vector3, Q = T.Quaternion, E = T.Euler, M4 = T.Matrix4, GR = 9.81, { WHITE, DARK, AMBER, PALE } = COL;
 const BLACK = [0.017, 0.019, 0.023], RUBBER = [0.016, 0.017, 0.019], SLATE = lin([0.30, 0.36, 0.43]), SEAT = [0.024, 0.026, 0.030], CHROME = lin([0.74, 0.77, 0.80]);
 // wb: front and rear axle, wr: wheel radius, wide: half width of each tyre, head: a point on the steering axis, rake: how far the fork leans back,
 // grip: middle of the right grip, peg: ankle on the right peg, hip and eye: where the rider sits and looks from, dash: middle of the instrument

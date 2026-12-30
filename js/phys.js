@@ -1,5 +1,5 @@
 // Collision world: every wall, floor, window, stair and prop as axis-aligned boxes, produced on demand around whoever asks.
-import { FH, HALF, EDGE, ROAD, N, PITCH, STYLES, blockOrigin, B } from './city.js';
+import { FH, HALF, EDGE, ROAD, N, PITCH, STYLES } from './city.js';
 import { WALL } from './walled.js';
 import { BUSTEE } from './bustee.js';
 import { plan, stairs, hole, paneKey, hasGlass, doorBay, glassRect } from './plan.js';

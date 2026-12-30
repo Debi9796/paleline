@@ -1,18 +1,34 @@
 // Keyboard, mouse, gamepad and touch, all turned into the same few intentions.
-export const KEYS = {
-  KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r',
-  Space: 'jump', ShiftLeft: 'down', ShiftRight: 'down', KeyC: 'down', KeyF: 'glide', KeyG: 'chute', KeyZ: 'dive', KeyE: 'use', KeyR: 'reload',
-  Digit1: 'g1', Digit2: 'g2', Digit3: 'g3', Digit4: 'g4', Digit5: 'g5', Digit6: 'g6', Digit7: 'g7', Digit8: 'g8', KeyX: 'holster', KeyV: 'cam', KeyQ: 'turn', KeyM: 'map', Tab: 'map',
-  KeyT: 'time', KeyH: 'help', KeyP: 'pause', Escape: 'pause',
+// what the player can put on another key: its name in the list, and the keys it has at first
+export const BINDS = {
+  f: ['Forward', 'KeyW', 'ArrowUp'], b: ['Back', 'KeyS', 'ArrowDown'], l: ['Left', 'KeyA', 'ArrowLeft'], r: ['Right', 'KeyD', 'ArrowRight'],
+  // C stays beside Ctrl: in a window, Ctrl held together with W closes the tab, and no page can stop that
+  jump: ['Jump', 'Space'], shift: ['Agile sprint', 'ShiftLeft', 'ShiftRight'], down: ['Slide and crouch', 'ControlLeft', 'ControlRight', 'KeyC'], turn: ['Turn around', 'CapsLock'], walk: ['Walk or run', 'Backquote'],
+  dive: ['Dive', 'KeyZ'], glide: ['Wingsuit', 'KeyF'], chute: ['Parachute', 'KeyG'], hook: ['Grappling hook', 'KeyB'], use: ['Use', 'KeyE'], reload: ['Reload', 'KeyR'], holster: ['Put the gun away', 'KeyX'],
+  cam: ['Change the camera', 'KeyV'], map: ['Map', 'KeyM', 'Tab'], time: ['Speed up the day', 'KeyT'], help: ['Help', 'KeyH'], pause: ['Pause', 'KeyP'],
 };
-const TAPS = ['jump', 'down', 'dive', 'glide', 'chute', 'use', 'reload', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8', 'holster', 'cam', 'turn', 'map', 'fire', 'next', 'prev'];
+const FIXED = { Digit1: 'g1', Digit2: 'g2', Digit3: 'g3', Digit4: 'g4', Digit5: 'g5', Digit6: 'g6', Digit7: 'g7', Digit8: 'g8' };
+export const KEYS = {};
+const SAY = { ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', AltLeft: 'Alt', AltRight: 'Right Alt', CapsLock: 'Caps Lock', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', IntlBackslash: '\\' };
+export const keyName = (c) => (c ? SAY[c] || c.replace(/^(Key|Digit)/, '').replace(/^Arrow(.*)/, '$1 arrow').replace(/^Numpad(.*)/, 'Pad $1') : 'None');
+// own: the player's choices, { control: key }. A key they chose is taken away from everything else
+export function bind(own) {
+  own = Object.fromEntries(Object.entries(own || {}).filter(([a, c]) => BINDS[a] && typeof c === 'string')); const taken = new Set(Object.values(own)), put = (c, a) => { if (!taken.has(c)) KEYS[c] = a; };
+  for (const c in KEYS) delete KEYS[c]; for (const c in FIXED) put(c, FIXED[c]);
+  for (const a in BINDS) { if (a in own) { if (own[a]) KEYS[own[a]] = a; } else for (const c of BINDS[a].slice(1)) put(c, a); }
+  KEYS.Escape = 'pause'; for (const a in BINDS) NAMES.key[a] = keyName(BINDS[a].slice(1).find((c) => KEYS[c] === a) || own[a]);
+}
+const TAPS = ['hook', 'shift', 'walk', 'agile', 'jump', 'down', 'dive', 'glide', 'chute', 'use', 'reload', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8', 'holster', 'cam', 'turn', 'map', 'fire', 'next', 'prev'];
 // what each control is called on the thing the player is holding
 export const NAMES = {
-  key: { jump: 'Space', down: 'Shift', dive: 'Z', glide: 'F', chute: 'G', use: 'E', reload: 'R', map: 'M', cam: 'V' },
-  touch: { jump: 'Jump', down: 'Slide', dive: 'Dive', glide: 'Wing', chute: 'Chute', use: 'Use', reload: 'Reload', map: 'Map', cam: 'View' },
-  pad: { jump: 'A', down: 'B', dive: 'the left stick', glide: 'Y', chute: 'X', use: 'X', reload: 'D-pad down', map: 'View', cam: 'D-pad up' },
+  key: {}, // from bind()
+  touch: { jump: 'Jump', down: 'Slide', dive: 'Dive', glide: 'Wing', chute: 'Chute', use: 'Use', reload: 'Reload', map: 'Map', cam: 'View', hook: 'Hook' },
+  pad: { jump: 'A', down: 'B', dive: 'the left stick', glide: 'Y', chute: 'X', use: 'X', reload: 'D-pad down', map: 'View', cam: 'D-pad up', hook: 'the left bumper' },
 };
+bind();
 const now = () => performance.now();
+// the right bumper: a burst while you run, slide or roll everywhere else
+const running = (P, I) => P.state === 'ground' && I.my > 0.2;
 // this far above the ground the wing opens, and from a little higher a dive is worth it
 const WING = 7; export const DIVE = 12;
 // and this much free drop is enough for the parachute
@@ -51,6 +67,8 @@ export class Input {
     this.btn = {}; for (const b of this.root.querySelectorAll('[data-b]')) this.btn[b.dataset.b] = b; document.fonts?.addEventListener?.('loadingdone', () => { this.wide = {}; for (const n in this.btn) this.wordFit(n); }); this.seen = {}; this.fit(innerWidth, innerHeight);
     const on = (t, n, f, o) => t.addEventListener(n, f, o), live = { passive: false };
     on(window, 'keydown', (e) => this.keyDown(e));
+    // Ctrl and W closes the tab: at least the browser asks first
+    on(window, 'beforeunload', (e) => { if (this.live && (this.held.has('ControlLeft') || this.held.has('ControlRight'))) e.preventDefault(); });
     on(window, 'keyup', (e) => { this.held.delete(e.code); this.checkShift(e); if (e.key === 'Meta') this.held.clear(); });
     on(window, 'blur', () => { this.release(); G.onBlur?.(); });
     on(el, 'mousedown', (e) => this.mouseDown(e));
@@ -91,8 +109,8 @@ export class Input {
     if (a === 'help') { if (!e.repeat) this.G.onHelp?.(); return; }
     if (!e.repeat) this.e[a] = 1; this.held.add(e.code);
   }
-  // Windows can lose the key up of one Shift when both are pressed
-  checkShift(e) { if (e.shiftKey === false) { this.held.delete('ShiftLeft'); this.held.delete('ShiftRight'); } }
+  // Windows can lose the key up of one Shift when both are pressed, and a shortcut of the browser can swallow that of Ctrl
+  checkShift(e) { if (e.shiftKey === false) { this.held.delete('ShiftLeft'); this.held.delete('ShiftRight'); } if (e.ctrlKey === false) { this.held.delete('ControlLeft'); this.held.delete('ControlRight'); } }
 
   // ---- mouse
   mouseDown(e) {
@@ -105,6 +123,7 @@ export class Input {
     if (e.button === 0) this.mouse.fire = this.e.fire = 1;
     if (e.button === 1) this.e.holster = 1;
     if (e.button === 2) this.mouse.aim = 1;
+    if (e.button > 2) this.e.hook = 1;
   }
   // which buttons are really down, so a release outside the window is not missed
   buttons(e) { if (!(e.buttons & 1)) this.mouse.fire = 0; if (!(e.buttons & 2)) this.mouse.aim = 0; }
@@ -176,6 +195,9 @@ export class Input {
     const I = { mx: (act.r ? 1 : 0) - (act.l ? 1 : 0), my: (act.f ? 1 : 0) - (act.b ? 1 : 0) };
     for (const n of TAPS) I[n] = !!this.e[n];
     I.jumpHeld = !!act.jump; I.downHeld = !!act.down; I.useHeld = !!act.use; I.timeHeld = !!act.time; I.fireHeld = !!this.mouse.fire; I.aim = !!this.mouse.aim;
+    // Shift can be down before you run. On the run the key for turning has to be held for a quarter of a second
+    { const go = running(P, I); this.burst = I.shift || (this.burst && act.shift); if (this.burst && go) { I.agile = true; this.burst = false; }
+      if (I.turn && go && this.device === 'key') { I.turn = false; this.turning = 0; } if (!act.turn) this.turning = null; else if (this.turning != null && (this.turning += dt) >= 0.25) { I.turn = true; this.turning = null; } }
     const z = aim > 0.5 ? 0.62 : 1, [ex, ey] = this.edge(dt);
     let sx = this.dx * 0.0021 * this.sens * z + ex, sy = this.dy * 0.0021 * this.sens * z + ey;
     const g = this.padRead();
@@ -183,7 +205,7 @@ export class Input {
       const { a, b, hit } = g, curve = (v) => v * Math.abs(v);
       if (a[0] || a[1]) { I.mx = clamp1(a[0]); I.my = clamp1(-a[1]); }
       sx += curve(a[2]) * 3.4 * dt * z; sy += curve(a[3]) * 2.4 * dt * z;
-      I.jump ||= hit(0) || hit(4); I.jumpHeld ||= b[0] || b[4]; I.down ||= hit(1) || hit(5); I.downHeld ||= b[1] || b[5];
+      const own = this.G.hook?.have; I.jump ||= hit(0) || (!own && hit(4)); I.jumpHeld ||= b[0] || (!own && b[4]); I.hook ||= !!own && hit(4); const go = running(P, I); I.down ||= hit(1) || (hit(5) && !go); I.agile ||= hit(5) && go; I.downHeld ||= b[1] || (b[5] && !go);
       I.useHeld ||= b[2]; I.glide ||= hit(3); I.dive ||= hit(10);
       // in the air X opens and cuts the parachute, unless a cable is close enough to catch
       if (hit(2)) { if (P.state === 'chute' || P.state === 'suit' || (P.state === 'air' && !this.cable(P, 9))) I.chute = true; else I.use = true; } I.aim ||= b[6]; I.fire ||= hit(7); I.fireHeld ||= b[7]; I.map ||= hit(8);
@@ -207,6 +229,9 @@ export class Input {
       if (P.state === 'air' && I.useHeld) I.use = true;
       const fly = P.state === 'suit' || P.state === 'chute'; if (!gun || P.dead || fly || this.driving || P.state === 'ladder') t.aim = false; I.aim ||= t.aim; this.dress(P, gun, T);
     }
+    if (I.turn && t && this.G.hook?.have) { I.turn = false; I.hook = true; } // on a touch screen it takes the place of Turn
+    // with the map open the same hand moves the cross on it, and what fires sets a waypoint
+    if (this.G.hud?.map) { this.G.hud.aim(sx / 0.0021, sy / 0.0021, I.fire, !this.locked && this.device === 'key' ? this.at : null); sx = sy = 0; I.fire = I.fireHeld = false; }
     I.lx = sx; I.ly = sy; P.yaw -= sx; P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - sy * (this.inv ? -1 : 1)));
     this.dx = this.dy = 0; this.e = {}; return I;
   }
@@ -234,7 +259,7 @@ export class Input {
     for (const n in want) { if (want[n] || held[n]) this.seen[n] = T; this.show(n, 'off', !(T - (this.seen[n] ?? -1e9) < 300)); }
     this.show('use', 'hot', help && !car); this.show('chute', 'hot', G.prompt?.act === 'chute' && !P.dead); this.show('aim', 'on', this.fingers.aim); const a = G.arms; this.show('reload', 'hot', !!gun && a?.ammo?.[a.cur] === 0 && a.rest?.[a.cur] > 0 && !(a.rel > 0));
     // the word on a button is what it does right now
-    const bike = car && G.drive?.car?.bike, wing = car && G.drive?.car?.t?.fly; this.tag('jump', wing ? 'Rise' : bike ? 'Jump' : car ? 'Brake' : lad ? 'Let go' : P.power === 'jet' && !fly ? 'Jet' : 'Jump'); this.tag('down', wing ? 'Sink' : fall && !P.lunge && (P.dive > 0.4 || P.peak - P.p?.y > 9 || (P.v?.y < 0 && P.peak - P.p?.y + G.alt > 8)) ? 'Roll' : 'Slide'); this.tag('chute', s === 'chute' ? 'Cut' : 'Chute'); this.label('cam', car ? 'View' : 'Cam'); this.tag('use', bike ? 'Get off' : car ? 'Get out' : 'Use'); this.label('fire', gun ? 'Fire' : 'Punch'); this.label('aim', gun ? 'Aim' : 'Guard');
+    const bike = car && G.drive?.car?.bike, wing = car && G.drive?.car?.t?.fly; this.tag('jump', wing ? 'Rise' : bike ? 'Jump' : car ? 'Brake' : lad ? 'Let go' : P.power === 'jet' && !fly ? 'Jet' : 'Jump'); this.tag('down', wing ? 'Sink' : fall && !P.lunge && (P.dive > 0.4 || P.peak - P.p?.y > 9 || (P.v?.y < 0 && P.peak - P.p?.y + G.alt > 8)) ? 'Roll' : 'Slide'); this.tag('chute', s === 'chute' ? 'Cut' : 'Chute'); this.label('cam', car ? 'View' : 'Cam'); this.label('turn', G.hook?.have ? 'Hook' : 'Turn'); this.tag('use', bike ? 'Get off' : car ? 'Get out' : 'Use'); this.label('fire', gun ? 'Fire' : 'Punch'); this.label('aim', gun ? 'Aim' : 'Guard');
     const h = G.day?.h; if (h !== undefined) this.label('time', `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`);
     const map = !!G.hud?.map; if (map !== this.mapped) { this.mapped = map; this.root.classList.toggle('mapped', map); }
   }
@@ -274,7 +299,7 @@ export class Input {
       if (n) {
         // Gun counts when it is let go, because holding it does something else. Aim stays on after a tap
         f.b = n; if (n !== 'next') this.e[n] = 1; b.classList.add('on'); if (n === 'aim') { f.was = t.aim; t.aim = this.aimon = true; }
-      } else if (this.G.hud?.map) continue;
+      } else if (this.G.hud?.map) { this.G.hud.way(q.clientX, q.clientY); continue; }
       else if (q.clientX < innerWidth * 0.42 && !Object.values(t.ids).some((i) => i.move)) { t.lock = false; this.homeStick(); f.move = 1; this.stick.style.left = f.x + 'px'; this.stick.style.top = f.y + 'px'; this.stick.classList.add('on'); }
       t.ids[q.identifier] = f;
     }
@@ -300,7 +325,7 @@ export class Input {
     if (Math.abs(mx) < 0.3) mx *= 1 - smooth(0.65, 0.9, my) * (1 - Math.abs(mx) / 0.3);
     t.mv = [mx, my]; const c = 0.72 * this.pads.stick.r * Math.min(1, 1 / (l || 1)); this.knob.style.transform = `translate(${dx * c}px,${dy * c}px)`;
     // well above the ring: let go there and the run goes on
-    i.lock = -dy > (i.lock ? 1.5 : 1.85) && Math.abs(dx) < 1.3; this.stick.classList.toggle('lock', i.lock); this.say(i.lock ? 'Let go to keep running' : -dy > 1.2 && Math.abs(dx) < 1.3 ? 'Push higher to keep running' : '');
+    { const was = i.lock; i.lock = -dy > (i.lock ? 1.5 : 1.85) && Math.abs(dx) < 1.3; if (i.lock && !was) this.e.agile = 1; } this.stick.classList.toggle('lock', i.lock); this.say(i.lock ? 'Let go to keep running' : -dy > 1.2 && Math.abs(dx) < 1.3 ? 'Push higher to keep running' : '');
   }
   // in a car sideways and forward count apart, so a full turn does not cost any speed. Small turns are fine ones
   steer(i, dx, dy) {
@@ -323,8 +348,8 @@ export class Input {
   // ---- words. Lines are written for a keyboard, this renames the keys for touch and gamepad
   name(a) { return (this.device === 'touch' && this.tags[a]) || NAMES[this.device][a]; }
   words(s) {
-    if (this.device === 'key' || !s) return s; const n = { ...NAMES[this.device] }; if (this.device === 'touch' && this.tags.jump === 'Jet') n.jump = 'Jet'; const tap = this.device === 'touch' ? 'tap' : 'press', Tap = tap[0].toUpperCase() + tap.slice(1);
-    return s.replace(/\b(Press|press|Tap|tap|Hold|hold) (Space|Shift|F|G|Z|E|R|M)\b/g, (m, v, k) => `${/hold/i.test(v) ? v : v[0] === 'P' || v[0] === 'T' ? Tap : tap} ${k}`)
-      .replace(/\bSpace\b/g, n.jump).replace(/\b([Tt]ap|[Pp]ress|[Hh]old) Shift\b/g, `$1 ${n.down}`).replace(/\bF\b/g, n.glide).replace(/\b([Tt]ap|[Pp]ress|[Hh]old) G\b/g, `$1 ${n.chute}`).replace(/\b([Tt]ap|[Pp]ress|[Hh]old) Z\b/g, `$1 ${n.dive}`).replace(/\bE\b/g, n.use).replace(/\b([Tt]ap|[Pp]ress) R\b/g, `$1 ${n.reload}`).replace(/\bM\b/g, n.map);
+    if (!s) return s; const key = this.device === 'key', n = { ...NAMES[this.device] }, K = { Space: 'jump', C: 'down', F: 'glide', G: 'chute', Z: 'dive', E: 'use', R: 'reload', M: 'map' }; if (this.device === 'touch' && this.tags.jump === 'Jet') n.jump = 'Jet'; const tap = this.device === 'touch' ? 'tap' : 'press', Tap = tap[0].toUpperCase() + tap.slice(1);
+    // in one go, so that a name that was put in is not renamed again
+    return s.replace(/\b(Press|press|Tap|tap|Hold|hold) (Space|[CFGZERM])\b|\b(Space|[FEM])\b/g, (m, v, k, k2) => (v ? (key || /hold/i.test(v) ? v : v < 'a' ? Tap : tap) + ' ' : '') + n[K[k || k2]]);
   }
 }

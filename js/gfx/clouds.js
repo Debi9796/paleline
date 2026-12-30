@@ -78,6 +78,8 @@ function noise(r, go, n) { // slice by slice on the graphics card. Room for ever
   const one = new T.WebGLRenderTarget(n, n, { format: T.RGFormat, type: T.UnsignedByteType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter, generateMipmaps: false }), m = new T.ShaderMaterial({ name: 'cloudnoise', glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: NOISE_FS, uniforms: { uZ: { value: 0 }, uOne: U.uOne }, depthTest: false, depthWrite: false }), box = new T.Box2(new T.Vector2(), new T.Vector2(n, n)), to = new T.Vector3();
   for (let i = 0; i < n; i++) { m.uniforms.uZ.value = (i + 0.5) / n; go(m, one); to.z = i; t.generateMipmaps = i === n - 1; r.copyTextureToTexture(one.texture, t, box, to); } m.dispose(); one.dispose(); return t;
 }
+// the clear sky by the hour: low thin patches in the morning, heaps that grow into towers by three, sheets that spread at dusk, few at night
+export const hours = (h) => ({ tall: smooth(8, 14.5, h) * (1 - smooth(17, 20, h)), wide: Math.max(smooth(4.5, 6, h) * (1 - smooth(7.5, 9.5, h)), smooth(16.5, 18.5, h) * (1 - smooth(20, 22, h))) });
 // what a flash adds to the light of the sky (weather.js) is taken off again, so that it is not walked into the picture
 const _a = new T.Vector3(0.72, 0.85, 1.12), _b = new T.Vector3(0.8, 0.92, 1.15), _z = new T.Vector3(), _h = new T.Vector3();
 export class Clouds {
@@ -92,16 +94,16 @@ export class Clouds {
   free() { this.t3?.forEach((t) => t.dispose()); this.m?.dispose(); this.t3 = this.m = null; this.q = ''; }
   // light and shape of the clouds for this hour and this weather
   aim(cam) {
-    const u = this.u, S = SKY, o = S.over, ra = S.rain, st = S.storm, n = U.uNight.value, tw = S.tw, kf = S.k, Z = _z.copy(U.uAmbZ.value).addScaledVector(_a, -kf), H = _h.copy(U.uAmbH.value).addScaledVector(_b, -kf), deck = smooth(0.35, 0.9, o);
-    this.base = lerp(lerp(lerp(980, 820, o), 600, ra), 520, st); this.top = this.base + lerp(lerp(lerp(1150, 620, deck), 900, ra), 1500, st);
+    const u = this.u, S = SKY, o = S.over, ra = S.rain, st = S.storm, n = U.uNight.value, { tall, wide } = hours(S.h), tw = S.tw, kf = S.k, Z = _z.copy(U.uAmbZ.value).addScaledVector(_a, -kf), H = _h.copy(U.uAmbH.value).addScaledVector(_b, -kf), deck = smooth(0.35, 0.9, o);
+    this.base = lerp(lerp(lerp(lerp(760, 1050, tall), 820, o), 600, ra), 520, st); this.top = this.base + lerp(lerp(lerp(lerp(620, 1550, tall), 620, deck), 900, ra), 1500, st);
     const hang = lerp(0.04 * o, 0.42, st) + 0.16 * ra * (1 - st); this.low = this.base - hang * 0.42 * (this.top - this.base) - 60; // the eye never gets nearer than this, so nobody flies into a cloud
-    u.uLay.value.set(this.base, this.top, lerp(0.034, 0.030, deck), deck); u.uCov.value.set(lerp(lerp(0.585, 0.40, o), 0.12, Math.max(ra, st)), lerp(0.13, 0.20, o), hang, lerp(0.62, 0.40, deck));
+    u.uLay.value.set(this.base, this.top, lerp(0.034, 0.030, deck), deck); u.uCov.value.set(lerp(lerp(0.60 - 0.035 * tall - 0.045 * wide, 0.40, o), 0.12, Math.max(ra, st)), lerp(0.13, 0.20, o), hang, lerp(0.62, 0.40, deck));
     // the low sun shines on the clouds a little from below, and longer than on the ground
     const L = u.uL.value.copy(S.day ? S.sun : S.moon); L.y = Math.max(L.y - 0.13 * tw, -0.06); L.normalize(); const c = S.c, left = U.uTwi.value.z, am = U.uTwi.value.x > 0, K = am ? [6.6, 3.9, 3.5] : [7.8, 2.9, 1.9], dim = lerp(1, 0.20, deck) * lerp(1, 0.5, st) * (S.day ? 1 : 0.22); u.uLC.value.set(...[0, 1, 2].map((i) => (lerp(c[i], K[i] * left, Math.min(1, tw * 0.9))) * dim));
     const k = lerp(0.36, 0.25, o), dk = 1 - 0.72 * n * (1 - o); u.uTop.value.set((Z.x * 0.7 + H.x * 0.3) * k * dk, (Z.y * 0.7 + H.y * 0.3) * k * dk, (Z.z * 0.7 + H.z * 0.3) * k * dk); const b = lerp(0.24, 0.205, o) * lerp(1, 0.96, st) * dk; u.uBot.value.set((Z.x * 0.35 + H.x * 0.65) * b, (Z.y * 0.35 + H.y * 0.65) * b, (Z.z * 0.35 + H.z * 0.65) * b);
     // the lit city under a low deck at night
     const g = n * U.uLampT.value * (0.25 + 0.75 * o) * 0.013; u.uCity.value.set(g * 1.15, g * 0.95, g * 0.88);
-    u.uGo.value.set(this.off.x, this.off.z, this.grow, 0); u.uCir.value.set(0.62 * (1 - smooth(0.3, 0.8, o)), 0.03, 0.8, 0.55); u.uNt.value = lerp(1 / 13000 ** 2, 1 / 6000 ** 2, Math.max(o, S.fog)); u.uEye.value.copy(cam.position); u.uEye.value.y = Math.min(cam.position.y, this.low); u.uJ.value = (this.seed * 0.61803) % 1;
+    u.uGo.value.set(this.off.x, this.off.z, this.grow, 0); u.uCir.value.set(0.62 * (1 - smooth(0.3, 0.8, o)), 0.03 + 0.10 * wide, 0.8, 0.55); u.uNt.value = lerp(1 / 13000 ** 2, 1 / 6000 ** 2, Math.max(o, S.fog)); u.uEye.value.copy(cam.position); u.uEye.value.y = Math.min(cam.position.y, this.low); u.uJ.value = (this.seed * 0.61803) % 1;
   }
   // how far picture i has to be moved by now, in heights of the layer
   shift(i, out) { const f = this.info[i], e = this.eye, h = Math.max(this.mid - e.y, 60); return out.set((e.x - f.eye.x - this.off.x + f.off.x) / h, (e.y - f.eye.y) / h, (e.z - f.eye.z - this.off.z + f.off.z) / h, out.w); }
@@ -109,7 +111,8 @@ export class Clouds {
   async first(cam, q, fmt, calm) { this.slow = true; try { do { this.draw(cam, q, fmt); await calm(); } while (this.row); } finally { this.slow = false; } }
   // once per frame, before the sky is drawn. q: level, fmt: picture formats of the phone kit or nothing
   draw(cam, q, fmt) {
-    this.setup(q, fmt); const l = this.l, S = SKY, dt = clamp(U.uT.value - this.t, 0, 0.1), w = U.uWind.value, v = (7 + 9 * S.over + 9 * S.storm) * dt; this.t = U.uT.value; this.off.x += w.x * v; this.off.z += w.y * v; this.grow += dt * (1.6 + 3 * S.storm);
+    this.setup(q, fmt); const l = this.l, S = SKY, dt = clamp(U.uT.value - this.t, 0, 0.1), w = U.uWind.value, step = (S.h - (this.h0 ?? S.h) + 24) % 24, day = step < 0.3 ? step : 0, v = (7 + 9 * S.over + 9 * S.storm) * dt + 650 * day; // they go with the clock too, so they race when the day is sped up
+     this.t = U.uT.value; this.off.x += w.x * v; this.off.z += w.y * v; this.grow += dt * (1.6 + 3 * S.storm) + 70 * day;
     // a jump of the clock or the weather: everything new at once. Otherwise a few rows
     const F = this.info[this.b]; let jump = !this.made || Math.abs(S.h - (this.h0 ?? S.h)) > 0.3 || Math.abs(S.over - (this.o0 ?? S.over)) > 0.2; if (this.slow && this.row) jump = false; this.h0 = S.h; this.o0 = S.over; const fast = Math.abs(S.h - F.h) > 0.12 ? 4 : 1; const r = this.r, old = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false;
     if (jump) { this.row = 0; this.made = 0; }

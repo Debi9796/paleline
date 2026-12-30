@@ -36,21 +36,34 @@ export function down(game, e) {
 }
 // a list of { x, y, z, st, v } close together, or null. st: run, up, suit, chute
 export function route(game, A, B0) {
-  let best = null; const B = B0.land || B0, from = A.pad || A;
-  for (const H of A.pad ? [70, 100, 130, 165, 200] : [A.y + 1]) for (const side of [0, 25, -25, 50, -50, 80, -80, 115, -115]) {
+  let best = null; const B = B0.land || B0, up = A.pad ? [0, 1, 2, 3, 4, 5, 6].flatMap((k) => climb(game, A.pad, k)) : [A];
+  for (const from of up) for (const H of [A.pad ? from.y : A.y + 1]) for (const side of [0, 25, -25, 50, -50, 80, -80, 115, -115, 150, -150, 200, -200]) {
     const P = glide(game, A, from, B, H, side); if (!P) continue; const t = P.reduce((s, p, i) => s + (i ? Math.hypot(p.x - P[i - 1].x, p.y - P[i - 1].y, p.z - P[i - 1].z) / p.v : 0), 0); if (!best || t < best.t) best = { P, t };
   }
   if (best && B0.way) { const W = steps([best.P.at(-1), ...B0.way], 4.4); best.P.push(...W.slice(1)); best.t += W.length * 1.5 / 4.4; }
   return best && Object.assign(best.P, { t: best.t });
 }
+// How a bot gets up to where it can glide: eight storeys from the pad, then with the grappling hook from house to house, like you. Gives every height it lets go at, each with the way up to it
+const SOLID = { pass: (b) => b.k === 'car' || b.k === 'lift' }, HIGH = 32, ROPE = 72, OVER = 4.4;
+function climb(game, F, side) { // side: 0 whichever is highest, 1 to 6 the sixth of the circle where the first one goes
+  const ph = game.phys, L = []; let p = { x: F.x, y: F.y + HIGH, z: F.z, way: [{ x: F.x, y: F.y, z: F.z }, { x: F.x, y: F.y + HIGH, z: F.z }] };
+  for (let n = 0; n < 9; n++) {
+    L.push(p); let best = null;
+    for (let i = 0; i < 72; i++) if (!side || n || Math.floor(i / 12) === side - 1) for (const e of [0.5, 0.75, 1, 1.2]) {
+      const a = (i / 72) * 2 * Math.PI, d = { x: Math.cos(a) * Math.cos(e), y: Math.sin(e), z: Math.sin(a) * Math.cos(e) }, h = ph.ray(p, d, ROPE, SOLID); if (!h || h.p.y < p.y + 6 || (best && h.p.y <= best.y)) continue;
+      const q = { x: h.p.x - d.x * 2.2, y: h.p.y - d.y * 2.2, z: h.p.z - d.z * 2.2 }, l = h.t - 2.2; if (!ph.free(q.x - 0.7, q.y - 0.5, q.z - 0.7, q.x + 0.7, q.y + OVER + 2, q.z + 0.7)) continue; let ok = true; for (let s = 1.5; ok && s < l; s += 1.5) ok = ph.free(p.x + d.x * s - 0.4, p.y + d.y * s - 0.6, p.z + d.z * s - 0.4, p.x + d.x * s + 0.4, p.y + d.y * s + 1.2, p.z + d.z * s + 0.4); if (ok) best = { ...q, d }; }
+    if (!best) break; { const { d, x, y, z } = best, a = { x: x - d.x * 6, y: y + OVER, z: z - d.z * 6 }, up = ph.free(Math.min(a.x, x) - 0.7, y + OVER - 1, Math.min(a.z, z) - 0.7, Math.max(a.x, x) + 0.7, y + OVER + 2, Math.max(a.z, z) + 0.7) ? a : { x, y: y + OVER, z }; p = { ...up, way: [...p.way, best, up] }; } // off the wall again, with room to open the wing
+  }
+  return L;
+}
 function glide(game, A, F, B, H, side) {
   const dx = B.x - F.x, dz = B.z - F.z, l = Math.hypot(dx, dz), mx = F.x + dx / 2 - (dz / l) * side, mz = F.z + dz / 2 + (dx / l) * side, bx = B.x - mx, bz = B.z - mz, bl = Math.hypot(bx, bz), C = { x: B.x - (bx / bl) * 24, y: B.y + 30, z: B.z - (bz / bl) * 24 };
   if (H < C.y + 12) return null; const P = [], put = (x, y, z, st, v) => P.push({ x, y, z, st, v }), line = (a, b, st, v) => { const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / 1.5)); for (let i = 1; i <= n; i++) put(a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n, a.z + ((b.z - a.z) * i) / n, st, typeof v === 'function' ? v(i / n) : v); };
-  put(A.x, A.y, A.z, 'run', 4); let y0 = H; if (A.pad) { line(A, F, 'run', 4); line(F, { x: F.x, y: H, z: F.z }, 'up', (k) => Math.sqrt(2 * G * (H - F.y) * (1 - k) + 30)); }
+  put(A.x, A.y, A.z, 'run', 4); let y0 = H; if (A.pad) { const W = F.way; line(A, W[0], 'run', 4); for (let i = 1; i < W.length; i++) line(W[i - 1], W[i], 'up', i % 2 ? (k) => Math.sqrt(2 * G * (W[i].y - W[i - 1].y) * (1 - k) + 30) : 24); }
   const n = Math.ceil(l / 1.5), my = C.y + (y0 - C.y) * 0.5, free = (x, y, z, w, h) => game.phys.free(x - w, y - 0.7, z - w, x + w, y + h, z + w); let slope = 0;
   for (let i = 1; i <= n; i++) { const k = i / n, q = 1 - k, x = q * q * F.x + 2 * q * k * mx + k * k * C.x, z = q * q * F.z + 2 * q * k * mz + k * k * C.z, y = q * q * y0 + 2 * q * k * my + k * k * C.y, over = !A.pad && x > A.s.x0 - 0.4 && x < A.s.x1 + 0.4 && z > A.s.z0 - 0.4 && z < A.s.z1 + 0.4 && k < 0.4;
     if (over) { put(x, A.y, z, 'run', 4); y0 = H; continue; } const w = P[P.length - 1]; if (w.st === 'run') { put(x, A.y + 0.9, z, 'up', 9); continue; }
-    if (!free(x, y, z, 1.4, 2)) return null; slope = Math.max(slope, (w.y - y) / Math.hypot(x - w.x, z - w.z)); put(x, y, z, 'suit', 15 + 15 * smooth(0, 0.25, k)); }
+    if (!free(x, y, z, i < 5 ? 0.7 : 1.4, 2)) return null; slope = Math.max(slope, (w.y - y) / Math.hypot(x - w.x, z - w.z)); put(x, y, z, 'suit', 15 + 15 * smooth(0, 0.25, k)); }
   if (slope > 1.6) return null;
   const m = 18; for (let i = 1; i <= m; i++) { const k = i / m, x = C.x + (B.x - C.x) * (2 * k - k * k), z = C.z + (B.z - C.z) * (2 * k - k * k), y = C.y + (B.y - C.y) * (0.35 * k + 0.65 * k * k); if (y > B.y + 1.2 && !free(x, y, z, 1, 5.5)) return null; put(x, y, z, 'chute', 8.6); }
   return P;

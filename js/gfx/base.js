@@ -6,7 +6,7 @@ import { U, sources, standIns } from './core.js';
 import { NOISE, BRDF, LAMP_GRID, CLOUD_SH } from './glsl.js';
 import { SURF_LAYERS } from '../tex.js';
 import { down, lower } from './guard.js';
-const B = { uE: { value: 1 }, uFogC: { value: new T.Vector3() }, uSunK: { value: 1 } };
+export const B = { uE: { value: 1 }, uFogC: { value: new T.Vector3() }, uSunK: { value: 1 } };
 const HEAD = `precision highp float;precision highp int;in vec3 vP;in vec3 vN;layout(location=0) out vec4 o0;uniform vec3 uCam,uSun,uSunC,uAmbZ,uAmbH,uAmbB,uFogC;uniform float uE,uSunK,uNight,uT;uniform sampler2D uNoise;
 // the same warm, deep curve for every surface, close to the one of the full picture
 vec3 film(vec3 x){x*=.68;return pow(clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.),vec3(.4545));}

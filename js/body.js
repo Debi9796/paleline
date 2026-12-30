@@ -8,7 +8,7 @@ import { damp, clamp, smooth, lerp, wrap, PI } from './util.js';
 import { lin, COL } from './world.js';
 import { GUNS } from './guns.js';
 import { RUNG } from './ladders.js';
-import { ease, stepLen } from './player.js';
+import { ease } from './player.js';
 import * as FINGERS from './fingers.js';
 import { QUALITY } from './gfx/pipeline.js';
 import { Wing } from './wing.js';
@@ -105,7 +105,7 @@ const OPEN = [4, 8, 6, 4, 8, 2, 5, 9, 6, 0, 7, 12, 8, -1, 10, 15, 9, -3, 12, 17,
 const QUICK = [9, 13, 11.5, 10, 9], SHARE = [0, 0.8, 1, 0.55];
 const POSES = {}, _t3 = [new Q(), new Q(), new Q()], _x5 = [0, 0, 0, 0, 0];
 // how quickly a hand gives up its old place for each move, 1/s
-const EASE = { loco: 15, crouch: 13, air: 13, fall: 9, brace: 13, slide: 15, roll: 20, dive: 15, jet: 12, launch: 11, vault: 25, over: 14, mantle: 25, push: 20, wall: 22, zip: 19, suit: 11, chute: 13, ladder: 20, rail: 20, wheel: 16, punch: 40, guard: 17, touch: 18, bring: 13, brace: 22, door: 13, lap: 7, post: 20 };
+const EASE = { hook: 30,  hands: 24, halo: 7, dead: 10, loco: 15, crouch: 13, air: 13, fall: 9, brace: 13, slide: 15, roll: 20, dive: 15, jet: 12, launch: 11, vault: 25, over: 14, mantle: 25, push: 20, wall: 22, zip: 19, suit: 11, chute: 13, ladder: 20, rail: 20, wheel: 16, punch: 40, guard: 17, touch: 18, bring: 13, brace: 22, door: 13, lap: 7, post: 20 };
 // what you see of yourself has no head or neck. The whole body still casts the shadow
 // how hard the hands work in each move, 0 to 1
 const SD = ['R', 'L'], HEAVY = { ladder: 1, rail: 0.8, post: 0.8, zip: 1, chute: 0.7, mantle: 0.9, vault: 0.7, over: 0.7, push: 0.7, punch: 1, guard: 0.7, brace: 0.8, door: 0.5, bring: 0.5 };
@@ -187,7 +187,7 @@ export class Body {
   kind(P) { const s = P.state; return s === 'ground' ? 'loco' : s === 'wall' || s === 'slide' || s === 'ladder' || s === 'drive' || s === 'roll' ? s : s === 'suit' ? 'fly' : s === 'air' && P.dive > 0.2 ? 'fly' : s === 'air' && P.peak - P.p.y > 5 ? 'freefall' : 'jumpair'; }
   posture(P, dt) {
     let jump = 0; const k = this.kind(P), A = this.rig.pose; if (this.legs === 'ladder') this.carry.see(A); const C = this.a, s = P.state; if (k !== this.legs) { jump = k === 'roll' || k === 'ladder' ? 26 : k === 'loco' ? 19 : k === 'freefall' ? 9 : 16; this.legs = k; this.lt = 0; } this.lt += dt;
-    if (k === 'loco') this.strideLegs(P, dt, A); else if (k === 'wall') A.copy(C.stride('wallrun', this.ph, 0.1, 0)); else if (k === 'roll') A.copy(C.glide('crouch', this.t)); else if (k === 'ladder') A.copy(C.glide('idle', this.t)); else if (k === 'slide') A.copy(C.glide(k, this.lt * 0.6)); else A.copy(C.glide(k, this.lt * (s === 'chute' || s === 'zip' ? 0.8 : 1.1)));
+    if (k === 'loco') this.strideLegs(P, dt, A); else if (k === 'wall') A.copy(C.stride('wallrun', this.ph, 0.1, 0)); else if (k === 'roll') A.copy(C.glide('crouch', this.t)); else if (k === 'ladder') A.copy(C.glide('idle', this.t)); else if (k === 'slide') A.copy(C.glide(k, this.lt * 0.6)); else A.copy(C.glide(k, this.lt * (s === 'chute' || s === 'zip' || s === 'hook' ? 0.8 : 1.1)));
     if (k === 'fly' || k === 'jumpair' || k === 'freefall' || k === 'wall') { const h = k === 'fly' ? 0.98 : 0.92; A.p[0] *= 0.2; A.p[2] *= 0.2; A.p[1] = clamp(A.p[1], h - 0.12, h + 0.06); } else { A.p[0] *= 0.6; A.p[2] = 0; }
     this.carry.step(A, jump, jump, dt);
   }
@@ -199,13 +199,15 @@ export class Body {
   }
   reach(g, sg, P, dt) {
     const s = P.state, t = this.t, lead = sg === this.side, G = this.G;
-    if (s === 'ground') { this.swing(g, sg, P); if (this.crouch > 0.5) { const q = Math.cos(this.ph * 2 * PI + (sg > 0 ? 0 : PI)) * clamp(this.v / 2); g.at('crouch', 0.23, -0.36 + 0.02 * sg, 0.24 + 0.07 * q, -0.2, 0.05, 0.95, -0.55, 0.75, 0, 0.35); g.look = 0.6; } }
+    if (s === 'ground') { this.swing(g, sg, P); if (this.crouch > 0.5) { const q = Math.cos(this.ph * 2 * PI + (sg > 0 ? 0 : PI)) * clamp(this.v / 2); g.at('crouch', 0.23, -0.36 + 0.02 * sg, 0.24 + 0.07 * q, -0.2, 0.05, 0.95, -0.55, 0.75, 0, 0.35); g.look = 0.6; } if (P.wallHold > 0 && P.front) this.wallHands(g, sg, P); if (P.dead) g.at('dead', 0.5, -0.45, 0.1, 0.8, -0.3, 0.3, -0.3, 0.2, 0.9, 0.2); }
     else if (s === 'air') {
       const drop = P.peak - P.p.y, vy = P.v.y, land = vy < -3 && G.alt !== undefined ? smooth(0.42, 0.12, G.alt / -vy) : 0, w = t * 7.5 + (lead ? 0 : 2.6);
       if (P.dive > 0.12) { const o = smooth(0.35, 0.9, P.t) * (1 - smooth(0.6, 0.2, (G.alt ?? 9) / Math.max(1, -vy))); g.at('dive', 0.035 + 0.15 * o, -0.09 - 0.02 * o + 0.006 * Math.sin(t * 19 + sg), 0.5, -0.06 + 0.3 * o, 0.12, 1, -0.9, 0.35, 0, 0.06); g.flat = 0.7; g.look = 1; g.sh[1] = -0.2; g.sh[2] = 0.04; g.pole[1] = -0.7; }
       else if (P.jet > 0.08) { const j = clamp(P.jet), b = 0.004 * Math.sin(t * 41 + sg * 2) * j; g.at('jet', 0.33 + 0.03 * j, -0.25 + b, 0.36, 0.35, -0.3, 0.85, -0.75, 0.55, 0.2, 0.45); g.look = 0.6; g.loose = 1.5; }
       else if (P.vaultT > 0 && !lead) { g.at('over', 0.21, -0.34, 0.4, -0.1, 0.1, 0.95, -0.95, 0.1, 0, 0); g.flat = 1; g.bend = 1.3; }
       else if (P.launch && vy > -4) { const q = smooth(16, 0, vy); g.at('launch', 0.36 + 0.08 * q + 0.01 * Math.sin(w), -0.27 + 0.06 * q, 0.34, 0.35, -0.3 + 0.5 * q, 0.85, -0.7, 0.6, 0.1, 0.12); g.look = 0.7; }
+      else if (P.halo > 0.3) { const j = 0.012 * Math.sin(t * 21 + sg) + 0.02 * Math.sin(t * 1.9 + sg * 2); g.at('halo', 0.44, -0.06 + j - 0.06 * land, 0.44, 0.12, 0.42 + j * 3, 0.9, -0.95, 0.15, 0.1, 0.1); g.look = 1; g.spread = SPREAD; g.pole[0] = 1.1; g.pole[1] = -0.3; } // the box: elbows out, hands level with the head, lying on the air
+      else if (P.panic > 0.3) { const q = t * 12.5 + (lead ? 0 : 2.3), b = t * 8.1 + sg; g.at('panic', 0.3 + 0.13 * Math.cos(q * 0.8), -0.14 + 0.2 * Math.sin(q), 0.4 + 0.13 * Math.cos(q), 0.35 * Math.sin(b), 0.45 + 0.5 * Math.sin(q + 1), 0.8, -0.8, 0.5, 0.3 * Math.cos(b), 0.05 + 0.25 * (0.5 + 0.5 * Math.sin(b))); g.look = 0.9; g.spread = SPREAD; g.y = 24; return; }
       else if (drop > 3.2) { const q = smooth(3.2, 9, drop) * (1 - land); g.at('fall', 0.4 + 0.03 * Math.cos(w * 0.7), -0.3 + 0.1 * q * Math.sin(w) - 0.05 * land, 0.27 + 0.08 * q * Math.cos(w) + 0.07 * land, 0.3 - 0.4 * land, 0.12, 0.9, -0.7, 0.65, 0.1, 0.12); g.look = 0.7; g.loose = 1.4; }
       else { const q = smooth(4, -3, vy); lead ? g.at('air', lerp(0.27, 0.35, q), lerp(-0.22, -0.3, q), lerp(0.4, 0.34, q), 0.02, 0.32, 0.9, -0.6, 0.75, 0, 0.18) : g.at('air', lerp(0.4, 0.37, q), lerp(-0.42, -0.33, q), lerp(0.16, 0.3, q), 0.25, 0.05, 0.9, -0.7, 0.65, 0.1, 0.22); g.p[1] -= 0.05 * land; g.look = 0.7; }
     } else if (s === 'vault' && P.mv) {
@@ -295,6 +297,19 @@ export class Body {
     over ? g.at('wall', w.nx ? q : px, w.top + 0.03, w.nx ? pz : q, tx, 0.05, tz, w.nx, 0, w.nz, 0.08) : g.at('wall', w.nx ? a : px, y0, w.nx ? pz : a, tx * 0.62, 0.78, tz * 0.62, tx * 0.78, -0.62, tz * 0.78, 0.06);
     g.world = true; g.flat = 0.7; g.bend = 1.0; g.shape = [over ? flat(_s.set(0, w.top, 0), _e.set(0, 1, 0)) : flat(_s.set(w.nx ? w.face : 0, 0, w.nx ? 0 : w.face), _e.set(w.nx, 0, w.nz))]; g.spread = SPREAD; g.pole[0] = 0.4; g.pole[1] = -1; g.pole[2] = 0;
   }
+  // a fist on something hard: the hand flies back, hangs and is shaken out. The head jerks with it
+  ouch() { this.hurtS = this.fist || 1; this.hurtT = 1.25; const F = this.G.feel; F.jk.v -= 1.5; F.jr.v += this.hurtS * 1.3; this.G.shake = Math.min(1, (this.G.shake || 0) + 0.35); }
+  shake(R, L, dt) {
+    if (!(this.hurtT > 0)) return; this.hurtT -= dt; const t = 1.25 - this.hurtT, s = this.G.player.state; if (t < 0.14 || this.G.arms.out || (s !== 'ground' && s !== 'air')) return; const sg = this.hurtS, g = sg > 0 ? R : L, a = smooth(0.14, 0.3, t) * (1 - smooth(0.95, 1.25, t)), w = Math.sin((t - 0.2) * 30) * a;
+    g.at('ouch', 0.14 + 0.05 * w, -0.13 - 0.04 * Math.abs(w), 0.42, -0.25 + 0.75 * w, 0.25 - 0.5 * a, 0.9, -0.6, 0.75, 0.25 * w, lerp(0.8, 0.12, a)); g.look = 1; g.y = 30; g.bend = 1.3; g.spread = SPREAD; const o = sg > 0 ? L : R; o.at('hold', 0.11, -0.27, 0.34, -0.75, 0.25, 0.6, -0.4, 0.7, 0.2, 0.35); o.look = 0.8; }
+  // the arm with the grappling hook points at where it goes, while it flies and while it pulls
+  hooked(R, L, P) {
+    const H = this.G.hook; if (this.G.arms.out || P.state === 'drive' || P.dead || (H.st !== 'fly' && H.st !== 'pull')) return; const g = H.side === 'R' ? R : L, sg = H.side === 'R' ? 1 : -1, v = _s.copy(H.tip).sub(this.G.cam.position), q = _q.copy(this.G.cam.quaternion).invert(); v.applyQuaternion(q).normalize(); const x = v.x * sg, z = Math.max(0.25, -v.z), y = clamp(v.y, -0.8, 0.9), k = H.st === 'pull' ? 0.02 * Math.sin(this.t * 37) : -0.06 * smooth(0.12, 0, H.t);
+    g.at('hook', 0.13 + 0.34 * x, -0.13 + 0.42 * y + k * 0.3, 0.3 + 0.28 * z + k, x, y + 0.05, z, -0.85, 0.5, 0.1, 0.85); g.look = 1; g.y = 30; g.bend = 1.1; }
+  // both palms on the wall you ran into
+  wallHands(g, sg, P) {
+    const w = P.front, [fx, fz] = P.fwd, a = w.face + (w.nx + w.nz) * 0.03, o = 0.23 * sg, x = P.p.x - fz * o, z = P.p.z + fx * o, y = Math.min(P.p.y + P.eye - 0.13 - 0.02 * sg, w.top - 0.1), rx = -fz * sg, rz = fx * sg; g.at('hands', w.nx ? a : x, y - 0.06, w.nx ? z : a, -w.nx * 0.5, 0.86, -w.nz * 0.5, -rx, 0.1, -rz, 0.05);
+    g.world = true; g.flat = 0.8; g.bend = 1.2; g.shape = [flat(_s.set(w.nx ? w.face : 0, 0, w.nx ? 0 : w.face), _e.set(w.nx, 0, w.nz))]; g.spread = SPREAD; g.pole[0] = 0.55; g.pole[1] = -0.9; g.pole[2] = -0.3; }
   fight(R, L, dt) {
     const A = this.G.arms, on = A.punch > 0; if (on && !(this.lastPunch > 0)) this.fist = this.guard > 0.35 ? -(this.fist || 1) : 1; this.lastPunch = A.punch || 0; this.guard = on || this.G.melee.up ? 1 : Math.max(0, this.guard - dt / 0.9); if (this.guard <= 0) return; const st = this.G.player.state; if (st !== 'ground' && st !== 'air') return;
     for (const sg of [1, -1]) { const g = sg > 0 ? R : L; if (on && sg === this.fist) { const k = clamp(1 - A.punch / 0.3), hit = smooth(0.1, 0.42, k) * (1 - smooth(0.5, 1, k)), cock = smooth(0, 0.12, k) * (1 - smooth(0.12, 0.3, k)); g.at('punch', 0.19 - 0.15 * hit, -0.28 + 0.17 * hit, 0.31 - 0.03 * cock + 0.26 * hit, -0.05, 0.06, 1, -0.55 - 0.4 * hit, 0.8 - 0.6 * hit, 0, 1); g.sh[2] = 0.01 + 0.07 * hit; g.look = 1; g.y = EASE.punch; g.bend = 0.25; /* a fist that hits is in line with the forearm */ } else if (this.guard > 0.25) { g.at('guard', 0.15, -0.23 + 0.012 * sg, 0.27, -0.22, 0.62, 0.7, -0.35, 0.6, -0.5, 0.85); g.look = 1; g.y = EASE.guard; g.bend = 0.5; } }
@@ -316,8 +331,8 @@ export class Body {
     // the hips turn towards where you are going, the chest stays with your eyes
     const face = s === 'chute' ? P.yaw + clamp(wrap((P.heading ?? P.yaw) - P.yaw), -0.6, 0.6) : s === 'drive' && this.G.drive?.out3 > 0 ? this.G.drive.car.a + PI : P.yaw; let go = 0; if (s === 'ground' && P.speed > 0.6) { go = wrap(Math.atan2(-P.v.x, -P.v.z) - face); if (Math.abs(go) > 1.9) go = wrap(go + PI); go = clamp(go, -1.1, 1.1) * clamp(P.speed / 2); } this.hip = this.hip === null ? face : this.hip + wrap(face + go - this.hip) * (1 - Math.exp(-(s === 'ground' ? 11 : 20) * dt)); const tw = clamp(wrap(face - this.hip), -1.2, 1.2); this.hip = face - tw;
     const fx = -Math.sin(face), fz = -Math.cos(face), dip = G.feel?.sq ?? P.dip; let back = 0.18, dy = 0; if (s === 'ground') back += 0.13 * smooth(4, 8, this.v) + clamp(-P.pitch - 0.4) * 0.22; else if (s === 'suit') { back = 0.85; dy = -0.35; } else if (s === 'mantle' || s === 'ladder') back = 0.1 + (G.back || 0); else if (s === 'roll') dy = -0.25; else if (this.legs === 'fly') back = 0.6; else if (s === 'chute' || this.legs === 'freefall') back += 0.14 * (G.feel?.W || 0); /* clear of the camera on the chest */ this.back = damp(this.back, back, 13, dt); this.dy = damp(this.dy, dy, 13, dt);
-    r.rot.setFromAxisAngle(UP, this.hip + PI); r.pos.set(P.p.x - fx * this.back, P.p.y + this.dy + Math.min(0, dip) * 0.6, P.p.z - fz * this.back); if (s === 'drive') this.G.drive?.car?.bike ? this.ride(cam) : (this.seat(cam), r.fk(), this.pedals()); else { ease(this, 'push', s === 'ground' && P.h > 1.5 ? clamp((P.ax || 0) * 0.011, -0.12, 0.13) : 0, 11, dt); if (Math.abs(this.push) > 1e-3) { /* the body leans into a push and back from a stop. The head stays where it is and the feet go the other way */ const q = _q.setFromAxisAngle(_e.set(-fz, 0, fx), -this.push), h = 1.35; r.rot.premultiply(q); _s.set(0, h, 0).applyQuaternion(q); r.pos.x -= _s.x; r.pos.y += h - _s.y; r.pos.z -= _s.z; } r.fk(); } if (s === 'roll') this.tumble(P, cam); if (Math.abs(tw) > 0.02) for (let i = 1; i < 4; i++) r.twist(i, _q.setFromAxisAngle(UP, tw / 3)); if (s === 'ladder' && this.lad.on) this.feet(P);
-    this.weigh(dt, P); const R = this.goal.R, L = this.goal.L, arms = G.arms, armed = arms.out && !arms.busy && s !== 'drive' && s !== 'ladder'; this.reach(R, 1, P, dt); this.reach(L, -1, P, dt); if (this.brace > 0 && (s === 'ground' || (s === 'air' && !(P.dive > 0.12)))) this.shield(R, L, !!arms.out); if (!arms.out) this.fight(R, L, dt); if (armed) this.arm(P, R, L, Math.cos(this.ph * 2 * PI + 0.25)); this.tapping(dt, cam); const free = this.tap?.sd === 'L' || (this.brace > 0 && L.key === 'brace');
+    r.rot.setFromAxisAngle(UP, this.hip + PI); if (P.dead && s === 'ground') { const k = smooth(0, 0.45, G.deadT || 0); r.rot.multiply(_q.setFromAxisAngle(X, 1.5 * k)); this.dy = 0.14 * k; } r.pos.set(P.p.x - fx * this.back, P.p.y + this.dy + Math.min(0, dip) * 0.6, P.p.z - fz * this.back); if (s === 'drive') this.G.drive?.car?.bike ? this.ride(cam) : (this.seat(cam), r.fk(), this.pedals()); else { ease(this, 'push', s === 'ground' && P.h > 1.5 ? clamp((P.ax || 0) * 0.011, -0.12, 0.13) : 0, 11, dt); if (Math.abs(this.push) > 1e-3) { /* the body leans into a push and back from a stop. The head stays where it is and the feet go the other way */ const q = _q.setFromAxisAngle(_e.set(-fz, 0, fx), -this.push), h = 1.35; r.rot.premultiply(q); _s.set(0, h, 0).applyQuaternion(q); r.pos.x -= _s.x; r.pos.y += h - _s.y; r.pos.z -= _s.z; } r.fk(); } if (s === 'roll') this.tumble(P, cam); if (Math.abs(tw) > 0.02) for (let i = 1; i < 4; i++) r.twist(i, _q.setFromAxisAngle(UP, tw / 3)); if (s === 'ladder' && this.lad.on) this.feet(P);
+    this.weigh(dt, P); const R = this.goal.R, L = this.goal.L, arms = G.arms, armed = arms.out && !arms.busy && s !== 'drive' && s !== 'ladder'; this.reach(R, 1, P, dt); this.reach(L, -1, P, dt); if (this.brace > 0 && (s === 'ground' || (s === 'air' && !(P.dive > 0.12)))) this.shield(R, L, !!arms.out); if (!arms.out) this.fight(R, L, dt); this.shake(R, L, dt); this.hooked(R, L, P); if (armed) this.arm(P, R, L, Math.cos(this.ph * 2 * PI + 0.25)); this.tapping(dt, cam); const free = this.tap?.sd === 'L' || (this.brace > 0 && L.key === 'brace');
     this.place('R', dt, cam, arms); this.weapon(cam, arms, armed); this.wrap('R', dt, armed && this.held && !(this.fetch > 0) ? arms.shapes?.('R') : null); const part = free || (armed && P.dive > 0.12) ? null : armed && arms.leftAt?.(); this.place('L', dt, cam, arms, part); this.wrap('L', dt, part ? arms.shapes?.('L') : null);
     r.upload(); if (r.arms) { this.muscle(r.arms, P, arms, dt); this.sleeves.update(r.arms, dt, G.wx?.wind || ZERO3, G.indoor || s === 'drive'); } this.hem.update(r, P, dt, G.wx?.wind || ZERO3, G.indoor || s === 'drive'); this.fabric(P, cam, dt);
   }
@@ -376,7 +391,7 @@ export class Body {
   bones(sd) { const r = this.rig, K = r.ik[sd]; return turns ? (r.av['bar' + sd] ||= model(r.bd.slice(K.k, K.k + 15).map((p) => p.clone().sub(r.bd[K.h])))) : null; }
   // the turns of all 15 joints for a bar of that kind. first: other angles for the first finger, for example on a lever
   pose(sd, kind, first) {
-    if (!turns) return null; const r = this.rig, who = BARS[r.av.key] ? r.av.key : 'isa', id = who + sd + kind, K = r.ik[sd], m = this.bones(sd);
+    if (!turns) return null; const r = this.rig, who = BARS[r.av.key] ? r.av.key : 'isa', id = who + sd + kind, m = this.bones(sd);
     const put = (f, x, out, o) => turns(m, f, x, _t3).forEach((q, j) => q.toArray(out, o + j * 4)); let P = POSES[id]; if (!P) { P = POSES[id] = new Float32Array(60); const a = BARS[who][kind], th = a.slice(0, 5); if (sd === 'R') th[2] *= -1; /* worked out for the left hand, and the right thumb rolls the other way */ put(0, th, P, 0); for (let f = 1; f < 5; f++) put(f, a.slice(1 + f * 4, 5 + f * 4), P, f * 12); }
     if (!first) return P; const own = ((this.fp ||= {})[sd] ||= new Float32Array(60)); own.set(P); put(1, first, own, 12); return own;
   }
@@ -403,7 +418,7 @@ export class Body {
     if (part) { // a hand on the gun: the gun says where, and how firmly
       const w = part.w ?? 1, G2 = this.two, t2 = this.t2; G2.at('gunL', part.x, part.y, part.z, part.d.x, part.d.y, part.d.z, part.u.x, part.u.y, part.u.z, part.f ?? 0.8); G2.world = G2.grip = true; G2.bend = 1.3; if (part.sh) { G2.sh[0] = -part.sh[0]; G2.sh[1] = part.sh[1]; G2.sh[2] = part.sh[2]; } if (part.pole) for (let i = 0; i < 3; i++) G2.pole[i] = part.pole[i]; G2.exact = !!part.exact; this.local(G2, sd, sg, cam, arms, t2, this.q2); for (let i = 0; i < 12; i++) t[i] += (t2[i] - t[i]) * w; H.qt.slerp(this.q2, w);
     }
-    H.step(g.key, g.y, dt, g.gun || part || g.key === 'ladder' || g.key === 'post' || g.key === 'rail' || g.key === 'wheel' || g.key === 'zip' || g.key === 'door'); const x = H.x, K = r.ik[sd], T = _p.set(x[0], x[1], x[2]), S = _s.set(x[3], x[4], x[5]);
+    H.step(g.key, g.y, dt, g.gun || part || g.key === 'ladder' || g.key === 'post' || g.key === 'rail' || g.key === 'wheel' || g.key === 'zip' || g.key === 'door'); const x = H.x, T = _p.set(x[0], x[1], x[2]), S = _s.set(x[3], x[4], x[5]);
     // the shoulder follows a long reach, and the elbow keeps its side
     const far = T.distanceTo(S); if (far > 0.44) S.addScaledVector(_e.copy(T).sub(S).multiplyScalar(1 / far), 0.15 * (1 - Math.exp((0.44 - far) / 0.15)) * (g.exact ? 0 : part?.exact ? 1 - part.w : 1)); _e.copy(T).sub(S).normalize(); const pl = _k.set(x[6], x[7], x[8]); pl.addScaledVector(_e, -pl.dot(_e)); const el = H.el; el.addScaledVector(_e, -el.dot(_e)); const pw = pl.length(); if (el.lengthSq() < 1e-4) el.copy(pl); el.normalize().multiplyScalar(1e-3 + Math.exp(-20 * dt * pw)).addScaledVector(pl, (1 - Math.exp(-20 * dt * pw)) / Math.max(pw, 1e-3)).normalize();
     const m = sd === 'R' ? FR : FL, A = r.pose, F = this.free(sd, sg, g, x[9], dt); if (x[10] > 0.01) A.mix(FLAT, clamp(x[10]), m); const gun = g.gun && this.held && !(this.fetch > 0), firm = gun || part ? 1 : 0; F.firm = damp(F.firm, firm, 16, dt); const f = lerp(g.grip && g.shape ? 0 : smooth(0.55, 0.95, x[9]), x[9], F.firm); if (f > 0.003) A.mix(fist(sd, gun), 1, this.curl(sd, sg, f, gun));
@@ -441,7 +456,7 @@ export class Body {
   // stretch a unit rod between two points
   rod(m, a, b) { const d = new V().subVectors(b, a), l = d.length() || 1; m.position.copy(a); m.quaternion.setFromUnitVectors(UP, d.divideScalar(l)); m.scale.set(1, l, 1); m.updateMatrix(); m.updateMatrixWorld(true); }
   fabric(P, cam) {
-    const s = P.state; this.wing.update(P, cam, this.dt); this.canopy(P, s);
+    const s = P.state; this.wing.update(P, cam, this.dt); this.canopy(P, s); this.G.hook.pose(this);
     for (const m of this.rods) m.visible = s === 'chute' || s === 'zip'; for (const m of this.pulls) m.visible = false;
     const [bar, stem] = this.rods;
     this.gear.visible = this.bar.visible = false; if (s === 'zip' && P.zip) {

@@ -1,18 +1,19 @@
 // Real floors near the player: walls, furniture and window panes that replace the painted-on rooms once you are close.
 import * as T from './lib/three.module.min.js';
 import { MB } from './gfx/mb.js';
-import { world as WM, glass as GM, U } from './gfx/mats.js';
+import { world as WM, worldI as WI, glass as GM, U } from './gfx/mats.js';
 import { FH, STYLES } from './city.js';
 import { plan, cut, stairs, hole, paneKey, hasGlass, glassRect, doorBay, KINDS } from './plan.js';
 import { T as TH } from './phys.js';
 import { lin, COL } from './world.js';
 import { hash, clamp } from './util.js';
-import { props } from './mascots.js';
+import { props, crew } from './mascots.js';
 const { WHITE, GREY, DARK, STEEL, AMBER, PALE } = COL; const WHITISH = lin([0.86, 0.87, 0.885]), FLOORS = { office: [lin([0.42, 0.45, 0.49]), 0.62], lab: [lin([0.80, 0.82, 0.84]), 0.3], servers: [lin([0.20, 0.23, 0.27]), 0.3], lounge: [lin([0.55, 0.50, 0.45]), 0.3], watch: [lin([0.16, 0.18, 0.21]), 0.35], archive: [lin([0.50, 0.53, 0.56]), 0.4], lobby: [lin([0.76, 0.78, 0.80]), 0.09], home: [lin([0.46, 0.33, 0.26]), 0.4], works: [lin([0.34, 0.35, 0.33]), 0.6], store: [lin([0.47, 0.50, 0.45]), 0.35] };
 // what the walls of the walled city were once painted
 const PAINT = [[0.55, 0.66, 0.58], [0.74, 0.70, 0.58], [0.56, 0.64, 0.68], [0.72, 0.60, 0.56], [0.66, 0.68, 0.62]].map(lin), CLOTHS = [[0.62, 0.22, 0.20], [0.24, 0.40, 0.55], [0.76, 0.66, 0.48], [0.30, 0.46, 0.36], [0.70, 0.45, 0.52]].map(lin), WOOD = lin([0.42, 0.29, 0.20]), CREAM = lin([0.72, 0.69, 0.60]);
 // colour of the painted band round the stair core, and of the rugs, per kind of room
 const BAND = { office: lin([0.56, 0.63, 0.70]), lab: lin([0.62, 0.76, 0.82]), servers: lin([0.28, 0.33, 0.39]), lounge: lin([0.66, 0.60, 0.54]), watch: lin([0.24, 0.28, 0.33]), archive: lin([0.60, 0.65, 0.69]), lobby: lin([0.40, 0.48, 0.56]), home: lin([0.52, 0.24, 0.21]), works: lin([0.27, 0.37, 0.33]), store: lin([0.30, 0.46, 0.40]) };
+const SEATS = 700; // chairs drawn at once, per colour
 const SEG = [0x77, 0x24, 0x5d, 0x6d, 0x2e, 0x6b, 0x7b, 0x25, 0x7f, 0x6f]; // which of seven bars each digit uses
 const TYPE = { office: 1, archive: 1, lobby: 2, lounge: 3, lab: 4, servers: 5, watch: 6, home: 6, works: 3, store: 1 };
 export class Interiors {
@@ -28,6 +29,23 @@ export class Interiors {
       if (d.done) { this.job = null; if (cur) this.drop(cur, true); this.on.set(q.k, d.value); } if (!here) break;
     }
     let i = 0; for (const a of this.on.values()) { const s = a.s; U.uRoomA.value[i].set(s.x0 + 0.06, a.y - 0.02, s.z0 + 0.06, a.lit); U.uRoomB.value[i].set(s.x1 - 0.06, a.y + FH - 0.02, s.z1 - 0.06, TYPE[a.kind]); if (++i >= 8) break; } U.uRooms.value = i; }
+  // chairs roll away when you walk into them, bump into each other, and stop at walls and desks. They are drawn apart from the room, in two colours
+  chairs(dt) {
+    const G = this.G, P = G.player, p = P.p, M = this.cm ||= new T.Matrix4(); this.seats ||= [0.1, 0.6].map((v) => { const g = new MB(400); MB.run(G.world.low, () => this.item(g, { k: 'chair', x: 0, z: 0, r: 0, v, b: [0, 0, 0, 0, 0, 0] }, 0)); const m = new T.InstancedMesh(g.geo(), WI, SEATS); m.frustumCulled = false; G.world.add(m, { cast: false }); return m; });
+    let key = '', moved = false; for (const [k, a] of this.on) { key += k + ','; const Q = plan(a.s, a.f); if (Math.abs(p.y - Q.fy) > 1) continue; for (const it of Q.items) if (it.k === 'chair') moved = this.roll(it, Q, P, dt) || moved; }
+    if (key === this.sat && !moved) return; this.sat = key; const n = [0, 0]; for (const a of this.on.values()) { const Q = plan(a.s, a.f); for (const it of Q.items) { if (it.k !== 'chair') continue; const i = it.v < 0.2 ? 0 : 1; if (n[i] < SEATS) this.seats[i].setMatrixAt(n[i]++, M.makeRotationY((it.r * Math.PI) / 2 + (it.a || 0)).setPosition(it.x, Q.fy, it.z)); } } this.seats.forEach((m, i) => { m.count = n[i]; m.instanceMatrix.needsUpdate = true; });
+  }
+  roll(it, Q, P, dt) {
+    if (it.fix > 0) it.fix -= dt; const p = P.p, dx = it.x - p.x, dz = it.z - p.z, d = Math.hypot(dx, dz) || 0.01, V = P.v; if (Math.abs(dx) > 9 || Math.abs(dz) > 9) return false; it.vx ||= 0; it.vz ||= 0; it.wa ||= 0;
+    if (d < 0.56 && Math.abs(p.y - Q.fy) < 0.5 && !P.dead) { crew(Q); if (it.kept) it.fix = 1; else { const x = dx / d, z = dz / d, u = Math.max(0.8, V.x * x + V.z * z) * 1.15 - it.vx * x - it.vz * z; if (u > 0) { it.vx += x * u; it.vz += z * u; it.wa = (V.x * z - V.z * x) * 1.5; } } }
+    if (Math.hypot(it.vx, it.vz) < 0.05) { it.vx = it.vz = 0; return false; }
+    const h = (it.b[3] - it.b[0]) / 2, go = (x, z) => { if (!this.room(it, Q, it.x + x, it.z + z, h)) return false; it.x += x; it.z += z; it.b[0] += x; it.b[3] += x; it.b[2] += z; it.b[5] += z; return true; }; if (!go(it.vx * dt, 0)) { it.vx *= -0.3; it.fix = 0.2; } if (!go(0, it.vz * dt)) { it.vz *= -0.3; it.fix = 0.2; } it.a = (it.a || 0) + it.wa * dt; const k = Math.exp(-2.6 * dt); it.vx *= k; it.vz *= k; it.wa *= k; return true;
+  }
+  // is there room for a chair here? Another chair in the way is pushed on
+  room(it, { s, fy }, x, z, h) {
+    const c = s.core; if (x - h < s.x0 + 0.4 || x + h > s.x1 - 0.4 || z - h < s.z0 + 0.4 || z + h > s.z1 - 0.4 || (c && x + h > c.x0 && x - h < c.x1 && z + h > c.z0 && z - h < c.z1)) return false;
+    const L = this.G.phys.gather(x - h, fy + 0.15, z - h, x + h, fy + 0.95, z + h, this.G.phys.R); let free = true; for (let i = 0; i < L.n; i++) { const b = L.a[i], q = b.ref; if (q === it) continue; free = false; if (b.k === 'chair' && q.b && !q.kept) { q.vx = (q.vx || 0) + it.vx * 0.6; q.vz = (q.vz || 0) + it.vz * 0.6; it.vx *= 0.4; it.vz *= 0.4; } } return free;
+  }
   inside(p, { s, f }) { const y = p.y + 0.9 - s.y0 - f * FH; return p.x > s.x0 - 0.5 && p.x < s.x1 + 0.5 && p.z > s.z0 - 0.5 && p.z < s.z1 + 0.5 && y > -0.4 && y < FH + 0.4; }
   drop(a, on = false) { this.G.world.setActive(a.s, a.f, on); for (const m of [a.mesh, a.pane]) if (m) { this.G.scene.remove(m); m.geometry.dispose(); const c = this.G.world.casters, i = c.indexOf(m); if (i >= 0) c.splice(i, 1); } }
   build(s, f) { if (this.job?.k === s.id * 128 + f) this.job = null; const g = this.parts(s, f); for (;;) { const d = MB.run(this.G.world.low, () => g.next()); if (d.done) return d.value; } }
@@ -39,7 +57,7 @@ export class Interiors {
     const S = STYLES[s.style]; for (let sd = 0; sd < 4; sd++) { if (sd) yield; const ax = sd % 2, w = s.bw[ax], nb = ax ? s.nbz : s.nbx, o = ax ? s.z0 : s.x0, lo = sd === 0 ? s.z0 + 0.012 : sd === 2 ? s.z1 - TH : sd === 3 ? s.x0 + 0.012 : s.x1 - TH, hi = lo + TH - 0.012; const bx = (u0, v0, u1, v1, n0 = lo, n1 = hi) => (ax ? g.box(n0, v0, u0, n1, v1, u1) : g.box(u0, v0, n0, u1, v1, n1)); for (let b = 0; b < nb; b++) { if (ph.gone.has(paneKey(s.id, sd, b, f))) continue; const a0 = o + b * w, a1 = a0 + w; g.mat(WALL, 0.55, 0, 0, 'plain'); if (bare || !hasGlass(s, b, f, sd)) { bx(a0, y, a1, y + FH); continue; } const q = glassRect(s, sd, b, f), dr = f === 0 && b === doorBay(s, sd), g0 = o + q.a, g1 = o + q.b; if (!dr) bx(a0, y, a1, y + q.s); bx(a0, y + q.h, a1, y + FH); if (S.m > 0.01) { bx(a0, y + (dr ? 0 : q.s), g0, y + q.h); bx(g1, y + (dr ? 0 : q.s), a1, y + q.h); } const pd = sd === 0 || sd === 3 ? lo + q.rd : hi - q.rd; g.mat(dr ? AMBER : DARK, 0.35, 0.2); const e = 0.035, fz0 = pd - 0.03, fz1 = pd + 0.03; bx(g0, y + (dr ? 0 : q.s), g0 + e, y + q.h, fz0, fz1); bx(g1 - e, y + (dr ? 0 : q.s), g1, y + q.h, fz0, fz1); bx(g0, y + q.h - e, g1, y + q.h, fz0, fz1); if (!dr) { bx(g0, y + q.s, g1, y + q.s + e, fz0, fz1); if (w > 3 && s.style !== 2 && !this.G.phys.open(s, sd, b, f)) bx((a0 + a1) / 2 - 0.02, y + q.s, (a0 + a1) / 2 + 0.02, y + q.h, fz0, fz1); } } }
     yield; g.mat(WALL, 0.55, 0, 0, 'wall'); for (const w of P.walls) g.box(w[0], w[1], w[2], w[3], w[4], w[5]); if (c) { g.mat(AMBER, 0.4); g.box(c.x0 + 0.44, y, c.z0 - 0.012, c.x0 + 0.5, y + 2.56, c.z0, 16 + 1 + 2).box(c.x0 + 2.7, y, c.z0 - 0.012, c.x0 + 2.76, y + 2.56, c.z0, 16 + 1 + 2).box(c.x0 + 0.44, y + 2.5, c.z0 - 0.012, c.x0 + 2.76, y + 2.56, c.z0); g.mat([1, 0.62, 0.2], 0.5, 0, 2.2, 'glow').box(c.x0 + 1.1, y + 2.68, c.z0 - 0.03, c.x0 + 2.1, y + 2.8, c.z0); g.mat(STEEL, 0.25, 0.8, 0, 'metal'); for (const x of [c.x0 + 4.0, c.x0 + 5.6]) { g.box(x, y, c.z0 - 0.02, x + 0.69, y + 2.4, c.z0, 16 + 8 + 1 + 2).box(x + 0.71, y, c.z0 - 0.02, x + 1.4, y + 2.4, c.z0, 16 + 8 + 1 + 2); } if (f < s.n - 1 || c.roof) { g.mat(PALE, 0.5, 0, 0, 'plain'); for (const t of stairs(s, f)) g.box(t[0], t[1], t[2], t[3], t[4], t[5]); g.mat(AMBER, 0.5); for (const t of stairs(s, f)) if (t[5] - t[2] < 0.6 && t[5] - t[2] > 0.3) { const up = t[0] < c.x0 + 1; g.box(t[0], t[4], up ? t[2] : t[5] - 0.05, t[3], t[4] + 0.004, up ? t[2] + 0.05 : t[5], 8); } } }
     if (bare) return g.geo(); yield; if (c) this.coreWalls(g, P, s); this.frames(g, P); this.floorMarks(g, P);
-    let n = 0; for (const it of P.items) { if (n++ % 6 === 0) yield; this.item(g, it, P.fy, s); } props(g, P); yield; const geo = g.geo(); yield; a.mesh = this.G.world.add(new T.Mesh(geo, WM), { casc: 1 }); this.panes(a); this.G.world.setActive(s, f, true); return a; }
+    let n = 0; for (const it of P.items) { if (n++ % 6 === 0) yield; if (it.k !== 'chair') this.item(g, it, P.fy, s); } props(g, P); yield; const geo = g.geo(); yield; a.mesh = this.G.world.add(new T.Mesh(geo, WM), { casc: 1 }); this.panes(a); this.G.world.setActive(s, f, true); return a; }
   // paint, floor number, sign and cameras on the outside of the stair core; nothing here is deeper than a poster
   coreWalls(g, P, s) {
     const c = s.core, y = P.y, y0 = P.fy, L = 7.4, no = Math.round(s.y0 / FH) + P.f + 1, id = s.id * 7 + P.f, R = this.G.world.rects;

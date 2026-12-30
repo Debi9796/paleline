@@ -40,4 +40,3 @@ export const cloth = mk('cloth', { vdecl: 'in vec4 aC;in vec4 aM;out vec4 vC;out
 // ---- objective beam and rings
 export const beamOf = (col, a = 0) => mk('beam', { vdecl: 'out vec2 vUv;uniform vec3 uCol;', u: { uCol: new T.Vector3(...col), uA: a }, vs: `${MODEL}vUv=uv;`, o: { glass: true, side: T.DoubleSide }, fs: `in vec2 vUv;uniform vec3 uCol;uniform float uA;void main(){vec3 v=normalize(vP-uCam);float e=1.-abs(dot(normalize(vN),v));float s=.6+.4*sin(vUv.y*90.-uT*5.);o0=vec4(uCol*(.35+e*.9)*s*pow(1.-vUv.y,1.6)*1.4,uA*pow(1.-vUv.y,1.6));o0.rgb=enc(o0.rgb);O1(vec4(0.));}` });
 export const beam = beamOf([1, 0.55, 0.1]);
-export const ATM = ATMO;

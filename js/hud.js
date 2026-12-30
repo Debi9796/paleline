@@ -5,11 +5,13 @@ import { HALF, B, blockOrigin } from './city.js';
 import { WALL } from './walled.js';
 import { BUSTEE } from './bustee.js';
 import { DIVE } from './input.js';
+import { K } from './player.js';
 import { unbend } from './gfx/final.js';
 const F = '"Archivo Narrow","Arial Narrow",Arial,sans-serif', AMB = '#ffb03a', INK = '#0b1218', SOFT = 'rgba(255,255,255,.88)', WELL = 'rgba(10,18,26,.62)', MIN = 13;
 const MONO = 'ui-monospace,"Roboto Mono","Cascadia Mono",Consolas,Menlo,"DejaVu Sans Mono",monospace', DEVICE = 'Corvane B3'; // the chest camera, an invented make
 const SPAN = WALL.x1 - BUSTEE.x0 + 24, MID = (WALL.x1 + BUSTEE.x0) / 2; // metres on the map from side to side, the quarters on both quays included, and the x in its middle
 const two = (n) => String(n).padStart(2, '0'), clock = (s) => `${Math.floor(s / 60)}:${two(Math.floor(s % 60))}`;
+const WAY = '#6cc4ff';
 const POWER = { leap: 'High leap', surge: 'Surge speed', jet: 'Jetpack' }, LADDER = '#c3a8ff', PAD = '#6fe39a', CAR = '#ff8fc4';
 const sky = (w) => (!w ? '' : w.storm > 0.4 ? 'Storm' : w.fog > 0.5 && !(w.rain > 0.2) ? 'Fog' : w.rain > 0.6 ? 'Heavy rain' : w.rain > 0.2 ? 'Rain' : w.rain > 0.03 ? 'Light rain' : w.wet > 0.4 ? 'Wet ground' : '');
 
@@ -108,8 +110,8 @@ export class Hud {
     this.dusk(c, W, H, k); L.hint = this.hint(L, dt, k); this.marker(c, W, H, k, L); if (!P.dead) { this.drawBarks(c, dt, k); this.cross(c, W, H, k, dt); } G.race.draw(this, c, W, H, k, L);
     this.power(c, k, L, dt); this.mini(c, H, k, L, dt);
     // on a phone the words in the middle come first, because they decide what else there is room for
-    if (L.touch) { this.mid(c, W, H, k, L, dt); this.top(c, W, k, L); const y = this.corner(c, W, k, L); if (L.car) this.dash(W, H, k, L, y); else if (L.flying) this.fly(W, H, k, L, y); else this.ammo(W, H, k, L, y); this.tell(L, k); return; }
-    this.top(c, W, k, L); this.corner(c, W, k, L); if (L.car) this.dash(W, H, k, L); else this.ammo(W, H, k, L); this.mid(c, W, H, k, L, dt); if (L.flying) this.fly(W, H, k, L); this.tell(L, k);
+    if (L.touch) { this.mid(c, W, H, k, L, dt); this.top(c, W, k, L); const y = this.corner(c, W, k, L); if (L.car) this.dash(W, H, k, L, y); else if (L.flying) this.fly(W, H, k, L, y); else { this.ammo(W, H, k, L, y); this.pace(W, H, k, L, y); } this.tell(L, k); return; }
+    this.top(c, W, k, L); this.corner(c, W, k, L); if (L.car) this.dash(W, H, k, L); else { this.ammo(W, H, k, L); this.pace(W, H, k, L); } this.mid(c, W, H, k, L, dt); if (L.flying) this.fly(W, H, k, L); this.tell(L, k);
   }
 
   // ---- slow motion: the edges darken and a small dial runs as slowly as the world does
@@ -131,6 +133,7 @@ export class Hud {
     else if (s === 'suit') { const low = alt < 45; if (low) c = AMB; q = low || touch ? `${tap}${n('jump')}: open the parachute` : `Look down for speed, up to glide. ${n('jump')}: parachute`; }
     else if (s === 'chute') q = once('chute', 9, touch ? 'The stick steers. Pull it back to brake' : `Pull back to brake. ${n('chute')}: cut it`);
     else if (P.power === 'jet' && (q = once('jet', 9, `Hold ${n('jump')} in the air to fly`))); // said first, the wing can wait
+    else if (s === 'air' && P.halo > 0.5) { if (alt < 90) { c = AMB; q = `${tap}${n('chute')}: open the parachute now`; } else q = `HALO jump. Lean forward to track, open the parachute below 90 m. ${tap}${n('glide')}: wingsuit`; }
     else if (s === 'air' && P.dive > 0.4) { if (alt > 24) { c = AMB; q = `${tap}${n('glide')}: open the wingsuit`; } else if (alt > 5) q = `Tap ${n('down')} just before you land${touch ? '' : ' to roll'}`; }
     else if (L.flying) { if (alt > 8) { if (alt < 45) c = AMB; q = `${tap}${n('glide')}: open the wingsuit${!touch && alt > DIVE ? `. ${n('dive')}: dive` : ''}`; } }
     else if (s === 'ground') {
@@ -154,6 +157,7 @@ export class Hud {
     c.lineCap = 'round';
     if (gun && (a.ads < 0.6 || chest)) { const s = (6 + (a.spread ?? GUNS[a.cur].spread) * 330 + a.kick * 5) * k; spokes([[1, 0], [-1, 0], [0, 1], [0, -1]], s, s + 6 * k); this.line('#fff', 1.7 * k); }
     if (a.ads < 0.7 || !gun || chest) { c.beginPath(); c.arc(x, y, 1.9 * k, 0, 7); this.line('#fff', 1); c.fillStyle = '#fff'; c.fill(); }
+    if (G.hook.have && G.hook.near) { c.beginPath(); for (const s of [0, 1, 2]) { const a = s * 2.094 + PI / 2; c.moveTo(x + Math.cos(a - 0.36) * 12 * k, y + Math.sin(a - 0.36) * 12 * k); c.arc(x, y, 12 * k, a - 0.36, a + 0.36); } this.line(AMB, 2 * k); } // the grappling hook would hold here
     if (P.state === 'wall') { const f = clamp(1 - P.t / 2); c.beginPath(); c.arc(x, y, 17 * k, -PI / 2, -PI / 2 + f * 2 * PI); this.line(f < 0.3 ? AMB : '#fff', 2.6 * k); }
     if (this.hm > 0) { spokes([[1, 1], [-1, 1], [1, -1], [-1, -1]], 7 * k, (this.how === 'kill' ? 17 : 13) * k); this.line(this.how === 'head' || this.how === 'kill' ? AMB : '#fff', 2 * k); }
     c.lineCap = 'butt';
@@ -171,11 +175,17 @@ export class Hud {
   }
   // rounds in the gun, large, and in the pocket, small
   ammo(W, H, k, L, y) {
-    const a = this.G.arms, g = GUNS[a.cur], t = L.touch, x = t ? L.col[0] : W - L.M, by = H - L.M; if (this.earned && !t) this.text(this.earned.s, x, by - (g ? 70 : 0) * k, 17 * k, { a: 'right', c: AMB, w: 600 }); if (!g) return;
+    const a = this.G.arms, g = GUNS[a.cur], t = L.touch, x = t ? L.col[0] : W - L.M, by = H - L.M; if (this.earned && !t) this.text(this.earned.s, x, by - (g ? 122 : 56) * k, 17 * k, { a: 'right', c: AMB, w: 600 }); if (!g) return;
     y = t ? y + 22 * k : by; const n = a.ammo[a.cur], rest = a.rest[a.cur], low = n <= Math.ceil(g.mag * 0.2), busy = a.rel > 0, name = this.G.input?.name?.('reload') || 'R';
     const w = this.text(t ? ` / ${rest}` : `  ${rest} in pocket`, x, y, (t ? 21 : 19) * k, { a: 'right', c: SOFT }); this.text(String(n), x - w - 2 * k, y, (t ? 32 : 42) * k, { a: 'right', w: 600, c: low ? AMB : '#fff' });
     if (busy) this.bar(x - 74 * k, y + 8 * k, 74 * k, 3 * k, clamp(1 - a.rel / (a.relT || g.reload || 1)), AMB);
     if (L.low) return; const dry = !n && !busy, say = dry ? (rest ? (t ? 'Empty' : `Empty. ${name}: reload`) : 'No rounds left') : g.name; this.text(say, x, t ? y + (busy ? 29 : 23) * k : y - 42 * k, 18 * k, { a: 'right', c: dry ? AMB : '#fff' });
+  }
+  // on foot: how fast you go, above the weapon, and a line that is the burst you have left, or how far it has recovered
+  pace(W, H, k, L, y) {
+    const P = this.G.player, t = L.touch, g = this.G.arms.cur; if ((t && L.flying) || P.dead) return; const x = t ? L.col[0] : W - L.M, by = t ? y + (g ? (L.low ? 52 : 74) : 22) * k : H - L.M - (g ? 70 : 0) * k, on = P.agT > 0, v = Math.hypot(P.v.x, P.v.z, P.state === 'ground' ? 0 : P.v.y) * 3.6;
+    const w = this.text(' km/h', x, by, (t ? 15 : 18) * k, { a: 'right', c: SOFT }); this.text(String(Math.round(v)), x - w, by, (t ? 26 : 36) * k, { a: 'right', w: 600, c: P.gear > 1 ? AMB : '#fff' });
+    if (on || P.agCd > 0) this.bar(x - 74 * k, by + 7 * k, 74 * k, 3 * k, clamp(on ? P.agT / K.agileT : 1 - P.agCd / K.agileCd), on ? AMB : '#fff');
   }
   // in a car the speed takes that place
   dash(W, H, k, L, y) {
@@ -238,15 +248,20 @@ export class Hud {
 
   // ---- where to go
   marker(c, W, H, k, L) {
+    this.G.ways.forEach((w, i) => this.flag(c, W, H, k, L, w, i + 1));
     const m = this.G.missions, t = m.target(), P = this.G.player.p;
     if (m.st?.t === 'cars') { for (const q of m.marked) { if (m.tagged.has(q)) continue; const d = Math.hypot(q.x - P.x, q.z - P.z); if (d > 190) continue; const p = this.project(q.x, 2.4, q.z); if (p.f) this.dia(c, p.x, p.y, 6 * k, clamp(1.3 - d / 190)); } return; }
-    if (!t) return; const p = this.project(t.x, t.y + (t.foe ? 1 : 1.6), t.z); let { x, y } = p; if (!p.f) { x = W - x; y = H; }
+    if (t) this.flag(c, W, H, k, L, t);
+  }
+  // one place to go to. n: the number of a waypoint; only the first of those is shown when it is out of sight
+  flag(c, W, H, k, L, t, n) {
+    const P = this.G.player.p, p = this.project(t.x, t.y + (t.foe ? 1 : 1.6), t.z); let { x, y } = p; if (!p.f) { x = W - x; y = H; }
     // out of sight: slide it to the edge of a frame that leaves the words and the thumbs alone
     const side = 70 * k, up = 120 * k, down = 110 * k, B = L.box, cy = B ? (B[1] + B[3]) / 2 : (up + H - down) / 2, dx = x - W / 2, dy = y - cy;
     const s = B ? Math.min((dx > 0 ? B[2] - W / 2 : W / 2 - B[0]) / Math.abs(dx || 1), (B[3] - B[1]) / 2 / Math.abs(dy || 1)) : Math.min((W / 2 - side) / Math.abs(dx || 1), (H - down - up) / 2 / Math.abs(dy || 1)), out = !p.f || (B ? s < 1 : x < side || x > W - side || y < 40 * k || y > H - 70 * k);
-    if (out && (!p.f || s < 1)) { x = W / 2 + dx * s; y = cy + dy * s; }
+    if (out && n > 1) return; if (out && (!p.f || s < 1)) { x = W / 2 + dx * s; y = cy + dy * s; }
     // never across a subtitle or a prompt. The distance is in the corner as well
-    const q = this.words, busy = (L.touch && this.ttl) || q && Math.abs(x - q.x) < q.w && y > q.y0 - 34 * k && y < q.y1 + 12 * k; this.dia(c, x, y, 8 * k, busy ? 0.4 : 1);
+    const q = this.words, busy = (L.touch && this.ttl) || q && Math.abs(x - q.x) < q.w && y > q.y0 - 34 * k && y < q.y1 + 12 * k; n ? this.dot(c, x, y, k, n, busy ? 0.4 : 1) : this.dia(c, x, y, 8 * k, busy ? 0.4 : 1);
     const d = Math.hypot(t.x - P.x, t.y - P.y, t.z - P.z); if (d > 6 && !busy) this.text(Math.round(d) + ' m', x, y + 25 * k, 16 * k, { a: 'center', w: 600 });
   }
   // what people in the street say, kept inside the picture
@@ -310,25 +325,34 @@ export class Hud {
     for (const f of G.foes?.list || []) { const q = !f.dead && (f.st === 'fight' || f.gang) && spot(f.h ? f.h.pos : f.p); if (q) { c.beginPath(); c.arc(q[0], q[1], 3.4 * k, 0, 7); c.fillStyle = '#ff5a4a'; c.fill(); } }
     for (const [o, col] of G.race.dots()) { const q = spot(o); if (q) { c.beginPath(); c.arc(q[0], q[1], 4 * k, 0, 7); c.fillStyle = col; c.fill(); } }
     const m = G.missions, to = m.target(); if (to) this.dia(c, ...spot(to, 1), 6.5 * k, 1); else if (!m.cur) for (const q of m.list) { const at = spot(q.start); if (at) this.dia(c, ...at, 5 * k, 1); }
+    G.ways.forEach((w, i) => { const q = spot(w, !i); if (q) this.dot(c, ...q, 0.72 * k, i + 1); });
     c.beginPath(); c.arc(x, y, R, 0, 7); this.line('rgba(255,255,255,.85)', 1.6 * k); const nn = spot({ x: p.x, z: p.z - 1e4 }, 1); c.beginPath(); c.arc(nn[0], nn[1], 8.5 * k, 0, 7); c.fillStyle = INK; c.fill(); this.text('N', nn[0], nn[1] + 4.6 * k, 13 * k, { a: 'center', w: 600, sh: 0 });
     c.beginPath(); c.moveTo(x, y - 9 * k); c.lineTo(x + 6.5 * k, y + 7 * k); c.lineTo(x, y + 3.5 * k); c.lineTo(x - 6.5 * k, y + 7 * k); c.closePath(); c.fillStyle = '#ff5a3c'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.4; c.stroke();
     if (!t) this.text(p.x > WALL.x0 ? 'Walled city' : p.x < BUSTEE.x1 ? 'Dharavi' : Math.abs(p.z) > HALF || p.x < -HALF ? 'Waterfront' : 'City centre', x + R + 10 * k, y + R - 4 * k, 16 * k, { c: SOFT });
   }
   // ---- the whole city on one sheet, taller roofs whiter. What stands still is drawn once and kept
   drawMap(c, W, H, k) {
-    const G = this.G, P = G.player, m = G.missions, q = this.mapAt(W, H, k), s = q.S / SPAN, X = (v) => q.cx + (v - MID) * s, Z = (v) => q.cy + v * s;
+    const G = this.G, P = G.player, m = G.missions, q = this.mapAt(W, H, k), s = q.S / SPAN, X = (v) => q.cx + (v - MID) * s, Z = (v) => q.cy + v * s; this.at = q;
     const id = [W, H, k, this.d, !!m.cur, G.input?.device].join();
     if (this.sheet?.id !== id) {
       const v = document.createElement('canvas'); v.width = this.cv.width; v.height = this.cv.height; const g = v.getContext('2d'); g.setTransform(this.d, 0, 0, this.d, 0, 0);
       this.x = g; this.plain = 1; this.chart(g, W, H, k, s, X, Z, m); this.legend(g, W, H, k, q, m); this.plain = 0; this.x = c; this.sheet = { id, v };
     }
     c.drawImage(this.sheet.v, 0, 0, W, H); for (const o of this.rides()) this.mark(c, 'car', X(o.x), Z(o.z), k);
-    const t = m.target(); if (t) this.dia(c, X(t.x), Z(t.z), 9 * k, 1);
+    const t = m.target(); if (t) this.dia(c, X(t.x), Z(t.z), 9 * k, 1); G.ways.forEach((w, i) => this.dot(c, X(w.x), Z(w.z), k, i + 1));
+    if (!this.touch) { const o = (this.tip ||= { x: X(P.p.x), y: Z(P.p.z) }), r = 13 * k; c.beginPath(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(o.x + a * r * 0.35, o.y + b * r * 0.35); c.lineTo(o.x + a * r, o.y + b * r); } this.line('#fff', 2 * k); }
     c.save(); c.translate(X(P.p.x), Z(P.p.z)); c.rotate(-P.yaw); c.beginPath(); c.moveTo(0, -12 * k); c.lineTo(8 * k, 9 * k); c.lineTo(0, 4 * k); c.lineTo(-8 * k, 9 * k); c.closePath(); c.fillStyle = '#ff5a3c'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke(); c.restore();
+  }
+  dot(c, x, y, k, n, a = 1) { c.globalAlpha = a; c.beginPath(); c.arc(x, y, 10 * k, 0, 7); c.fillStyle = WAY; c.fill(); this.line(INK, 1.5 * k); this.text(String(n), x, y + 5 * k, 14 * k, { a: 'center', c: INK, sh: 0, w: 600 }); c.globalAlpha = 1; }
+  // the cross on the map goes by (dx, dy), or to where a free mouse is. hit: set or take away a waypoint there
+  aim(dx, dy, hit, free) { const o = this.tip, q = this.at; if (!o || !q) return; if (free) { o.x = free.x; o.y = free.y; } else { o.x += dx; o.y += dy; } o.x = clamp(o.x, q.cx - q.S / 2, q.cx + q.S / 2); o.y = clamp(o.y, q.cy - q.S / 2, q.cy + q.S / 2); if (hit) this.way(o.x, o.y); }
+  way(px, py) {
+    const q = this.at, L = this.G.ways; if (!q || Math.abs(px - q.cx) > q.S / 2 || Math.abs(py - q.cy) > q.S / 2) return; const s = q.S / SPAN, x = (px - q.cx) / s + MID, z = (py - q.cy) / s, i = L.findIndex((w) => Math.hypot(w.x - x, w.z - z) * s < 14 * this.k);
+    if (i >= 0) L.splice(i, 1); else if (L.length < 9) L.push({ x, z, y: this.G.phys.ray({ x, y: 260, z }, { x: 0, y: -1, z: 0 }, 262)?.p.y ?? 0 }); else return; this.G.audio?.click();
   }
   // size and middle of the map, and where its words go. On a phone it keeps off the notch and the two buttons that stay
   mapAt(W, H, k) {
-    const S = Math.min(W, H) * 0.86, step = 28 * k, n = 7, foot = (H + S) / 2 + (W < H ? 26 : 5) * k + 8;
+    const S = Math.min(W, H) * 0.86, step = 28 * k, n = 8, foot = (H + S) / 2 + (W < H ? 26 : 5) * k + 8;
     if (!this.touch) { const wide = W > S + 380 * k; return { S, cx: W / 2, cy: H / 2, wide, x: wide ? Math.max(16, (W - S) / 2 - 220 * k) : (W - S) / 2, y: wide ? null : (H + S) / 2 + 74 * k, fx: W / 2, foot }; }
     const { safe: [st, sr, sb, sl], bar, b } = this.G.input.pads;
     if (W < H) { const z = Math.min(W - sl - sr - 24, H - bar.y1 - sb - 48 - (n + 1.2) * step), x = (sl + W - sr) / 2, y = bar.y1 + 14 + Math.max(0, (H - sb - bar.y1 - z - (n + 1.2) * step - 34) / 3); return { S: z, cx: x, cy: y + z / 2, wide: false, x: x - z / 2, y: y + z + 26 * k + 1.6 * step, fx: x, foot: y + z + 26 * k }; }
@@ -357,7 +381,7 @@ export class Hud {
   pin(c, x, y, k, n) { this.dia(c, x, y, Math.max(11, 12 * k), 1); this.text(n, x, y + Math.max(4.6, 5 * k), 14 * k, { a: 'center', c: INK, sh: 0, w: 600 }); }
   // beside the map when there is room, under it on a tall phone
   legend(c, W, H, k, at, m) {
-    const rows = [['#ff5a3c', 'You'], ['#4fb4e8', 'Elevators'], [AMB, m.cur ? 'Objective, ziplines' : 'Ziplines'], ['#fff', 'Landing pads'], ['ladder', 'Ladders'], ['pad', 'Launch pads'], ['car', 'Cars to drive']], names = m.cur ? [] : m.list.map((q) => q.name), step = 28 * k, { S, wide } = at;
+    const rows = [['#ff5a3c', 'You'], ['#4fb4e8', 'Elevators'], [AMB, m.cur ? 'Objective, ziplines' : 'Ziplines'], ['#fff', 'Landing pads'], ['ladder', 'Ladders'], ['pad', 'Launch pads'], ['car', 'Cars to drive'], [WAY, this.touch ? 'Waypoint: tap the map' : 'Waypoint: click the map']], names = m.cur ? [] : m.list.map((q) => q.name), step = 28 * k, { S, wide } = at;
     const n = wide ? rows.length + names.length : rows.length, x0 = at.x, y0 = at.y ?? at.cy - (n / 2) * step + 14 * k;
     [...rows, ...names].forEach((r, i) => {
       const col = wide || i < n ? 0 : 1, x = x0 + 8 * k + (col * S) / 2, y = y0 + (i - col * n) * step;

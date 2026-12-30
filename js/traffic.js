@@ -2,13 +2,17 @@
 import * as T from './lib/three.module.min.js';
 import { MB } from './gfx/mb.js';
 import { world as WM, worldI } from './gfx/mats.js';
-import { lineAt, blockOrigin, HALF, N, PITCH, B } from './city.js';
+import { lineAt, HALF, N, PITCH } from './city.js';
 import { doorBay } from './plan.js';
 import { lin, COL } from './world.js';
 import { Fleet, BIKES, BIKE_KEYS, bikeType, findStands, wander } from './bikes.js';
 import { Wreck } from './wreck.js';
 import { spotNear } from './fly.js';
-import { rng, clamp, lerp, damp, wrap, PI } from './util.js';
+import { rng, clamp, lerp, PI } from './util.js';
+import { tune } from './tune.js';
+// what the Dev studio can change
+export const STREET = { cars: 1, pace: 1, people: 1 };
+tune('Streets', 'street', STREET, [['cars', 'Cars in the traffic', 0, 1, 0.05, 'x'], ['pace', 'Speed of the traffic', 0.1, 3, 0.05, 'x'], ['people', 'People on foot', 0, 1, 0.05, 'x']]);
 const { WHITE, GREY, DARK, AMBER, PALE } = COL; const GLASS = [0.012, 0.018, 0.024];
 // parts: solid boxes along the length. wz: axles, wr: wheel radius, tr: track. drive: you can take it
 export const TYPES = {
@@ -249,6 +253,8 @@ export class Traffic {
     if (c.home) { const h = c.home, d = Math.hypot(h.x - P.x, h.z - P.z); if (d < 45 || (d < 200 && G.inView?.(h.x, 1, h.z)) || this.parked.some((q) => Math.hypot(q.x - h.x, q.z - h.z) < (c.bike ? 1.1 : 5.2))) return false; fresh(); c.x = h.x; c.z = h.z; c.a = h.a; c.y = h.y ?? (c.bike ? 0.15 : 0.155); if (c.bike) { c.lean = -BIKES[c.ty].side; c.steer = 0.34; } this.stand(c); return true; }
     const L = this.lanes.find((l) => l.i > 0 && l.i < N && !l.cars.some((q) => q.s * l.d < -this.E + 24) && Math.hypot((l.ax ? -this.E * l.d : l.c) - P.x, (l.ax ? l.c : -this.E * l.d) - P.z) > 90); if (!L) return false; fresh(); c.v = 8; this.join(c, L, -this.E * L.d); return true;
   }
+  // fewer cars than were built: the others wait outside the city and come back in at its gates
+  thin(P) { const idle = (this.idle ||= []), want = Math.round((this.cars.length + idle.length) * STREET.cars); for (let i = this.cars.length - 1; i >= 0 && this.cars.length > want; i--) { const c = this.cars[i]; if (c.wk) continue; this.takeOut(c); idle.push(c); } if (this.cars.length < want && idle.length && this.comeBack(idle.at(-1), P)) idle.pop(); }
   // ---- cars that move with the traffic, and cars that stand somewhere
   drop(c) { const D = this.G.phys.dyn; for (const b of c.boxes) { const i = D.indexOf(b); if (i >= 0) D.splice(i, 1); } c.boxes = []; }
   box(c, p) { const b = { k: 'car', car: c, p, vx: 0, vz: 0, x0: 0, y0: 0.12, z0: 0, x1: 0, y1: p[2], z1: 0 }; c.boxes.push(b); this.G.phys.dyn.push(b); }
@@ -294,13 +300,13 @@ export class Traffic {
   // knocked by the car you drive: it slides a little, waits a moment and finds its lane again
   hit(c, nx, nz, dv) { if (c.free) { c.vx = (c.vx || 0) + nx * dv; c.vz = (c.vz || 0) + nz * dv; c.roll = true; if (c.bike) { c.stood = false; c.thud = 0; c.fall = nx * Math.cos(c.a) - nz * Math.sin(c.a) > 0 ? -1 : 1; } return; } const L = c.lane, along = (L.ax ? nx : nz) * L.d, side = L.ax ? nz : nx; c.v = clamp(c.v + along * dv, 0, 14); c.off = clamp(c.off + side * dv * 0.05, -0.45, 0.45); c.yo = clamp(c.yo + side * dv * 0.012 * L.d * (L.ax ? -1 : 1), -0.16, 0.16); c.dizzy = Math.max(c.dizzy, 0.8 + dv * 0.08); }
   update(dt) {
-    this.t += dt; const P = this.G.player?.p, peds = this.G.peds?.list || [], obst = this.obst;
+    this.t += dt; const P = this.G.player?.p, peds = this.G.peds?.list || [], obst = this.obst; if (P && (STREET.cars < 1 || this.idle?.length)) this.thin(P);
     for (const L of this.lanes) {
       const cars = L.cars, n = cars.length, ax = L.ax, dir = L.d; if (!n) continue;
       // front car first. The order hardly ever changes, so this is nearly always one pass
       for (let i = 1; i < n; i++) { const c = cars[i]; let j = i - 1; while (j >= 0 && (cars[j].s - c.s) * dir < 0) { cars[j + 1] = cars[j]; j--; } cars[j + 1] = c; }
       for (let k = 0; k < n; k++) {
-        const c = cars[k], hl = c.hl, f = cars[(k - 1 + n) % n]; let room = 999; this.want = c.vmax; if ((c.dizzy -= dt) > 0) this.want = 0;
+        const c = cars[k], hl = c.hl, f = cars[(k - 1 + n) % n]; let room = 999; this.want = c.vmax * STREET.pace; if ((c.dizzy -= dt) > 0) this.want = 0;
         if (n > 1) { let g = (f.s - c.s) * dir; if (g <= 0) g += this.E * 2; room = g - hl - f.hl; this.lim(room - 1.6, f.v * 0.9); }
         const pos = (c.s + HALF) / PITCH, jn = dir > 0 ? Math.ceil(pos - 0.02) : Math.floor(pos + 0.02); if (jn >= 0 && jn <= N) { const g = (lineAt(jn) - dir * 14.6 - c.s) * dir - hl; if (g > -1.2 && g < 60) { const i = ax ? jn : L.i, j = ax ? L.i : jn; let ok = this.green(i, j, ax) && (g < (c.v * c.v) / 10 || this.green(i, j, ax, 1.1)); if (ok && g < NEARBY && (this.busy(L, jn) || (f.v < 3 && room < g + 20 + hl * 2))) ok = false; if (!ok) this.lim(g, 0); } }
         c.horn -= dt; if (P) this.look(c, L, P, 0.35); for (let i = 0; i < peds.length; i++) if (peds[i].near) this.look(c, L, peds[i].h.pos, 0.1); for (let i = 0; i < obst.length; i++) this.avoid(c, L, obst[i]);
@@ -317,7 +323,7 @@ export class Traffic {
   inst(geo, n, o) { const m = new T.InstancedMesh(geo, worldI, n); m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); this.G.world.add(m, o); return m; }
   // hand every visible car and wheel to the graphics card: the fine shapes close to you, the plain ones further away
   draw() {
-    const P = this.G.player?.p, px = P?.x || 0, pz = P?.z || 0, py = P?.y || 0, ms = this.meshes, W = this.wheels, far = this.low ? 60 : 150, rest = this.low ? 170 : 900, w = [0, 0]; for (const k in ms) ms[k][0].count = ms[k][1].count = 0; this.fleet?.begin();
+    const P = this.G.dev?.pos || this.G.player?.p, px = P?.x || 0, pz = P?.z || 0, py = P?.y || 0, ms = this.meshes, W = this.wheels, far = this.low ? 60 : 150, rest = this.low ? 170 : 900, w = [0, 0]; for (const k in ms) ms[k][0].count = ms[k][1].count = 0; this.fleet?.begin();
     for (const l of [this.cars, this.parked]) for (const c of l) {
       const d = Math.hypot(c.x - px, c.z - pz, py), f = d < this.close ? 1 : 0, m = ms[c.key]?.[f]; if (l === this.parked && d > rest) continue; if (c.bike) { this.fleet?.put(c, d); continue; }
       const wk = c.wk; if (!c.inside && !c.shut && !wk) { this.M.makeRotationY(c.a).setPosition(c.x, c.y, c.z); m.setMatrixAt(m.count++, this.M); } if (d > far) continue;

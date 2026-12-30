@@ -1,4 +1,3 @@
-import * as T from '../lib/three.module.min.js';
 // The everything material: vehicles, props, rooms, guns, streets. It is put together here; streets come from ground.js, walls from walls.js, water from water.js
 import { mk, MODEL } from './core.js';
 import { DETAIL } from './surf.js';

@@ -6,7 +6,7 @@ import { letGo } from './tex.js';
 import { loadArms, RunnerArms } from './arms.js';
 export const ROWS = 64;
 export const bones = (() => { const t = new T.DataTexture(new Float32Array(NB * 3 * ROWS * 4), NB * 3, ROWS, T.RGBAFormat, T.FloatType); t.needsUpdate = true; return t; })();
-const freeRows = [...Array(ROWS).keys()].reverse(); const V = T.Vector3, Q = T.Quaternion;
+export const freeRows = [...Array(ROWS).keys()].reverse(); const V = T.Vector3, Q = T.Quaternion;
 export const ANIM = { clips: null };
 export async function loadAnims() { const b = await READ('assets/chars/anims.bin'), n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); let tot = 0; for (const k in h.clips) tot += h.clips[k].n; const o = 4 + n; ANIM.H = new Float32Array(b.slice(o, o + tot * 12)); ANIM.Q = new Int16Array(b.slice(o + tot * 12, o + tot * 12 + tot * NB * 8)); ANIM.clips = h.clips; }
 const cache = {}; const NOHAIR = new Set(['civ4', 'warden']);

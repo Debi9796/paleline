@@ -1,7 +1,7 @@
 // Cloth. A small solver for real cloth (Cloth), the parachute (Chute), and the banners and awnings of the city (CityCloth). The wingsuit in wing.js and the jacket hem in body.js use the same solver.
 // A piece is a grid of points held together by threads. Every step the air pushes on each little square, gravity pulls, then the threads are put back to their length. That stays calm at any frame rate, in slow motion and after a jump to another place.
 import * as T from './lib/three.module.min.js';
-import { mk, U } from './gfx/core.js';
+import { mk } from './gfx/core.js';
 import { DETAIL } from './gfx/surf.js';
 import { MB } from './gfx/mb.js';
 import { cloth as nylon } from './gfx/air.js';

@@ -11,19 +11,20 @@ const MANY = { phone: 0.7, low: 1, medium: 1.6, high: 2.4, ultra: 3.4 };
 const STONE = [0.74, 0.76, 0.79], WATER = [0.92, 0.96, 1], HOT = [1, 0.75, 0.4], LEAF = [[0.22, 0.30, 0.08], [0.34, 0.33, 0.09], [0.42, 0.26, 0.07], [0.16, 0.24, 0.07]];
 const NOCAR = { pass: (b) => b.k === 'car' || b.k === 'rail' || b.dead };
 const METAL = new Set(['duct', 'ac', 'bridge', 'car', 'lift', 'container', 'jib', 'tank', 'crane', 'pipe', 'solar', 'pad', 'ladder']);
+const LIE = 30; // seconds that broken glass stays on the ground
 export class Fx {
   constructor(G) {
     this.G = G; this.parts = new Parts(G.scene); this.kt = {}; this.due = {}; G.canvas?.addEventListener?.('webglcontextrestored', () => { this.parts.clear(); this.lost = true; });
     const d = new MB(64); d.mat([0.015, 0.018, 0.02], 0.9); const n = 9, c0 = []; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, r = 0.5 * (0.7 + 0.3 * Math.sin(i * 5.3)); c0.push([Math.cos(a) * r, Math.sin(a) * r, 0]); } for (let i = 1; i < n - 1; i++) d.quad(c0[0], c0[i], c0[i + 1], c0[i + 1]); this.dec = new T.InstancedMesh(d.geo(), WM, MAXD); this.dec.frustumCulled = false; this.dec.count = 0; this.di = 0; G.scene.add(this.dec); this.M = new T.Matrix4(); this.Q = new T.Quaternion(); this.S = new V(); this.P = new V(); this.f = new V();
     // pieces of glass given one by one (car windows)
-    this.shards = { length: 0, push: (s) => this.shard(s.x, s.y, s.z, s.vx, s.vy, s.vz, s.s * 1.15, s.T, this.floorAt(s.x, s.y + 0.1, s.z)) };
+    this.shards = { length: 0, push: (s) => this.shard(s.x, s.y, s.z, s.vx, s.vy, s.vz, s.s * 1.15, LIE + R() * 4, this.floorAt(s.x, s.y + 0.1, s.z)) };
   }
   // a number of times that may have a fraction: 2.3 is two, and sometimes three
   num(n) { return Math.floor(n * (this.many ?? 1) + R()); }
   // so many a second, spread over the steps
   rate(k, n, dt) { const a = (this.due[k] || 0) + n * (this.many ?? 1) * dt, i = Math.min(40, Math.floor(a)); this.due[k] = Math.min(a - i, 1); return i; }
   // the floor below a spot, looked up once for each half metre and kept for a second. The card uses it only where a roof is above; in the open it knows the streets and roofs by itself
-  floorAt(x, y, z) { const G = this.G; if (!G.phys) return 0; if (y + 0.4 > (G.wx?.map?.at(x, z) ?? -3)) return G.wx?.map?.at(x, z) ?? 0; const k = Math.round(x * 2) + ',' + Math.round(y) + ',' + Math.round(z * 2), q = this.kt[k]; if (q && this.parts.t - q.t < 1) return q.y; const h = G.phys.ray({ x, y, z }, DOWN, 40, NOCAR), f = h ? h.p.y : -3; if ((this.ktn = (this.ktn || 0) + 1) > 400) { this.kt = {}; this.ktn = 0; } this.kt[k] = { t: this.parts.t, y: f }; return f; }
+  floorAt(x, y, z) { const G = this.G; if (!G.phys) return 0; if (y + 0.4 > (G.wx?.map?.at(x, z) ?? -3)) return G.wx?.map?.at(x, z) ?? 0; const k = Math.round(x * 2) + ',' + Math.round(y) + ',' + Math.round(z * 2), q = this.kt[k]; if (q && this.parts.t - q.t < 1) return q.y; const h = G.phys.ray({ x, y, z }, DOWN, 40, NOCAR), f = h ? h.p.y + 0.02 : -3 /* indoors the floor and rugs are drawn that much higher */; if ((this.ktn = (this.ktn || 0) + 1) > 400) { this.kt = {}; this.ktn = 0; } this.kt[k] = { t: this.parts.t, y: f }; return f; }
   get wet() { return this.G.wx?.wet || 0; }
   // dry: 1 where dust can rise, near 0 on ground that the rain reaches
   dry(x, y, z) { const w = this.wet; return w < 0.05 || !this.G.wx.open(x, y + 0.2, z) ? 1 : 1 - 0.88 * w; }
@@ -64,8 +65,8 @@ export class Fx {
   }
   // a pane comes down: long splinters from the hole, small ones among them, and glitter in the air
   shatter(r, dir) {
-    const w = r.b - r.a, h = r.y1 - r.y0, A = w * h, dx = dir ? dir.x : 0, dz = dir ? dir.z : 0, at = (o, u) => (r.ax ? [r.n + o, u] : [u, r.n + o]), q = { x: r.ax ? r.n : (r.a + r.b) / 2, y: (r.y0 + r.y1) / 2, z: r.ax ? (r.a + r.b) / 2 : r.n }, L = Math.hypot(dx, dz) || 1, f = this.floorAt(q.x + (dx / L) * 1.2, q.y, q.z + (dz / L) * 1.2), n = Math.min(620, this.num(A * 15)), m = Math.min(420, this.num(A * 10));
-    for (let i = 0; i < n; i++) { const [x, z] = at(0, r.a + R() * w), y = r.y0 + R() * h, k = 0.25 + R() * 0.7, b = Math.pow(R(), 2.6), s = 0.022 + b * 0.34; this.shard(x, y, z, dx * k + S() * 2.4, (R() - 0.25) * 2.4, dz * k + S() * 2.4, s, 3 + R() * 3.2, f); }
+    const w = r.b - r.a, h = r.y1 - r.y0, A = w * h, dx = dir ? dir.x : 0, dz = dir ? dir.z : 0, at = (o, u) => (r.ax ? [r.n + o, u] : [u, r.n + o]), q = { x: r.ax ? r.n : (r.a + r.b) / 2, y: (r.y0 + r.y1) / 2, z: r.ax ? (r.a + r.b) / 2 : r.n }, L = Math.hypot(dx, dz) || 1, f = this.floorAt(q.x + (dx / L) * 1.2, q.y, q.z + (dz / L) * 1.2), sides = [-1, 1].map((e) => (r.ax ? this.floorAt(q.x + e * 0.8, q.y, q.z) : this.floorAt(q.x, q.y, q.z + e * 0.8))) /* the floor on either side of the pane */, n = Math.min(1500, this.num(A * 30)), m = Math.min(420, this.num(A * 10));
+    for (let i = 0; i < n; i++) { const [x, z] = at(0, r.a + R() * w), y = r.y0 + R() * h, k = 0.25 + R() * 0.7, b = Math.pow(R(), 2.6), s = 0.022 + b * 0.34; const vx = dx * k + S() * 2.4, vz = dz * k + S() * 2.4; this.shard(x, y, z, vx, (R() - 0.25) * 2.4, vz, s, LIE + R() * 4, sides[(r.ax ? vx : vz) > 0 ? 1 : 0]); }
     for (let i = 0; i < m; i++) { const [x, z] = at(0, r.a + R() * w), k = 0.4 + R() * 0.8; this.glit(x, r.y0 + R() * h, z, dx * k + S() * 3.4, R() * 2.2, dz * k + S() * 3.4, 0.5 + R() * 1.3, [0.75, 0.92, 1], 0.9, f); }
     for (let i = this.num(3) + 2; i > 0; i--) { const [x, z] = at(0, r.a + R() * w); this.puff(x, r.y0 + R() * h, z, dx * 0.4 + S(), R() * 0.4, dz * 0.4 + S(), 0.6 + R() * 0.5, 0.2, 1, [0.82, 0.88, 0.92], 0.13, { floor: f }); }
     this.G.audio?.glass(q, w * h, 'pane');
@@ -108,6 +109,6 @@ export class Fx {
   // the clock of the particles: it stands still in a pause and slows down with everything else
   update(dt) {
     const G = this.G, X = this.parts, pipe = G.pipe; if (!pipe) return; if (X.qn !== pipe.qn) { X.level(G.r, pipe.qn, !!pipe.phone?.fmt.ldr); this.many = MANY[pipe.qn] ?? 1; } pipe.parts = X;
-    if (X.t - X.t0 > 0.045) X.flow(pipe); X.t += dt; const w = G.wx; X.blow.value.set(w ? w.wind.x * 0.7 : 0, w ? w.wind.z * 0.7 : 0, this.wet, w?.rain || 0); if (G.mode === 'play') this.around(dt);
+    if (X.t - X.t0 > 0.045) X.flow(pipe); X.t += dt; const w = G.wx; X.blow.value.set(w ? w.wind.x * 0.7 : 0, w ? w.wind.z * 0.7 : 0, this.wet, w?.rain || 0); { const P = G.player, on = P && G.mode === 'play' && (P.state === 'ground' || P.state === 'slide' || P.state === 'roll'); if (on) { X.foot.value.set(P.p.x, P.p.y, P.p.z, P.state === 'ground' ? 0.42 : 0.6); X.kick.value.set(P.v.x, P.v.z, 0, 0); } else X.kick.value.set(0, 0, 0, 0); } if (G.mode === 'play') this.around(dt);
   }
 }

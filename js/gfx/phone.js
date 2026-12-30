@@ -79,7 +79,7 @@ vec3 lo=min(c0,min(min(a,b),min(c,d))),hi=max(c0,max(max(a,b),max(c,d))),m=(c0+a
     for (let i = 0; i < mats.length; i++) casters[i].material = mats[i]; this.restore(); p.showAll();
   }
   render(dt, casters, skyDirty) {
-    const p = this.p, r = p.r, cam = p.cam, C = p.C, W = p.W, H = p.H, f = ++p.frame, q = p.q; U.uFrame.value = f % 64; r.info.reset(); U.uCam.value.copy(cam.position); cam.updateMatrixWorld(); r.setClearColor(0, 1);
+    const p = this.p, r = p.r, cam = p.cam, W = p.W, H = p.H, f = ++p.frame, q = p.q; U.uFrame.value = f % 64; r.info.reset(); U.uCam.value.copy(cam.position); cam.updateMatrixWorld(); r.setClearColor(0, 1);
     const cut = p.cut || p.shReady < 2; this.skyAge = (this.skyAge ?? 99) + 1; if (skyDirty) this.skyOld = true; if (cut || (this.skyOld && this.skyAge > 20)) { this.go(this.mSky, this.sky); this.skyAge = 0; this.skyOld = false; }
     // the extra views take turns, so no frame has to draw more than one of them: near shadows every second frame, far ones every eighth, one side of the reflections every fourth
     p.look(casters); if (cut) { this.shadow(0, casters); this.shadow(1, casters); p.cube(casters, p.warming ? 1 : 6); } else if (this.lightAt?.dot(_z.copy(U.uSun.value).normalize()) < 0.999) { this.shadow(0, casters); this.shadow(1, casters); } else if (f % 2 === 0) this.shadow(0, casters); else if (f % 8 === 1) this.shadow(1, casters); else if (f % 4 === 3) p.cube(casters, 1); p.shReady++; p.cut = false; (this.lightAt ||= new T.Vector3()).copy(U.uSun.value).normalize();

@@ -1,7 +1,7 @@
 // Turns the city data into meshes: ground, building skins, rooftops, bridges, cables, lifts, trees, water.
 import * as T from './lib/three.module.min.js';
 import { MB, Kit } from './gfx/mb.js';
-import { world, worldI, facade, facadeOpen, glass, sky, U } from './gfx/mats.js';
+import { world, worldI, facade, facadeOpen, sky, U } from './gfx/mats.js';
 import { QUALITY } from './gfx/pipeline.js';
 import { FH, N, PITCH, HALF, EDGE, STYLES, blockOrigin, B, lineAt, addPools, poolAt, archOf, DEEP, RIM, RIM_W } from './city.js';
 import { mk, MODEL, slimmer } from './gfx/core.js';
