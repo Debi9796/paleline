@@ -229,5 +229,5 @@ export class Wreck {
   // loose wheels go into the list of all wheels. put(matrix array, index)
   wheels(put, bike) { for (const w of this.list) { if (!w.wh || !!w.c.bike !== bike) continue; for (const b of w.wh) if (b) put(b, w.sink ? -w.sink * 0.7 : 0); } }
   // the cabin around you takes the same dents: its shell is drawn with the material of the wrecks while the car is damaged
-  cabin(K, c) { const w = c?.wk, on = !!w && !c.dead, l = [K.hull, K.doors.R.m[0], K.doors.L.m[0]]; for (const o of l) { if (!o) continue; if (on && o.material !== this.mat) { o.userData.was ||= o.material; o.material = this.mat; } else if (!on && o.userData.was && o.material === this.mat) o.material = o.userData.was; o.onBeforeRender = on ? this.row(w.s.i) : () => {}; } if (K.panes && c) K.panes.visible = !(on && w.pn[0] >= 1.5); }
+  cabin(K, c) { const w = c?.wk, on = !!w && !c.dead, l = [K.hull, ...Object.values(K.doors).map((d) => d.m[0])]; for (const o of l) { if (!o) continue; if (on && o.material !== this.mat) { o.userData.was ||= o.material; o.material = this.mat; } else if (!on && o.userData.was && o.material === this.mat) o.material = o.userData.was; o.onBeforeRender = on ? this.row(w.s.i) : () => {}; } if (K.panes && c) K.panes.visible = !(on && w.pn[0] >= 1.5); }
 }
