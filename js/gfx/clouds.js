@@ -12,7 +12,7 @@ for (const k in NEW) if (!U[k]) { U[k] = NEW[k]; for (const m of all) m.uniforms
 // what day.js and weather.js tell the clouds: the light before the weather dims it, and the weather
 export const SKY = { sun: new T.Vector3(0, 1, 0), moon: new T.Vector3(0, 1, 0), c: [10, 10, 10], day: true, h: 12, tw: 0, over: 0, rain: 0, storm: 0, fog: 0, snow: 0, k: 0 };
 // n: size of the picture, f: frames for a new one, s: stops along a ray, l: stops towards the light, v: size of the noise
-const LEVEL = { phone: { n: 384, f: 48, s: 26, l: 2, v: 64 }, low: { n: 512, f: 44, s: 32, l: 3, v: 64 }, medium: { n: 768, f: 44, s: 44, l: 4, v: 96 }, high: { n: 1024, f: 40, s: 60, l: 5, v: 128 }, ultra: { n: 1536, f: 48, s: 84, l: 6, v: 128 } };
+const LEVEL = { phone: { n: 384, f: 48, s: 26, l: 2, v: 64 }, low: { n: 512, f: 44, s: 32, l: 3, v: 64 }, medium: { n: 960, f: 56, s: 52, l: 4, v: 96 }, high: { n: 1280, f: 52, s: 68, l: 5, v: 128 }, ultra: { n: 1792, f: 56, s: 92, l: 6, v: 128 } };
 // ---- the square picture of the sky: where a direction lies in it, and back
 export const HEM = `vec2 hem(vec3 d){float s=abs(d.x)+abs(d.z)+1e-6,y=max(d.y,0.),k=y/(s+y);vec2 p=d.xz/s;return vec2(p.x+p.y,p.x-p.y)*(1.-k*(1.3-.3*k))*.5+.5;}
 `;
@@ -44,7 +44,10 @@ float dens(vec3 p,float lod,bool fine){vec2 q=p.xz-uGo.xy;float a=cover(q),c=smo
  // small clouds stay low, big ones tower; a deck is flat everywhere
  float tp=mix(.16+.84*c*sqrt(c),1.,uLay.w),pr=smoothstep(0.,.07,h)*smoothstep(tp,tp*mix(.45,.62,uLay.w),h);
  float s=n.r*pr,d=clamp((s-(1.-c)*.70-.10)/.42+uLay.w*pr*smoothstep(.35,.9,c)*(.22+.55*uLay.w*uCov.z),0.,1.);if(d<=0.)return 0.;
- if(fine){float e=textureLod(uVol,w*5.3+vec3(0.,uGo.z*-.00004,0.),lod).g;e=mix(1.-e,e,clamp(h*4.,0.,1.));d=clamp((d-(1.-e)*uCov.w)/(1.-(1.-e)*uCov.w),0.,1.);}
+ if(fine){vec3 cu=(textureLod(uNoise,q/1700.+p.y/2600.,0.).rgb-.5)*mix(.34,.10,clamp(h*2.,0.,1.));float e=textureLod(uVol,w*5.3+cu+vec3(0.,uGo.z*-.00004,0.),lod).g;
+  // cauliflower heads carry smaller ones, and where the air tears at the rim it draws them out into threads
+  if(d<.75){float e2=textureLod(uVol,w*18.7+cu*3.1,max(lod-1.,0.)).g;e=mix(e,e2,.62*(1.-d*.8));}
+  e=mix(1.-e,e,clamp(h*4.,0.,1.));float ew=min(uCov.w*1.55,.92);d=clamp((d-(1.-e)*ew)/(1.-(1.-e)*ew),0.,1.);}
  return d*(.35+.65*h+uLay.w*.3);}
 float toLight(vec3 p,float j){float o=0.,t=0.,s=${(l.l > 4 ? 26 : l.l > 3 ? 34 : l.l > 2 ? 50 : 80).toFixed(1)};for(int i=0;i<NL*uOne;i++){vec3 q=p+uL*(t+s*(.35+.4*j));if(q.y>uLay.y||(uL.y<0.&&q.y<uLay.x-uLay.w*200.))break;o+=dens(q,1.+float(i)*.5,false)*s;t+=s;s*=1.9;}return o*uLay.z;}
 void main(){vec3 d=unhem(vUv);float mu=dot(d,uL),y0=uEye.y;
@@ -54,7 +57,7 @@ void main(){vec3 d=unhem(vUv);float mu=dot(d,uL),y0=uEye.y;
  if(t0<lim){t1=min(t1,t0+7000.);float dt=(t1-t0)/float(N),j=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))+uJ),t=t0+dt*j,tz=0.,tw=0.;float lod=clamp(log2(dt/70.),0.,3.);
   for(int i=0;i<N*uOne;i++){vec3 p=vec3(uEye.x,y0,uEye.z)+d*t;float q=dens(p,lod,true);if(q>.003){float e=q*uLay.z*dt,a=exp(-e),o=toLight(p,j),h=clamp((p.y-uLay.x)/(uLay.y-uLay.x),0.,1.);
     // light that was turned once, a few times, and many times: the bright rim, the body, and the soft glow deep inside
-    float E=exp(-o)*ph0*1.15+exp(-o*.42)*ph1*.70+exp(-o*.16)*ph2*.55;E*=mix(1.,1.-exp(-(o*1.6+q*3.)),.55*(1.-max(mu,0.)));
+    float E=exp(-o)*ph0*1.25+exp(-o*.42)*ph1*.74+exp(-o*.16)*ph2*.46;E*=mix(1.,1.-exp(-(o*1.6+q*3.)),.55*(1.-max(mu,0.)));
     // under a closed deck the thick and hanging parts are dark, the thin ones let some light through
     float sh=1.;if(uLay.w>.02){float y=(p.y-uLay.x)/(uLay.y-uLay.x);sh=mix(1.,clamp(1.+(.50-cover(p.xz-uGo.xy))*(2.2+3.*uCov.z)+y*(1.2+5.*uCov.z),.42,1.9),uLay.w);}
     vec3 g=uLC*E*1.75*sh+mix(uBot,uTop,smoothstep(0.,.95,h))*(.62+.38*exp(-q*1.5))*sh+uCity*exp(-h*4.)*(2.-sh);c+=T*(1.-a)*g;tz+=T*(1.-a)*t;tw+=T*(1.-a);T*=a;if(T<.012){T=0.;break;}}t+=dt;}
