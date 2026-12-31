@@ -9,6 +9,7 @@ import { Fleet, BIKES, BIKE_KEYS, bikeType, findStands, wander } from './bikes.j
 import { Wreck } from './wreck.js';
 import { DRIVERS, SEAT, driverGeo, cabGeo, openUp } from './drivers.js';
 import { spotNear } from './fly.js';
+import { LABELS } from './sea.js';
 import { rng, clamp, lerp, damp, PI } from './util.js';
 import { tune } from './tune.js';
 // what the Dev studio can change
@@ -225,10 +226,10 @@ const NEARBY = 14; // how far from a junction a car starts to watch the crossing
 export class Traffic {
   constructor(G, n) {
     this.G = G; this.cars = []; this.parked = []; this.obst = []; this.lanes = []; for (let i = 0; i <= N; i++) for (const ax of [0, 1]) for (const d of [1, -1]) { const off = ax === 0 ? d * 2.5 : -d * 2.5; this.lanes.push({ i, ax, d, c: lineAt(i) + off, cars: [], id: this.lanes.length }); }
-    this.E = HALF + 13; this.turners = []; this.held = new Map(); this.t = 0; this.ids = 0; const R = (this.R = rng(77)); this.meshes = {}; this.low = G.world.low; const lv = G.set.quality; this.fine = this.low || lv === 'low' ? 1 : 2; this.close = { phone: 15, low: 22, medium: 32, high: 45, ultra: 65 }[lv] || 45;
+    this.E = HALF + 13; this.turners = []; this.held = new Map(); this.t = 0; this.ids = 0; const R = (this.R = rng(77)); this.meshes = {}; this.low = G.world.low; const lv = G.set.quality; this.fine = this.low || lv === 'low' ? 1 : 2; this.close = { phone: 20, low: 32, medium: 48, high: 65, ultra: 90 }[lv] || 45;
     const kinds = ['pod', 'taxi', 'rally', 'flat', 'crest', 'hawk', 'van', 'taxi', 'coupe', 'muscle', 'pod', 'crest', 'taxi', 'bus', 'rally', 'coupe', 'muscle', 'pod', 'hawk', 'van'], list = [], cnt = {}; let wheels = 0; const add = (ty, c) => { const key = ty + c; cnt[key] = (cnt[key] || 0) + 1; wheels += TYPES[ty].wz.length * 2; return { ty, c, key, t: TYPES[ty] }; };
     for (let k = 0; k < n; k++) { const ty = kinds[k % kinds.length]; list.push(add(ty, ty === 'bus' ? 0 : ty === 'taxi' ? (k % 20 < 10 ? 1 : 0) : R.pick(HUES[ty] || [0, 0, 1, 2, 3, ty === 'coupe' ? 4 : 0]))); }
-    this.types = TYPES; this.wreck = new Wreck(G, this); this.bays = this.findBays(this.low ? 36 : 48); const stand = ['taxi', 'hawk', 'coupe', 'rally', 'pod', 'muscle', 'crest', 'taxi', 'pod', 'rally', 'coupe', 'hawk', 'crest', 'muscle'], homes = this.bays.map((b, k) => { const ty = k === 1 ? 'gale' : k === 4 ? 'nomad' : stand[k % stand.length]; return add(ty, ty === 'taxi' ? 0 : HUES[ty] ? HUES[ty][k % 3] : ty === 'coupe' ? [0, 2, 4, 1][k % 4] : [0, 1, 2][k % 3]); });
+    this.types = TYPES; this.wreck = new Wreck(G, this); this.bays = this.findBays(this.low ? 44 : 60); const air = this.airports(),  stand = ['taxi', 'hawk', 'coupe', 'rally', 'pod', 'muscle', 'crest', 'taxi', 'pod', 'rally', 'coupe', 'hawk', 'crest', 'muscle'], homes = this.bays.map((b, k) => { const ty = air.get(k) || stand[k % stand.length]; return add(ty, ty === 'taxi' ? 0 : HUES[ty] ? HUES[ty][k % 3] : ty === 'coupe' ? [0, 2, 4, 1][k % 4] : [0, 1, 2][k % 3]); });
     const roof = add('dart', 4);
     const all = {}, panes = {}; for (const key in cnt) { const ty = key.slice(0, -1), mk = (d) => { const g = vehicleGeo(ty, +key.slice(-1), d); if (!d) return this.inst(g, cnt[key], { casc: 1, cube: true }); this.wreck.learn(ty, +key.slice(-1), g); const [body, pane] = openUp(g, ty), m = this.inst(body, cnt[key], { casc: 1, cube: true }); all[ty] = (all[ty] || 0) + cnt[key]; panes[ty] ||= pane; return m; }; this.meshes[key] = [mk(0), mk(this.fine)]; }
     // through the windows of those close to you: the cabin, whoever drives, and the panes, which weak machines do without
@@ -270,6 +271,8 @@ export class Traffic {
   // solid boxes of a car at any angle: one when it stands square to the streets, five small ones along its length when it does not
   fit(c) { const w = c.t.w / 2, s = Math.sin(c.a), k = Math.cos(c.a), sq = Math.abs(s * k) < (c.bike && c.home && !c.v ? 0.12 : 0.02), vx = c.vx || 0, vz = c.vz || 0, top = (c.y || 0) + c.t.parts[0][2]; for (let i = 0; i < c.boxes.length; i++) { const b = c.boxes[i]; b.off = c.ghost > 0 || (sq && i > 0); let hx, hz, u = 0; if (sq) { hx = Math.abs(s) > 0.5 ? c.hl : w; hz = Math.abs(s) > 0.5 ? w : c.hl; } else { u = (i / 2 - 1) * (c.hl - w); hx = hz = w * (1 - 0.27 * Math.abs(2 * s * k)); } b.x0 = c.x + s * u - hx; b.x1 = c.x + s * u + hx; b.z0 = c.z + k * u - hz; b.z1 = c.z + k * u + hz; b.y0 = (c.y || 0) + 0.12; b.y1 = top; b.vx = vx; b.vz = vz; } }
   // ---- places at the kerb: a flat charging strip beside the pavement, clear of doors, ladders, lifts, lamps, crossings and launch pads
+  // three that fly for every district; Dharavi and Kowloon have no kerbs, theirs stand nearest to them
+  airports() { const out = new Map(), T3 = ['gale', 'nomad', 'dart'], left = () => this.bays.map((b, k) => [b, k]).filter(([, k]) => !out.has(k)); for (const [, x, z] of LABELS) left().map(([b, k]) => [Math.hypot(b.x - x, b.z - z), k]).sort((a, b) => a[0] - b[0]).slice(0, 3).forEach(([, k], i) => out.set(k, T3[i])); return out; }
   findBays(max) {
     const C = this.G.city, ph = this.G.phys, all = [], out = [];
     for (const bl of C.blocks) for (let sd = 0; sd < 4; sd++) {
@@ -365,14 +368,15 @@ export class Traffic {
     const P = this.G.dev?.pos || this.G.player?.p, px = P?.x || 0, pz = P?.z || 0, py = P?.y || 0, ms = this.meshes, W = this.wheels, far = this.low ? 60 : 150, rest = this.low ? 170 : 900, w = [0, 0]; for (const k in ms) ms[k][0].count = ms[k][1].count = 0; const see = this.see ||= [...Object.values(this.cabs).flat(), ...this.drivers.filter(Boolean)]; for (const m of see) m.count = 0; this.fleet?.begin();
     for (const l of [this.cars, this.parked, this.friends ||= []]) for (const c of l) {
       const d = Math.hypot(c.x - px, c.z - pz, py), f = d < this.close ? 1 : 0, m = ms[c.key]?.[f]; if (l === this.parked && d > rest) continue; if (c.bike) { this.fleet?.put(c, d); continue; }
-      const wk = c.wk; if (!c.inside && !c.shut && !wk) { this.M.makeRotationY(c.a).setPosition(c.x, c.y, c.z); if (m.count < m.instanceMatrix.count) m.setMatrixAt(m.count++, this.M); if (f) this.inside(c); } if (d > far) continue;
+      const wk = c.wk; if (!c.inside && !c.shut && !wk) { this.M.makeRotationY(c.a).setPosition(c.x, c.y, c.z); if (m.count < m.instanceMatrix.count) m.setMatrixAt(m.count++, this.M); if (f) this.inside(c); } else if (wk && f && !c.dead) { this.M.makeRotationY(c.a).setPosition(c.x, c.y, c.z); const q = this.cabs[c.ty]?.[0]; if (q && q.count < q.instanceMatrix.count) q.setMatrixAt(q.count++, this.M); this.driver(c); } if (d > far) continue;
       const t = c.t, S = Math.sin(c.a), K = Math.cos(c.a); for (let i = 0; i < (t.fly ? 0 : t.wz.length); i++) for (const s of [1, -1]) { if (wk?.wh?.[i * 2 + (s > 0 ? 0 : 1)]) continue; const u = t.wz[i], x = c.x + K * s * (t.tr / 2 + 0.004) + S * u, z = c.z - S * s * (t.tr / 2 + 0.004) + K * u; this.wheel(W[f].instanceMatrix.array, w[f]++, x, (c.wy ? c.wy[i * 2 + (s > 0 ? 0 : 1)] : c.y) + t.wr, z, c.a + (i === t.wz.length - 1 ? c.steer : 0) + (s > 0 ? 0 : PI), c.spin * s, t.wr); }
     }
     this.wreck.wheels((b, low) => { if (w[1] >= W[1].instanceMatrix.count) return; const q = _q.copy(b.q); if (b.sd < 0) q.multiply(_half); this.M.compose(_p.set(0.1225, 0, 0).applyQuaternion(q).add(b.p), q, _s.set(0.245, b.r, b.r)); this.M.elements[13] += low; W[1].setMatrixAt(w[1]++, this.M); }, false);
     this.fleet?.end(); for (const m of see) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; } for (const i of [0, 1]) { W[i].count = Math.min(w[i], W[i].instanceMatrix.count); W[i].visible = w[i] > 0; W[i].instanceMatrix.needsUpdate = true; for (const k in ms) { const m = ms[k][i]; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; } }
   }
   // what is behind the windows of a car whose place is in this.M. Nobody sits in the ones at the kerb
-  inside(c) { for (const m of this.cabs[c.ty] || []) if (m.count < m.instanceMatrix.count) m.setMatrixAt(m.count++, this.M); const d = c.lane && this.drivers[c.who % this.drivers.length], S = SEAT[c.ty]; if (!d || !S || d.count >= d.instanceMatrix.count) return; const e = this.M.elements; e[12] += e[0] * S[0] + e[8] * S[2]; e[13] += S[1]; e[14] += e[2] * S[0] + e[10] * S[2]; d.setMatrixAt(d.count++, this.M); }
+  inside(c) { for (const m of this.cabs[c.ty] || []) if (m.count < m.instanceMatrix.count) m.setMatrixAt(m.count++, this.M); this.driver(c); }
+  driver(c) { const d = c.lane && this.drivers[c.who % this.drivers.length], S = SEAT[c.ty]; if (!d || !S || d.count >= d.instanceMatrix.count) return; const e = this.M.elements; e[12] += e[0] * S[0] + e[8] * S[2]; e[13] += S[1]; e[14] += e[2] * S[0] + e[10] * S[2]; d.setMatrixAt(d.count++, this.M); }
   // turn about the axle, then about the upright; written out, because there are hundreds of them
   wheel(A, i, x, y, z, a, spin, r) { const c = Math.cos(a), s = Math.sin(a), p = Math.cos(spin), q = Math.sin(spin), o = i * 16, w = 0.245; A[o] = c * w; A[o + 1] = 0; A[o + 2] = -s * w; A[o + 3] = 0; A[o + 4] = s * q * r; A[o + 5] = p * r; A[o + 6] = c * q * r; A[o + 7] = 0; A[o + 8] = s * p * r; A[o + 9] = -q * r; A[o + 10] = c * p * r; A[o + 11] = 0; A[o + 12] = x; A[o + 13] = y; A[o + 14] = z; A[o + 15] = 1; }
   // a car that meets the player pushes, and hurts if it was quick

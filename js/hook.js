@@ -8,7 +8,7 @@ import { clamp, PI } from './util.js';
 const V = T.Vector3, TAKE = 2.4, OUT = 150, HOME = 0.35; // reach of your hand, speed of the hook on its way out, seconds until it is back
 const DARK = [0.06, 0.065, 0.07], STEEL = [0.5, 0.52, 0.55], AMBER = [1, 0.62, 0.12], _a = new V(), _b = new V(), _c = new V(), _d = new V(), _q = new T.Quaternion(), _m = new T.Matrix4(), UP = new V(0, 1, 0);
 const GLASS = new Set(['glass', 'partition']);
-const FROM = new Set(['ground', 'air', 'wall', 'slide', 'suit', 'chute', 'hook']);
+const FROM = new Set(['ground', 'air', 'wall', 'slide', 'suit', 'chute', 'hook', 'swim']);
 // both parts point along +z, towards the hand, with +y away from the arm
 function box() {
   const g = new MB(1200); g.mat(DARK, 0.55, 0, 0, 'plastic').bev(-0.024, 0, -0.07, 0.024, 0.014, 0.06, 0.005); g.mat(STEEL, 0.3, 1, 0, 'plain').tube([-0.02, 0.03, -0.036], [0.02, 0.03, -0.036], 0.021, 0.021, 18); g.mat(DARK, 0.4, 0.4).tube([-0.024, 0.03, -0.036], [-0.02, 0.03, -0.036], 0.025, 0.025, 18).tube([0.02, 0.03, -0.036], [0.024, 0.03, -0.036], 0.025, 0.025, 18);
@@ -47,12 +47,12 @@ export class Hook {
       // glass does not hold: it breaks, and the rope snaps back at you
       if (GLASS.has(this.hit.k)) { const d = this.dir; G.breakPane(this.hit, { x: d.x * 5, y: d.y * 5, z: d.z * 5 }); P.stats.glass++; G.event('smash', { sp: 5 }); G.feel.yank(20); P.hurt(5, 'glass'); this.home(); return; }
       this.st = 'pull'; this.up = false; G.audio?.rung(); G.fx?.dust?.(this.at.x, this.at.y, this.at.z, 5, 0.4); if (!this.hangs(this.hit) || !P.swingFrom(this.at, this.hit.n)) P.pullTo(this.at, this.hit.n); this.tug = false; if (P.hk.free && !this.told) { this.told = true; G.hud.toast(`${G.input.name('jump')} lets go. ${G.input.name('hook')} again pulls you up to the hook`, 4); }
-    } else if (this.st === 'pull') { this.tip.copy(this.at); if (!P.hk.free) G.audio?.zip(true, 26); if (P.hk.free && !this.tug) { this.tug = true; G.feel.yank(30); G.audio?.rung(); } if (P.state !== 'hook') { this.up = P.hookUp; P.hookUp = false; this.home(); } }
-    else if (this.st === 'back' && this.t >= HOME) { this.st = 'idle'; G.audio?.click(0.8); if (this.up && P.state === 'air' && !P.dead) G.slowdown(1, 0.3); this.up = false; }
+    } else if (this.st === 'pull') { this.tip.copy(this.at); if (!P.hk.free) G.audio?.zip(true, 26); if (P.hk.free && !this.tug) { this.tug = true; G.feel.yank(30); G.audio?.rung(); } if (P.state !== 'hook') { /* thrown up from below: time to look for the next hold */ if ((P.hookUp || P.hk.up) && P.state === 'air' && !P.dead) G.slowdown(1.2, 0.3); P.hookUp = false; this.home(); } }
+    else if (this.st === 'back' && this.t >= HOME) { this.st = 'idle'; G.audio?.click(0.8); this.up = false; }
   }
   // after the arms are where they will be drawn
   pose(R) {
-    const on = this.have && !!R.rig && R.rig.mesh && this.G.mode === 'play', s = this.G.mode === 'play' && this.spot, G = this.G; this.show.visible = this.ray.visible = !!s;
+    const on = this.have && !this.G.player.dead && !!R.rig && R.rig.mesh && this.G.mode === 'play', s = this.G.mode === 'play' && this.spot, G = this.G; this.show.visible = this.ray.visible = !!s;
     if (s) { const k = G.time, d = s.distanceTo(G.player.p); this.show.matrix.makeRotationY(k * 1.3).multiply(_m.makeRotationX(-0.5)).scale(_a.setScalar(3)).setPosition(s.x, s.y + Math.sin(k * 2) * 0.08, s.z); this.show.updateMatrixWorld(true); const w = clamp(d * 0.0032, 0.03, 0.4); this.ray.matrix.makeScale(w, 60, w).setPosition(s.x, s.y + 30, s.z); this.ray.updateMatrixWorld(true); }
     this.box.visible = this.claw.visible = on; this.line.visible = on && this.st !== 'idle'; if (!on) return;
     this.wear(); const r = R.rig, n = this.side, i = r.ik[n], a = r.wp[i.f], b = r.wp[i.h], roll = r.arms?.side[n].roll || 0; _a.subVectors(b, a).normalize(); _q.copy(r.wq[i.f]); if (r.arms) _q.multiply(_qr.setFromAxisAngle(r.arms.side[n].df, roll * 0.4)); _b.copy(UP).applyQuaternion(_q); _b.addScaledVector(_a, -_b.dot(_a)).normalize(); _c.crossVectors(_b, _a);

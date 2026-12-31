@@ -10,7 +10,7 @@ export const blockOrigin = (i) => lineAt(i) + ST / 2;
 export const STYLES = [
   { n: 'curtain', s: 0.22, h: 3.62, m: 0.06, rd: 0.10 }, { n: 'ribbon', s: 0.95, h: 3.25, m: 0.0, rd: 0.28 }, { n: 'punched', s: 0.7, h: 3.2, m: 0.75, rd: 0.34 },
   { n: 'striped', s: 0.3, h: 3.55, m: 0.18, rd: 0.24 }, { n: 'finned', s: 0.22, h: 3.62, m: 0.14, rd: 0.18 }, { n: 'vault', s: 1.2, h: 2.9, m: 0.5, rd: 0.4 }];
-export const isGlass = (st, bay, fl) => st === 3 ? (bay + fl) % 3 !== 0 : st === 5 ? (bay + fl * 2) % 4 === 1 : st === 2 ? (bay + (fl >> 1)) % 5 !== 4 : true;
+export const isGlass = (st, bay, fl) => st === 3 ? (bay + fl) % 2 !== 0 : st === 5 ? (bay + fl * 2) % 4 === 1 : st === 2 ? (bay + (fl >> 1)) % 5 < 3 : (bay + (fl >> 2) * 2) % 4 !== 3;
 export const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // -z, +x, +z, -x outward normals
 const PAL = [[.86, .88, .90], [.80, .83, .86], [.90, .905, .91], [.62, .68, .74], [.47, .54, .61], [.72, .77, .82]];
 export function buildCity(seed = 20261224) {

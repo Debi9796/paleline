@@ -4,10 +4,10 @@ const G = 13.5;
 // 1 stands in the street beside a launch pad, 2 and 3 beside other pads (all by number), 4 is a building (by its middle). See test/race.cjs, which checks that every leg can be flown
 // last: ends in the walled city and goes on as a hunt (hunt.js)
 export const COURSES = [
-  { name: 'Out to the west side', brief: 'From the south of the city to a top floor in the far west', from: 7, via: [24, 26], to: [-310.5, 18.6] },
-  { name: 'North from the harbour', brief: 'The longest one: right across the city to its northern edge', from: 21, via: [10, 12], to: [21.5, -316.7] },
-  { name: 'Across town', brief: 'From the south to a house in the north-east', from: 19, via: [12, 24], to: [181.4, -227.8] },
-  { name: 'Into the walled city', brief: 'A race, then a hunt. Beat the gang and everyone else: the last one standing wins', from: 19, via: [18, 20], to: [432.3, -95.5], last: true },
+  { name: 'Out to the west side', brief: 'From the south of the city to a top floor in the far west', from: 14, via: [24, 9], to: [-310.5, 18.6] },
+  { name: 'North from the harbour', brief: 'The longest one: right across the city to its northern edge', from: 15, via: [1, 2], to: [21.5, -316.7] },
+  { name: 'Across town', brief: 'From the south to a house in the north-east', from: 23, via: [1, 4], to: [181.4, -227.8] },
+  { name: 'Into the walled city', brief: 'A race, then a hunt. Beat the gang and everyone else: the last one standing wins', from: 23, via: [4, 22], to: [432.3, -95.5], last: true },
 ];
 export function lay(game, c) {
   const C = game.city, near = (x, z) => C.secs.filter((s) => !s.above.length && s.core?.roof).sort((a, b) => Math.hypot((a.x0 + a.x1) / 2 - x, (a.z0 + a.z1) / 2 - z) - Math.hypot((b.x0 + b.x1) / 2 - x, (b.z0 + b.z1) / 2 - z))[0];

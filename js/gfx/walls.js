@@ -15,7 +15,7 @@ export const WALLS = `${RND} if(k==1){vec2 g=vec2(2.4,1.2),c=q/g,f=(fract(c)-.5)
 export const WALL_IN = ` else if(k==14){float x=(fract(q.x/1.2)-.5)*1.2,dx=.6-abs(x),near=1.-far;Map m=MAPG(S_PLASTER,q,qx,qy);s.a*=(1.-.4*(1.-smoothstep(.003,.003+px*1.2,dx))*near)*(.955+.075*N1.g)*(1.+m.h*.10);s.r=clamp(s.r+m.r*.8,.05,1.);n=bumped(n,m.n*.7+vec2(sign(x)*RND(dx-.003,.010)*.6*near,0.),an);}`;
 // ---- building skin: one quad per storey and side, with recessed windows and rooms behind them worked out per pixel
 const FAC_COMMON = `const vec4 OP[6]=vec4[6](vec4(.22,3.62,.06,.10),vec4(.95,3.25,0.,.28),vec4(.7,3.2,.75,.34),vec4(.3,3.55,.18,.24),vec4(.22,3.62,.14,.18),vec4(1.2,2.9,.5,.4));
-bool isG(int st,int b,int f){return st==3?((b+f)%3!=0):st==5?((b+f*2)%4==1):st==2?((b+(f>>1))%5!=4):true;}
+bool isG(int st,int b,int f){return st==3?((b+f)%2!=0):st==5?((b+f*2)%4==1):st==2?((b+(f>>1))%5<3):((b+(f>>2)*2)%4!=3);}
 `;
 const FAC_V = `vec2 q=position.xy;int sd=int(iA.w+.5);vec3 t=(sd==0||sd==2)?vec3(1.,0.,0.):vec3(0.,0.,1.);N=sd==0?vec3(0.,0.,-1.):sd==1?vec3(1.,0.,0.):sd==2?vec3(0.,0.,1.):vec3(-1.,0.,0.);P=iA.xyz+t*q.x*iB.x+vec3(0.,q.y*iB.y,0.);vUV=q*iB.xy;vB=iB;vCc=iC;vD=iD;vTg=t;`;
 // What a building is clad in: 0 cast concrete, 1 composite panels, 2 plaster, 3 painted metal, 4 brushed metal (only the darker towers, so the white city stays white)

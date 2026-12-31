@@ -23,7 +23,7 @@ export class Foes {
   drone(x, y, z, o = {}) { const G = this.G, m = new T.Mesh(this.dg, WM); G.world.add(m, { casc: 1 }); m.frustumCulled = false; const f = { kind: 'drone', m, p: new V(x, y, z), v: new V(), hp: FOE.drone, st: 'post', t: 0, cd: 1.5, see: 0, home: { x, y, z }, a: Math.random() * 6, yaw: 0, tag: o.tag, no: this.count(o.tag), id: this.list.length }; this.list.push(f); return f; }
   count(tag) { const n = (this.made ||= {}); return (n[tag] = (n[tag] || 0) + 1); }
   clear(tag) { if (tag) delete this.made?.[tag]; else this.made = {}; for (const f of [...this.list]) if (!tag || f.tag === tag) this.remove(f); }
-  remove(f) { if (f.gang) this.G.gangs.keep(f.h); else if (f.kind === 'warden') f.h.dispose(); else { this.G.scene.remove(f.m); const c = this.G.world.casters, i = c.indexOf(f.m); if (i >= 0) c.splice(i, 1); } this.list.splice(this.list.indexOf(f), 1); }
+  remove(f) { if (f.zone && !f.dead) f.zone.left++; /* out of sight, not beaten */ if (f.gang) this.G.gangs.keep(f.h); else if (f.kind === 'warden') f.h.dispose(); else { this.G.scene.remove(f.m); const c = this.G.world.casters, i = c.indexOf(f.m); if (i >= 0) c.splice(i, 1); } this.list.splice(this.list.indexOf(f), 1); }
   alive(tag) { return this.list.filter((f) => !f.dead && (!tag || f.tag === tag)).length; }
   alarm(p, r) { for (const f of this.list) { const q = f.h ? f.h.pos : f.p; if (!f.dead && Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < r) f.see = Math.max(f.see, 0.8); } }
   // one warden talks at a time

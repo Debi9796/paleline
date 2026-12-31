@@ -54,6 +54,8 @@ export class Fx {
   embers(p, n) { for (let i = 0; i < n; i++) this.parts.put(K.ember, p.x + S() * 0.3, p.y, p.z + S() * 0.3, S() * 0.8, 0.8 + R() * 1.6, S() * 0.8, 0.9 + R() * 1.5, 0.010, 0.006, 1.1, -0.6, HOT, 0.8, 0.5, 0, -3); }
   flash(p, s = 0.5, c = [1, 0.78, 0.45]) { this.parts.put(K.flash, p.x, p.y, p.z, 0, 0, 0, 0.05, s, s * 1.3, 0, 0, c, 1, 0, 0, -99); this.G.light?.(p, c, 9, 0.07, 22); }
   tracer(a, b, c = [1, 0.72, 0.36]) { const d = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); if (d < 3) return; const u = 170 / d; this.parts.put(K.tracer, a.x, a.y, a.z, (b.x - a.x) * u, (b.y - a.y) * u, (b.z - a.z) * u, Math.max(0.02, (d - 4) / 170), 0.02, 0.02, 0, 0, c, 0.7, 0, 0, -99, 4); }
+  // where a rocket met something too solid to break: one big bite with smaller ones round it, and rubble
+  crater(p, n, s) { const f = Math.abs(n.y) > 0.6, w = (r, a) => (f ? { x: p.x + Math.cos(a) * r, y: p.y, z: p.z + Math.sin(a) * r } : { x: p.x + n.z * Math.cos(a) * r, y: p.y + Math.sin(a) * r, z: p.z - n.x * Math.cos(a) * r }); this.mark(p, n, s); for (let i = 0; i < 6; i++) this.mark(w(s * (0.35 + R() * 0.4), i + R()), n, s * (0.25 + R() * 0.3)); this.spark(p, n, 24, [0.5, 0.5, 0.5], 7); }
   mark(p, n, s = 0.09) { const i = this.di++ % MAXD; this.Q.setFromUnitVectors(new V(0, 0, 1), new V(n.x, n.y, n.z)); this.M.compose(this.P.set(p.x + n.x * 0.012, p.y + n.y * 0.012, p.z + n.z * 0.012), this.Q, this.S.set(s, s, s)); this.dec.setMatrixAt(i, this.M); this.dec.count = Math.min(MAXD, this.di); this.dec.instanceMatrix.needsUpdate = true; }
   // a bullet meets metal, pulp (wood, cloth) or stone. d: the way it flew
   hit(k, p, n, d) {

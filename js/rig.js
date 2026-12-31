@@ -8,7 +8,9 @@ export const ROWS = 64;
 export const bones = (() => { const t = new T.DataTexture(new Float32Array(NB * 3 * ROWS * 4), NB * 3, ROWS, T.RGBAFormat, T.FloatType); t.needsUpdate = true; return t; })();
 export const freeRows = [...Array(ROWS).keys()].reverse(); const V = T.Vector3, Q = T.Quaternion;
 export const ANIM = { clips: null };
-export async function loadAnims() { const b = await READ('assets/chars/anims.bin'), n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); let tot = 0; for (const k in h.clips) tot += h.clips[k].n; const o = 4 + n; ANIM.H = new Float32Array(b.slice(o, o + tot * 12)); ANIM.Q = new Int16Array(b.slice(o + tot * 12, o + tot * 12 + tot * NB * 8)); ANIM.clips = h.clips; }
+export async function loadAnims() { const b = await READ('assets/chars/anims.bin'), n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); let tot = 0; for (const k in h.clips) tot += h.clips[k].n; const o = 4 + n; ANIM.H = new Float32Array(b.slice(o, o + tot * 12)); ANIM.Q = new Int16Array(b.slice(o + tot * 12, o + tot * 12 + tot * NB * 8)); ANIM.clips = h.clips;
+  // the clip for jumping came with both arms stretched out sideways: it gets the bent arms of someone running
+  const j = h.clips.jumpair, r = (h.clips.run.o + Math.floor(h.clips.run.n / 4)) * NB * 4; for (let f = 0; f < j.n; f++) for (const [a, b] of [[7, 14], [23, 52]]) ANIM.Q.copyWithin((j.o + f) * NB * 4 + a * 4, r + a * 4, r + (b + 1) * 4); }
 const cache = {}; const NOHAIR = new Set(['civ4', 'warden']);
 const tex = (i, srgb) => { const t = new T.DataTexture(new Uint8Array(i.data.buffer, i.data.byteOffset, i.data.byteLength), i.width, i.height, T.RGBAFormat); t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; void srgb; return letGo(t); };
 // A rough copy of a body for the distance and for shadows, used by the phone level: corners that share a small cube of space become one. It shares all numbers with the full body, only the list of triangles is new

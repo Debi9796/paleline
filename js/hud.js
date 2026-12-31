@@ -4,6 +4,7 @@ import { GUNS } from './guns.js';
 import { HALF, B, blockOrigin } from './city.js';
 import { WALL } from './walled.js';
 import { BUSTEE } from './bustee.js';
+import { district, LABELS, SEA } from './sea.js';
 import { DIVE } from './input.js';
 import { K } from './player.js';
 import { unbend } from './gfx/final.js';
@@ -108,6 +109,7 @@ export class Hud {
     if (this.map) { this.drawMap(c, W, H, k); return; }
     if (G.gangs?.cam) { const h = H * 0.1 * Math.min(1, G.gangs.cam.t * 5); c.fillStyle = '#000'; c.fillRect(0, 0, W, h); c.fillRect(0, H - h, W, h); return; }
     const L = (this.L = this.layout(k)), P = G.player; L.car = P.state === 'drive' ? G.drive?.car || { v: 0 } : null; L.flying = P.state === 'suit' || P.state === 'chute' || (P.state === 'air' && P.peak - P.p.y > 6);
+    if (G.cam.position.y < SEA && P.state === 'swim') { c.fillStyle = 'rgba(8,46,62,.72)'; c.fillRect(0, 0, W, H); }
     if (this.off) { this.barks = []; this.corner(c, W, k, L, true); return; }
     this.dusk(c, W, H, k); L.hint = this.hint(L, dt, k); this.marker(c, W, H, k, L); if (!P.dead) { this.drawBarks(c, dt, k); this.cross(c, W, H, k, dt); } G.race.draw(this, c, W, H, k, L);
     this.power(c, k, L, dt); this.mini(c, H, k, L, dt);
@@ -330,7 +332,8 @@ export class Hud {
     G.ways.forEach((w, i) => { const q = spot(w, !i); if (q) this.dot(c, ...q, 0.72 * k, i + 1); });
     c.beginPath(); c.arc(x, y, R, 0, 7); this.line('rgba(255,255,255,.85)', 1.6 * k); const nn = spot({ x: p.x, z: p.z - 1e4 }, 1); c.beginPath(); c.arc(nn[0], nn[1], 8.5 * k, 0, 7); c.fillStyle = INK; c.fill(); this.text('N', nn[0], nn[1] + 4.6 * k, 13 * k, { a: 'center', w: 600, sh: 0 });
     c.beginPath(); c.moveTo(x, y - 9 * k); c.lineTo(x + 6.5 * k, y + 7 * k); c.lineTo(x, y + 3.5 * k); c.lineTo(x - 6.5 * k, y + 7 * k); c.closePath(); c.fillStyle = '#ff5a3c'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.4; c.stroke();
-    if (!t) this.text(p.x > WALL.x0 ? 'Walled city' : p.x < BUSTEE.x1 ? 'Dharavi' : Math.abs(p.z) > HALF || p.x < -HALF ? 'Waterfront' : 'City centre', x + R + 10 * k, y + R - 4 * k, 16 * k, { c: SOFT });
+    const where = district(p.x, p.z); if (where !== this.where && G.time > (this.whereT || 0)) { if (this.where && P.state !== 'air') { this.toast(where, 2.4); this.whereT = G.time + 6; } this.where = where; }
+    if (!t) this.text(where, x + R + 10 * k, y + R - 4 * k, 16 * k, { c: SOFT });
   }
   // ---- the whole city on one sheet, taller roofs whiter. What stands still is drawn once and kept
   drawMap(c, W, H, k) {
@@ -371,7 +374,9 @@ export class Hud {
     for (const l of C.lifts) { dot(X(l.x), Z(l.z), 5 * k); c.fillStyle = '#4fb4e8'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke(); }
     c.strokeStyle = 'rgba(255,90,74,.9)'; c.fillStyle = 'rgba(255,90,74,.2)'; c.lineWidth = 1.8; for (const q of this.G.gangs.areas) { c.beginPath(); c.rect(X(q.x0), Z(q.z0), (q.x1 - q.x0) * s, (q.z1 - q.z0) * s); c.fill(); c.stroke(); }
     for (const b of C.blocks) if (b.lz) { dot(X(b.lz.x), Z(b.lz.z), 6 * k); this.line('#fff', 1.8); }
+    c.fillStyle = 'rgb(122,140,156)'; for (const { b: q } of C.harbour) c.fillRect(X(q.x0), Z(q.z0), (q.x1 - q.x0) * s, (q.z1 - q.z0) * s);
     for (const l of C.ladders || []) this.mark(c, 'ladder', X(l.x), Z(l.z), k * 0.62); for (const p of C.pads || []) this.mark(c, 'pad', X(p.x), Z(p.z), k);
+    if (m.list) for (const [n, x, z] of LABELS) this.text(n.toUpperCase(), X(x), Z(z), 15 * k, { a: 'center', w: 600 });
     if (!m.cur) { const seen = []; m.list.forEach((q, i) => { let x = X(q.start.x); const y = Z(q.start.z); while (seen.some((o) => Math.hypot(o[0] - x, o[1] - y) < 18)) x += 20; seen.push([x, y]); this.pin(c, x, y, k, String(i + 1)); }); }
   }
   // cars you may take: the parked ones, and taxis wherever they are now

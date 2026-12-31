@@ -1,6 +1,7 @@
 // First-person movement: run, vault, mantle, ladders, wall run, slide, roll, dive, launch pads, jetpack, wingsuit, parachute, zipline.
 import { clamp, damp, lerp, wrap, smooth, PI } from './util.js';
-import { FH, EDGE } from './city.js';
+import { FH } from './city.js';
+import { swims, swim, REACH } from './sea.js';
 import { HANG } from './ladders.js';
 import { tune } from './tune.js';
 import { hasGlass, glassRect } from './plan.js';
@@ -51,13 +52,14 @@ export class Player {
     this.t += dt; this.wallHold = Math.max(0, this.wallHold - dt); if (this.state !== 'air') this.total = this.totT = this.halo = this.panic = 0; this.jumpBuf -= dt; this.downBuf += dt; this.wallCd -= dt; this.ladCd -= dt; this.padCd -= dt; this.chuteCd -= dt; this.hopT -= dt; this.hurtT += dt; if ((this.skipT -= dt) < 0) this.skipRef = null; if (this.powerT > 0) { this.powerT -= dt; if (this.powerT <= 0) { this.ev('powerEnd', this.power); this.power = null; } }
     // agile sprint: one burst, then a pause. It outlasts a jump, and ends when you stop or aim
     if (this.agT > 0) { this.agT -= dt; if (this.agT <= 0 || I.my < 0.2 || I.aim || this.dead || !MOVING.has(this.state)) { this.agT = 0; this.agCd = K.agileCd; } } else if ((this.agCd -= dt) <= 0 && I.agile && first && this.state === 'ground' && this.power !== 'surge') { this.agT = K.agileT; this.slow = false; this.ev('agile'); }
-    if (this.hurtT > 5 && !this.dead) this.hp = Math.min(100, this.hp + 14 * dt); if (this.dead) { I = this.none ||= { mx: 0, my: 0 }; if (this.state !== 'ground') this.set('air'); this.diveQ = this.chuteQ = 0; }
+    if (this.hurtT > 5 && !this.dead) this.hp = Math.min(100, this.hp + 14 * dt); if (this.dead) { I = this.none ||= { mx: 0, my: 0 }; if (this.state !== 'ground' && this.state !== 'swim') this.set('air'); this.diveQ = this.chuteQ = 0; }
     if (this.diveQ > 0 && ((this.diveQ -= dt) <= 0 || this.goDive(I))) this.diveQ = 0; if (this.chuteQ > 0) { this.chuteQ -= dt; if (this.state === 'chute' ? this.t > 0.6 : this.canChute()) { this.chuteQ = 0; if (this.state === 'chute') this.cut('air'); else this.openChute(); } }
     const ox = this.p.x, oz = this.p.z, st = this.state, vx0 = this.v.x, vz0 = this.v.z; this.first = first; if (st !== 'air') this.jet = damp(this.jet, 0, 9, dt); if (st !== 'air' && st !== 'suit' && st !== 'chute') this.launch = false; if (st !== 'air') { this.diving = this.lunge = false; if (st !== 'roll') { this.dive = damp(this.dive, 0, 12, dt); this.keep = null; } } if (st !== 'ground') this.skid = damp(this.skid, 0, 8, dt);
     if (!((st === 'ground' || (st === 'air' && !this.lunge) || st === 'slide') && this.tryLadder(I))) this['s_' + st](dt, I);
     { const [fx, fz] = this.fwd, ax = clamp((this.v.x - vx0) / dt, -40, 40), az = clamp((this.v.z - vz0) / dt, -40, 40); this.ax = damp(this.ax, ax * fx + az * fz, 7, dt); this.az = damp(this.az, -ax * fz + az * fx, 7, dt); } // how you are being pushed about, for leaning
     const d = Math.hypot(this.p.x - ox, this.p.z - oz); if (d < 1 && (st === 'ground' || st === 'slide' || st === 'roll' || st === 'wall' || st === 'vault' || (st === 'air' && this.peak - this.p.y < TWO_FLOORS))) { if (!this.riding || Math.hypot(I.mx, I.my) > 0.1) { this.stats.run += d; this.runD = (this.runD || 0) + d; } } if (st === 'suit' || st === 'chute') this.stats.glide += d;
-    if (this.p.y < -6 || Math.abs(this.p.x) > EDGE + 200 || Math.abs(this.p.z) > EDGE + 200) { if (!this.wet) { this.wet = true; this.ev('sea'); } } else this.wet = false;
+    if (swims(this)) { const n = -this.v.y; this.v.y *= 0.55; this.v.x *= 0.5; this.v.z *= 0.5; this.height(TALL); this.lad = this.ground = null; this.launch = this.diving = this.lunge = false; this.set('swim'); this.ev('splash', { v: n }); }
+    if (this.p.y < -40 || Math.abs(this.p.x) > REACH + 100 || Math.abs(this.p.z) > REACH + 100) { if (!this.wet) { this.wet = true; this.ev('sea'); } } else this.wet = false;
   }
   wish(I) { const [fx, fz] = this.fwd, l = Math.hypot(I.mx, I.my), k = l > 1 ? 1 / l : 1; return [(fx * I.my - fz * I.mx) * k, (fz * I.my + fx * I.mx) * k, Math.min(1, l)]; }
   // a chair gives way (interior.js, chairs) unless something holds it. You can still stand on one
@@ -117,7 +119,7 @@ export class Player {
   // walk or jump into the rungs and you hold on
   tryLadder(I) {
     if (this.ladCd > 0 || this.dead || !this.g.city.laddersNear) return false; const p = this.p, v = this.v, [wx, wz, wl] = this.wish(I), air = this.state === 'air', sx = v.x, sz = v.z; if (air && v.y < -20) return false; if (wl < 0.1 && !(air && Math.hypot(sx, sz) > 1.5)) return false;
-    const l = this.g.city.laddersNear(p.x, p.z, (l) => { if (p.y < l.y0 - 0.3 || p.y > l.y1 - 0.45) return null; const o = (p.x - l.x) * l.nx + (p.z - l.z) * l.nz, u = Math.abs((p.x - l.x) * l.nz - (p.z - l.z) * l.nx); if (u > 0.5 || o < 0 || o > HANG + 0.22) return null; const to = wl > 0.1 ? -(wx * l.nx + wz * l.nz) / wl : -(sx * l.nx + sz * l.nz) / Math.hypot(sx, sz); return to > 0.5 ? l : null; });
+    const l = this.g.city.laddersNear(p.x, p.z, (l) => { if (p.y < l.y0 - 0.3 || p.y > l.y1 - 0.45) return null; const o = (p.x - l.x) * l.nx + (p.z - l.z) * l.nz, u = Math.abs((p.x - l.x) * l.nz - (p.z - l.z) * l.nx); if (u > (l.wide || 0.5) || o < 0 || o > HANG + 0.22) return null; const to = wl > 0.1 ? -(wx * l.nx + wz * l.nz) / wl : -(sx * l.nx + sz * l.nz) / Math.hypot(sx, sz); return to > 0.5 ? l : null; });
     if (!l) return false; this.hold(l, clamp(v.y, -9, 3)); return true; }
   hold(l, vy) { this.lad = l; this.wall = l; this.v.x = this.v.z = 0; this.v.y = vy; this.flow = 0; this.pace = 0; this.h = TALL; this.peak = this.p.y; this.ground = null; this.jumpBuf = 0; this.downBuf = 9; this.set('ladder'); this.ev('ladder'); }
   // the ladder whose top is at your feet, for climbing down
@@ -127,6 +129,7 @@ export class Player {
   paneAt() { const l = this.lad, s = l?.s; if (!s || this.t < 0.25) return null; const f = Math.floor((this.p.y - s.y0 + 1.6) / FH), y = s.y0 + f * FH; if (f < 0 || f >= s.n || this.p.y < y - 1.6 || this.p.y > y + 1.5) return null; const ax = l.side % 2, o = ax ? s.z0 : s.x0, w = s.bw[ax], b = Math.round(((ax ? l.z : l.x) - o) / w), [fx, fz] = this.fwd, u = ax ? fz : fx, T = l.side === 0 || l.side === 3 ? 1 : -1;
     for (const q of u >= 0 ? [b, b - 1] : [b - 1, b]) { if (q < 0 || q >= (ax ? s.nbz : s.nbx) || !hasGlass(s, q, f, l.side)) continue; const c = o + (q + 0.5) * w, cx = ax ? l.x - l.nx * (l.out + 1.1) : c, cz = ax ? c : l.z - l.nz * (l.out + 1.1); if (this.phys.free(cx - R, y + 0.05, cz - R, cx + R, y + LOW + 0.3, cz + R)) return { k: 'glass', ref: s, s: l.side, b: q, f, x: cx, z: cz, y, T }; } return null; }
   breakIn(q) { const l = this.lad, p = this.p; if (!this.phys.open(q.ref, q.s, q.b, q.f)) { this.g.breakPane?.(q, { x: -l.nx * 5, y: 0, z: -l.nz * 5 }); this.stats.glass++; this.ev('smash', { sp: 5 }); } const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1; this.mv = { x0: p.x, y0: p.y, z0: p.z, x1: q.x, z1: q.z, y1: q.y + 0.02, T: 0.46, ux: dx / d, uz: dz / d, swing: 1 }; this.lad = null; this.ladCd = 0.8; this.set('mantle'); this.ev('mantle'); }
+  s_swim(dt, I) { swim(this, dt, I, R); }
   s_ladder(dt, I) {
     const l = this.lad, v = this.v, p = this.p, [fx, fz] = this.fwd, slide = I.downHeld; const want = slide ? -K.drop : I.my > 0.1 ? K.up * Math.min(1, I.my) : I.my < -0.1 ? K.down * I.my : 0; v.y = slide ? Math.max(want, v.y - 14 * dt) : damp(v.y, want, want ? 7 : 12, dt); this.climbV = v.y; this.h = TALL; this.peak = p.y;
     if (this.jumpBuf > 0 && this.t > 0.12) { this.jumpBuf = 0; const away = fx * l.nx + fz * l.nz; let ax = l.nx, az = l.nz; if (away > -0.35) { ax = fx + l.nx * 0.5; az = fz + l.nz * 0.5; } const q = Math.hypot(ax, az) || 1, sp = away > -0.35 ? 6.4 : 3.6; v.x = (ax / q) * sp; v.z = (az / q) * sp; v.y = (away > -0.35 ? 5 : 2.5) * (this.power === 'leap' ? 1.9 : 1); this.lad = null; this.ladCd = 0.45; this.set('air'); this.ev('jump', {}); return; }
@@ -230,7 +233,7 @@ export class Player {
     if (v.y < -4.5) v.y += Math.min(this.last ? 900 : 150, (v.y * v.y - 16) / (2 * Math.max(0.35, alt - 0.7))) * smooth(0.12, 0.45, k) * dt * (alt < 26 ? 1 : 0); this.peak = this.p.y; this.h = TALL; const res = this.phys.move(this.p, R, this.h, v.x * dt, v.y * dt, v.z * dt); if (res.x) v.x *= -0.2; if (res.z) v.z *= -0.2; if (res.y && v.y < 0) { const n = -v.y; if (n > 9) this.hurt((n - 9) * 7, 'fall'); this.gk = res.y.k; this.ground = res.y.ref; this.dipV = -2; this.ev('land', { fall: 1, k: res.y.k, imp: n, soft: true }); this.ev('chuteDown'); this.set('ground'); v.y = 0; return; } if ((I.glide || I.down) && this.first && this.t > 0.6) this.cut(I.glide ? 'suit' : 'air'); }
   // the grappling hook holds at a: it draws you there in a straight line, and from there you swing outwards, see s_hook
   // n: which way the surface faces
-  pullTo(a, n) { if (this.state === 'chute') { this.canopy = 0; this.ev('cut'); } this.suit = 0; this.ground = null; this.launch = false; this.hk = { x: a.x, y: a.y, z: a.z, up: a.y - this.p.y > 3, stuck: 0, n, free: false, L: 0, still: 0 }; this.hookUp = false; this.p.y += 0.03; this.set('hook'); this.ev('hook'); }
+  pullTo(a, n) { if (this.state === 'chute') { this.canopy = 0; this.ev('cut'); } this.suit = 0; this.ground = null; this.launch = false; this.hk = { x: a.x, y: a.y, z: a.z, up: a.y - this.p.y > 3, wet: this.state === 'swim', stuck: 0, n, free: false, L: 0, still: 0 }; this.hookUp = false; this.p.y += 0.03; this.set('hook'); this.ev('hook'); }
   // on the rope under a bridge: a pendulum
   // shortcut: the rope goes through what is between you and the hook, wrap it round corners when that is noticed
   swing(dt, I) {
@@ -257,6 +260,8 @@ export class Player {
   // at the point where the hook holds. Just under the edge of a roof you are thrown up and over it. Anywhere else high up you swing outwards from there: where you look, along the wall or away from it, never into it
   fling(h) {
     const p = this.p, v = this.v, n = h.n, side = n && Math.hypot(n.x, n.z) > 0.5, x = h.x - p.x, z = h.z - p.z, q = Math.hypot(x, z), bx = h.x - (n?.x || 0) * 0.9, bz = h.z - (n?.z || 0) * 0.9;
+    // out of the water the hook takes you all the way: up the wall and over it
+    if (h.wet && side) { const x1 = h.x - n.x * 0.75, z1 = h.z - n.z * 0.75, t = this.phys.ray({ x: x1, y: h.y + 4, z: z1 }, { x: 0, y: -1, z: 0 }, 6); if (t && t.t > 0.1 && this.phys.free(x1 - R, t.p.y + 0.17, z1 - R, x1 + R, t.p.y + TALL, z1 + R)) { this.mv = { x0: p.x, y0: p.y, z0: p.z, x1, z1, y1: t.p.y + 0.02, T: 0.5, ux: -n.x, uz: -n.z }; this.set('mantle'); return; } }
     /* looked at from the sky, for behind a wall there may be a room */ const edge = h.up && (!side || (this.phys.ray({ x: bx, y: h.y + 90, z: bz }, { x: 0, y: -1, z: 0 }, 90)?.p.y ?? h.y) < h.y + 3.5); if (edge) { v.y = K.hookUp; this.hookUp = true; if (q > 0.2) { v.x = (x / q) * 3.5; v.z = (z / q) * 3.5; } return; }
     if (!side || p.y - this.groundBelow() < 3) { v.y = Math.min(v.y, 5); return; }
     const [fx, fz] = this.fwd, d = fx * n.x + fz * n.z, o = Math.max(0.45, d) - d, ox = fx + n.x * o, oz = fz + n.z * o, l = Math.hypot(ox, oz) || 1; v.x = (ox / l) * K.hookOut; v.z = (oz / l) * K.hookOut; v.y = K.hookOut * 0.55; this.hookUp = true;
@@ -265,7 +270,7 @@ export class Player {
     if (this.hk.free) { this.swing(dt, I); return; }
     const h = this.hk, p = this.p, v = this.v, x = h.x - p.x, y = h.y - p.y - 1.2, z = h.z - p.z, l = Math.hypot(x, y, z) || 1, sp = K.hookV * Math.min(1, 0.35 + l / 9), k = 1 - Math.exp(-9 * dt); v.x += ((x / l) * sp - v.x) * k; v.y += ((y / l) * sp - v.y) * k; v.z += ((z / l) * sp - v.z) * k; this.height(TALL); this.peak = p.y;
     const ox = p.x, oy = p.y, oz = p.z; this.phys.move(p, R, this.h, v.x * dt, v.y * dt, v.z * dt); const went = Math.hypot(p.x - ox, p.y - oy, p.z - oz) / dt; h.stuck = this.t > 0.15 && went < 3 ? h.stuck + dt : 0; const there = l < 1.5; if (!there && h.stuck < 0.15 && this.jumpBuf <= 0 && this.t < 6) return;
-    const s = this.speed, c = Math.min(1, 9 / (s || 1)); v.x *= c; v.z *= c; this.jumpBuf = 0; this.peak = p.y; if (there || h.stuck) this.fling(h); else v.y = Math.min(v.y, 5); this.set('air'); }
+    const s = this.speed, c = Math.min(1, 9 / (s || 1)); v.x *= c; v.z *= c; this.jumpBuf = 0; this.peak = p.y; if (there || h.stuck) this.fling(h); else v.y = Math.min(v.y, 5); if (this.state === 'hook') this.set('air'); }
   tryZip() { const p = this.p; let best = null; for (const z of this.g.city.zips) { const dx = z.b.x - z.a.x, dy = z.b.y - z.a.y, dz = z.b.z - z.a.z, L = Math.hypot(dx, dy, dz); const t = clamp(((p.x - z.a.x) * dx + (p.y + 2.1 - z.a.y) * dy + (p.z - z.a.z) * dz) / (L * L), 0, 0.97); const d = Math.hypot(z.a.x + dx * t - p.x, z.a.y + dy * t - p.y - 2.1, z.a.z + dz * t - p.z); if (d < 2.3 && (!best || d < best.d)) best = { z, t, d, L, ux: dx / L, uy: dy / L, uz: dz / L }; } if (!best) return false; const v = this.v; best.s = Math.max(5, v.x * best.ux + v.y * best.uy + v.z * best.uz); this.zip = best; this.set('zip'); this.ev('zip'); return true; }
   s_zip(dt, I) { const z = this.zip; z.s = clamp(z.s + (-K.g * z.uy * 1.15 - 0.0135 * z.s * z.s) * dt, 4, 30); z.t += (z.s * dt) / z.L; const k = Math.min(1, this.t / 0.22); const x = lerp(z.z.a.x, z.z.b.x, z.t), y = lerp(z.z.a.y, z.z.b.y, z.t) - 2.12, w = lerp(z.z.a.z, z.z.b.z, z.t); this.p.x = lerp(this.p.x, x, k); this.p.y = lerp(this.p.y, y, k); this.p.z = lerp(this.p.z, w, k); this.v.x = z.ux * z.s; this.v.y = z.uy * z.s; this.v.z = z.uz * z.s; this.peak = this.p.y; this.h = TALL; if (z.t > 0.965 || (this.jumpBuf > 0 && this.t > 0.3) || this.downBuf < 0.05) { const j = this.jumpBuf > 0; this.jumpBuf = 0; this.v.y = j ? 4.5 : 1; const c = Math.min(1, 10 / this.speed); this.v.x *= c; this.v.z *= c; this.set('air'); this.ev('zipEnd'); } }
   // a car carries you: drive.js moves the player while this state lasts

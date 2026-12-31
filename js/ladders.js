@@ -29,14 +29,15 @@ export function addLadders(C, phys) {
 
 // Launch pads: flat springs in the pavement and on low roofs. The strongest throw reaches the roof of the tallest building.
 export function addPads(C, phys) {
-  C.pads = []; const top = Math.max(...C.secs.map((s) => s.y1)), R = rng(515);
-  const put = (x, y, z, r = 1.1) => { if (C.pads.some((p) => Math.hypot(p.x - x, p.z - z) < 34)) return false; if (!phys.free(x - r - 0.5, y + 0.05, z - r - 0.5, x + r + 0.5, y + 6, z + r + 0.5) || !phys.free(x - 0.9, y + 6, z - 0.9, x + 0.9, top + 14, z + 0.9)) return false; if (C.zips.some((q) => { const dx = q.b.x - q.a.x, dz = q.b.z - q.a.z, t = Math.max(0, Math.min(1, ((x - q.a.x) * dx + (z - q.a.z) * dz) / (dx * dx + dz * dz))); return Math.hypot(q.a.x + dx * t - x, q.a.z + dz * t - z) < 1.6; })) return false; if (C.ladders.some((l) => Math.hypot(l.x - x, l.z - z) < 2.6)) return false;
+  let near = true; C.pads = []; const top = Math.max(...C.secs.map((s) => s.y1)), R = rng(515);
+  const put = (x, y, z, r = 1.1) => { if (C.pads.some((p) => Math.hypot(p.x - x, p.z - z) < (near ? 45 : 95))) return false; if (!phys.free(x - r - 0.5, y + 0.05, z - r - 0.5, x + r + 0.5, y + 6, z + r + 0.5) || !phys.free(x - 0.9, y + 6, z - 0.9, x + 0.9, top + 14, z + 0.9)) return false; if (C.zips.some((q) => { const dx = q.b.x - q.a.x, dz = q.b.z - q.a.z, t = Math.max(0, Math.min(1, ((x - q.a.x) * dx + (z - q.a.z) * dz) / (dx * dx + dz * dz))); return Math.hypot(q.a.x + dx * t - x, q.a.z + dz * t - z) < 1.6; })) return false; if (C.ladders.some((l) => Math.hypot(l.x - x, l.z - z) < 2.6)) return false;
     const hop = 26, p = { x, y, z, r, hop, max: top + 8 - y }; p.box = phys.addBox({ x0: x - r, y0: y, z0: z - r, x1: x + r, y1: y + 0.16, z1: z + r, k: 'pad', max: p.max, hop, pad: p }); C.pads.push(p); return true; };
-  const by = [...C.blocks].sort((a, b) => Math.hypot(a.i - 4, a.j - 5) - Math.hypot(b.i - 4, b.j - 5));
-  for (const bl of by) { if (C.pads.length >= 26) break; const near = Math.hypot(bl.i - 4, bl.j - 5) < 2.5; if (!near && R() < 0.45) continue;
+  const by = [...C.blocks].sort((a, b) => Math.hypot(a.i - 4, a.j - 5) - Math.hypot(b.i - 4, b.j - 5)); const far = by.splice(12).map((b) => [R(), b]).sort((a, b) => a[0] - b[0]).map((a) => a[1]);
+  // four round the start and the centre, the others all over the map
+  for (const bl of [...by, ...far]) { if (C.pads.length >= 26) break; near = by.includes(bl); if (near && C.pads.length >= 4) continue;
     if (bl.lz) { for (let k = 0; k < 20; k++) { const a = R() * 6.28, d = R.f(14, 22); if (put(bl.lz.x + Math.cos(a) * d, 0.15, bl.lz.z + Math.sin(a) * d)) break; } continue; }
     let ok = false; for (let k = 0; k < 30 && !ok; k++) { const sd = R.i(0, 3), u = R.f(6, 58), o = 1.9; const [x, z] = sd === 0 ? [bl.ox + u, bl.oz - o] : sd === 1 ? [bl.ox + 64 + o, bl.oz + u] : sd === 2 ? [bl.ox + u, bl.oz + 64 + o] : [bl.ox - o, bl.oz + u]; ok = put(x, 0.15, z); }
-    if (near) { const s = bl.secs.filter((q) => q.y0 === 0 && q.n > 2).sort((a, b) => a.n - b.n)[0]; if (s) for (let k = 0; k < 40; k++) if (put(R.f(s.x0 + 2.5, s.x1 - 2.5), s.y1, R.f(s.z0 + 2.5, s.z1 - 2.5))) break; } }
-  for (const q of C.springs) put(...q);
+    if (C.pads.length % 5 === 4) { const s = bl.secs.filter((q) => q.y0 === 0 && q.n > 2).sort((a, b) => a.n - b.n)[0]; if (s) for (let k = 0; k < 40; k++) if (put(R.f(s.x0 + 2.5, s.x1 - 2.5), s.y1, R.f(s.z0 + 2.5, s.z1 - 2.5))) break; } }
+  near = true; for (const q of C.springs) put(...q);
   return C.pads;
 }
