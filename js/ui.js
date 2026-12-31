@@ -66,7 +66,7 @@ export class UI {
     G.onHelp = () => { this.pause(); this.list = ''; this.show('controls'); };
     addEventListener('keydown', (e) => { if (!OWN || e.code !== 'F2' || e.repeat) return; e.preventDefault(); if (G.dev) this.play(); else if (this.open || G.input.live) this.studio(); });
     G.onUnlock = G.onBlur = () => this.pause();
-    G.onFree = (before) => G.hud.toast(before ? 'Click the view to capture the mouse again' : 'Mouse capture is blocked here. Move the mouse to look, and rest it near an edge to keep turning.', 6);
+    G.onFree = (before) => G.hud.toast(before ? 'Click the view to capture the mouse again' : 'Mouse capture is blocked here. Click once more to try again. Until then an edge of the window turns you a little further.', 6);
     this.el.addEventListener('click', (e) => this.click(e));
     this.el.addEventListener('input', (e) => this.input(e));
     this.el.addEventListener('keydown', (e) => this.key(e));

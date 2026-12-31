@@ -35,6 +35,14 @@ export function bustee(C, sec, box) {
       const b1 = house(f(p1), q0, f(p0), q1, h); u += w; // a room more on part of the roof, the way families grow
       if (b1.y1 > 5 && b1.y1 < 7.4 && b1.x1 - b1.x0 > 4 && R() < 0.22) { const s = R() < 0.5, m = (b1.x0 + b1.x1) / 2; const o = box(s ? b1.x0 : m, b1.y1, b1.z0, s ? m : b1.x1, b1.y1 + 2.15, b1.z1, 'house', { col: R.pick(WALLS), seed: R.i(1, 999999), up: true }); C.houses.push(o); b1.loft = [o.x0, o.x1]; } } } }
   for (const [x, z, ax, sd] of lamps) if (z < 79 && (C.houses.some((h) => !h.up && x > h.x0 + 0.2 && x < h.x1 - 0.2 && z > h.z0 + 0.2 && z < h.z1 - 0.2) || x < -525)) box(x - 0.09, 0, z - 0.09, x + 0.09, 6.2, z + 0.09, 'lamp', { ax, sd });
+  // homes you can walk into: the ground floor is one room with its door on a lane. The solid block becomes walls and what stands on them
+  { const Q = rng(77), T = 0.14, top = 2.55; for (const h of C.houses) {
+    const W = h.x1 - h.x0, D = h.z1 - h.z0; if (h.up || h.y1 < 3.1 || Math.min(W, D) < 3.3 || h.x1 > -EDGE - 14 || Q() > 0.45) continue;
+    const at = (sd, i) => { const ax = sd % 2, L = ax ? D : W, w = L / Math.max(1, Math.round(L / 2.5)), u = (i + 0.5) * w, v = (d) => (ax ? [sd === 1 ? h.x1 + d : h.x0 - d, h.z0 + u] : [h.x0 + u, sd === 2 ? h.z1 + d : h.z0 - d]); return { sd, i, u, v }; };
+    const open = [0, 1, 2, 3].map((sd) => at(sd, Math.floor(Math.max(1, Math.round((sd % 2 ? D : W) / 2.5)) / 2))).filter((r) => [0.4, 1.1, 1.6].every((d) => { const [x, z] = r.v(d); return !C.boxes.some((b) => b !== h && b.y0 < 2 && b.y1 > 0.4 && x > b.x0 - 0.4 && x < b.x1 + 0.4 && z > b.z0 - 0.4 && z < b.z1 + 0.4) && !LARGE.some(([a, b, c, d]) => x > f(b) - 0.4 && x < f(a) + 0.4 && z > c - 0.4 && z < d + 0.4) && Math.abs(z - MAIN.z) > 2.6; })); if (!open.length) continue;
+    const { sd, i, u } = open[Math.floor(Q() * open.length)], a = u - 0.5, e = u + 0.5, P = []; C.boxes.splice(C.boxes.indexOf(h), 1); const put = (...b) => P.push(box(...b, 'house'));
+    for (let s = 0; s < 4; s++) { const x = s % 2, n0 = s === 0 ? h.z0 : s === 1 ? h.x1 - T : s === 2 ? h.z1 - T : h.x0, [m0, m1] = x ? [h.z0 + T, h.z1 - T] : [h.x0, h.x1], o = x ? h.z0 : h.x0, wall = (p, q, y0, y1) => (x ? put(n0, y0, p, n0 + T, y1, q) : put(p, y0, n0, q, y1, n0 + T)); if (s !== sd) wall(m0, m1, 0, top); else { wall(m0, o + a, 0, top); wall(o + e, m1, 0, top); wall(o + a, o + e, 2.15, top); } }
+    put(h.x0, top, h.z0, h.x1, h.y1, h.z1); h.room = { sd, i, u, P }; } }
   // where to be thrown high enough to leave: by the kilns, on the way along the sea and in front of the temple
   C.springs = [[f(89.6), 0.15, -21.4], [f(134.4), 0.15, 3], [f(25), 0.15, 57.6]];
   const { x0, z } = BUSTEE; box(x0, 0.15, -z - 0.3, -EDGE, 1.15, -z + 0.3, 'seawall'); box(x0, 0.15, z - 0.3, -EDGE, 1.15, z + 0.3, 'seawall'); box(x0 - 0.3, 0.15, -z, x0 + 0.3, 1.15, z, 'seawall');

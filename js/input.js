@@ -118,6 +118,7 @@ export class Input {
     e.preventDefault(); this.el.focus?.({ preventScroll: true }); this.setTouch(false); this.device = 'key';
     // the click that captures the mouse, and the second half of a double click on a menu, do not fire a shot
     if (!this.locked && !this.blocked) { this.lock(); return; }
+    if (!this.locked) { this.tries = 2; this.lock(); } // refused once is not refused for good: every click asks again
     if (now() - this.liveAt < 350) return;
     if (!this.locked && (this.hadLock || now() - this.askedAt > 8000)) this.lock();
     if (e.button === 0) this.mouse.fire = this.e.fire = 1;
@@ -133,7 +134,7 @@ export class Input {
     this.setTouch(false); this.device = 'key';
     if (Math.abs(x) < 400 && Math.abs(y) < 400) { this.dx += x; this.dy += y; }
     if (this.locked) return;
-    this.at = { x: e.clientX, y: e.clientY, out: 0 };
+    this.at = { x: e.clientX, y: e.clientY, out: 0, t: now() };
     if (this.blocked && this.tell) { this.tell = false; this.G.onFree?.(this.hadLock); }
   }
   // one swap for each notch, and one for each flick on a touchpad
@@ -172,11 +173,11 @@ export class Input {
     // a finger on a laptop screen also gives the mouse back, and the game goes on by touch
     if (was && this.live && !this.touch) { this.leftAt = now(); this.release(); this.G.onUnlock?.(); }
   }
-  // without capture the pointer stops at the window edge, so resting it near an edge keeps turning
+  // without capture the pointer stops at the window edge, so an edge turns you on for a moment after each movement. Not for longer, or one flick to the side sends you round in circles
   edge(dt) {
-    const a = this.at; if (!this.blocked || this.locked || this.touch || !a || (a.out && now() - a.out > 1500)) return [0, 0];
+    const a = this.at; if (!this.blocked || this.locked || this.touch || !a || now() - a.t > 700) return [0, 0];
     const push = (v, size, zone) => { const z = Math.min(zone, size * 0.12); return v < z ? -Math.min(1, (z - v) / z) : v > size - z ? Math.min(1, (v - size + z) / z) : 0; };
-    return [push(a.x, innerWidth, 110) * 2.8 * dt * this.sens, push(a.y, innerHeight, 50) * 1.1 * dt * this.sens];
+    return [push(a.x, innerWidth, 60) * 2 * dt * this.sens, push(a.y, innerHeight, 50) * 1.1 * dt * this.sens];
   }
 
   // ---- gamepad. Reading it also remembers it, so each press counts once
@@ -232,7 +233,7 @@ export class Input {
     if (I.turn && t && this.G.hook?.have) { I.turn = false; I.hook = true; } // on a touch screen it takes the place of Turn
     // with the map open the same hand moves the cross on it, and what fires sets a waypoint
     if (this.G.hud?.map) { this.G.hud.aim(sx / 0.0021, sy / 0.0021, I.fire, !this.locked && this.device === 'key' ? this.at : null); sx = sy = 0; I.fire = I.fireHeld = false; }
-    I.lx = sx; I.ly = sy; P.yaw -= sx; P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - sy * (this.inv ? -1 : 1)));
+    sx = Math.max(-0.9, Math.min(0.9, sx)); /* browsers now and then report one huge jump of the mouse: it must not spin you round */ I.lx = sx; I.ly = sy; P.yaw -= sx; P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - sy * (this.inv ? -1 : 1)));
     this.dx = this.dy = 0; this.e = {}; return I;
   }
 

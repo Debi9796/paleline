@@ -32,6 +32,7 @@ if(k==3){vec2 w=vP.xz+369.,d=w-floor(w/82.+.5)*82.,c=abs(d);
  else{float ks=min(c.x,c.y);vec2 f=abs(fract(w/1.6)-.5)*1.6,id=floor(w/1.6);float h=fract(sin(dot(id,vec2(12.99,78.23)))*4375.5);a=vec3(.43,.455,.485)*(.84+.28*mix(.5,h,near))*(.8+.4*N.g)*(.86+.28*M.b);a*=1.-.5*near*max(line(f.x-.8,.012,pw.x),line(f.y-.8,.012,pw.y));if(ks<5.26)a=vec3(.55,.58,.61)*(.86+.28*N.r);a*=1.-.35*line(ks-5.26,.02,px);r=.6;}}
 else if(k==2){a*=(.70+.42*N.g)*(.80+.40*M.b);float f=abs(fract(q.y/1.9)-.5)*1.9,g=abs(fract(q.x/6.+floor(q.y/1.9)*.37)-.5)*6.;a*=1.-.35*near*max(line(f-.95,.018,pw.y),line(g-3.,.018,pw.x));float wet=smoothstep(.56,.68,N.r)*(1.-smoothstep(.06,.3,px));a*=1.-.35*wet;r=mix(.8,.12,wet);}
 else if(k==1||k==14){vec2 g=k==1?vec2(2.4,1.2):vec2(1.2,99.),f=(.5-abs(fract(q/g)-.5))*g;float h=fract(sin(dot(floor(q/g),vec2(12.99,78.23)))*4375.5);a*=(.92+.10*h*near)*(.88+.22*N.r)*(1.-.5*near*(1.-smoothstep(.008,.008+px,min(f.x,f.y))));}
+else if(k==30)a*=(.55+.5*M.g)*(.75+.5*N.g)*(1.-.45*exp(-max(vP.y-.15,0.)*1.7));
 else if(k==5){vec2 f=abs(fract(q/.8)-.5)*.8;a*=(.82+.3*M.g)*(1.-.3*near*max(line(f.x-.4,.006,pw.x),line(f.y-.4,.006,pw.y)));r=.25;}
 else if(k==4){vec2 g=abs(fract(vP.xz/3.2)-.5);e+=vec3(1.,1.03,1.07)*(step(g.x,.36)*step(g.y,.06)*1.6);}
 else if(k==7){vec2 f=abs(fract(vUv*vec2(6.,4.))-.5);a=mix(vec3(.018,.035,.085),vec3(.3,.34,.38),step(.46,max(f.x,f.y))*near);r=.1;}
