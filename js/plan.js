@@ -1,4 +1,5 @@
 // What stands on each floor of each building. Deterministic, so a floor is the same every time you break in.
+import { CAB } from './cabins.js';
 import { FH, STYLES, isGlass } from './city.js';
 import { rng, hash } from './util.js';
 export const KINDS = ['office', 'office', 'office', 'lab', 'servers', 'lounge', 'watch', 'archive'];
@@ -98,7 +99,7 @@ export function plan(s, f) {
   if (kind === 'lobby') reception();
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = s.x0 + 1.8 + (i + 0.5) * cw, z = s.z0 + 1.8 + (j + 0.5) * cd, t = r(); if (!hitCore(x - 1, z - 1, x + 1, z + 1, 0.8)) CELL[kind](x, z, t); }
   ducts();
-  if (c) { const t = 0.18, h = FH - 0.3, sx = c.x0 + 3.2; walls.push([c.x0, y, c.z0, c.x0 + t, y + h, c.z1], [c.x0, y, c.z1 - t, c.x1, y + h, c.z1], [sx, y, c.z0, sx + t, y + h, c.z1], [c.x1 - t, y, c.z0, c.x1, y + h, c.z1], [sx + t, y, c.z0, c.x1, y + h, c.z0 + t], [c.x0 + t, y, c.z0, c.x0 + 0.5, y + h, c.z0 + t], [c.x0 + 2.7, y, c.z0, sx, y + h, c.z0 + t], [c.x0 + 0.5, y + 2.5, c.z0, c.x0 + 2.7, y + h, c.z0 + t]); }
+  if (c) { const t = 0.18, h = FH - 0.3, sx = c.x0 + 3.2; walls.push([c.x0, y, c.z0, c.x0 + t, y + h, c.z1], [c.x0, y, c.z1 - t, c.x1, y + h, c.z1], [sx, y, c.z0, sx + t, y + h, c.z1], [c.x1 - t, y, c.z0, c.x1, y + h, c.z1], ...(s.lift ? shaft(c, y, h, sx + t, t) : [[sx + t, y, c.z0, c.x1, y + h, c.z0 + t]]), [c.x0 + t, y, c.z0, c.x0 + 0.5, y + h, c.z0 + t], [c.x0 + 2.7, y, c.z0, sx, y + h, c.z0 + t], [c.x0 + 0.5, y + 2.5, c.z0, c.x0 + 2.7, y + h, c.z0 + t]); }
   P = { s, f, y, fy, kind, items, glass, walls, rooms, flat, lit: hash(s.seed, f, 3) }; const gone = harm.get(key); if (gone) { const flat = (q) => gone([q[0], fy, q[1], q[2], fy + 0.01, q[3]]); P.items = items.filter((q) => !gone(q.b)); P.walls = walls.filter((w) => !thin.includes(w) || !gone(w)); P.rooms = rooms.filter((q) => !flat(q)); P.flat = P.flat.filter((q) => !flat(q.slice(1))); } cache.set(key, P); return P;
   // the desk that faces the street door, and a line of gates in front of the stairs
   function reception() {
@@ -119,6 +120,8 @@ export function plan(s, f) {
 }
 export function stairs(s, f) { // steps from floor f up to f + 1
   const c = s.core, y = s.y0 + f * FH, o = [], x0 = c.x0 + 0.2, xm = c.x0 + 1.68, x1 = c.x0 + 3.18, z0 = c.z0 + 1.5, zl = c.z1 - 1.45, st = (zl - z0) / 10; for (let i = 0; i < 10; i++) { o.push([x0, y + Math.max(0, i * 0.2 - 0.25), z0 + i * st, xm - 0.06, y + (i + 1) * 0.2, z0 + (i + 1) * st]); o.push([xm + 0.06, y + 2 + Math.max(0, i * 0.2 - 0.25), zl - (i + 1) * st, x1, y + 2 + (i + 1) * 0.2, zl - i * st]); } o.push([x0, y + 1.75, zl, x1, y + 2, c.z1 - 0.18]); o.push([xm - 0.05, y, z0, xm + 0.05, y + FH - 0.3, zl]); return o; }
+// the front of the two elevators and the walls of their cabins (cabins.js)
+const shaft = (c, y, h, x0, t) => { const A = CAB.at.map((v) => c.x0 + v), z1 = c.z0 + CAB.d; return [[x0, y, c.z0, A[0], y + h, z1], [A[0] + CAB.w, y, c.z0, A[1], y + h, z1], [A[1] + CAB.w, y, c.z0, c.x1, y + h, z1], [x0, y, z1, c.x1, y + h, z1 + t], ...A.map((a) => [a, y + CAB.h, c.z0, a + CAB.w, y + h, z1])]; };
 export const hole = (c) => [c.x0 + 0.18, c.z0 + 1.5, c.x0 + 3.2, c.z1 - 0.18]; // shaft left open in every slab
 export const glassRect = (s, side, bay, f) => { const S = STYLES[s.style], w = s.bw[side % 2 ? 1 : 0]; return { a: bay * w + S.m, b: (bay + 1) * w - S.m, s: S.s, h: S.h, rd: S.rd }; };
 export const doorBay = (s, side) => (s.door && (side === 0 || side === 2) ? Math.floor(s.nbx / 2) : s.door && s.base ? Math.floor(s.nbz / 2) : -1);

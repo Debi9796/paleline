@@ -9,7 +9,7 @@ const V = T.Vector3;
 // a body of peds.js, and which voice it has
 export const DRIVERS = [['civ4', 'm'], ['civ1', 'f'], ['civ3', 'm'], ['civ2', 'f'], ['suit1', 'm']];
 // where the eyes of a driver are, a little behind yours in drive.js
-export const SEAT = { coupe: [-0.37, 1.035, -0.16], taxi: [-0.39, 1.24, -0.06], pod: [-0.37, 1.115, -0.01], hawk: [-0.38, 0.945, -0.12], muscle: [-0.38, 1.085, -0.18], rally: [-0.38, 1.16, -0.06], crest: [-0.39, 1.345, -0.06], van: [-0.44, 1.60, 0.92], flat: [-0.52, 1.86, 3.05], bus: [-0.62, 2.02, 4.45] };
+export const SEAT = { coupe: [-0.37, 1.035, -0.16], taxi: [-0.39, 1.24, -0.06], pod: [-0.37, 1.115, -0.01], hawk: [-0.38, 0.945, -0.12], muscle: [-0.38, 1.085, -0.18], rally: [-0.38, 1.16, -0.06], crest: [-0.39, 1.345, -0.06], shuttle: [-0.42, 1.51, -0.06], van: [-0.44, 1.60, 0.92], flat: [-0.52, 1.86, 3.05], bus: [-0.62, 2.02, 4.45] };
 // cabs of the tall ones: half width, floor, ceiling, back wall, front. Behind the wall the windows stay dark
 const CAB = { van: [0.86, 0.75, 2.02, 0.30, 2.0], flat: [1.02, 1.05, 2.28, 2.40, 4.1], bus: [1.16, 0.95, 2.8, 3.55, 5.3] };
 const WHEEL = [0, -0.325, 0.475], RIM = 0.178, TILT = 0.4;
@@ -46,7 +46,7 @@ export function cabGeo(ty, f) {
   g.mat(DK, 0.7, 0, 0, 'plastic'); { const h = half(z1) * 0.97, y = ey - 0.27; g.box(-h, fl, ez + 0.76, h, y, Math.max(z1, ez + 0.95)); g.bev(ex - 0.17, y, ez + 0.74, ex + 0.17, y + 0.05, ez + 0.9, 0.02); }
   // seats, one bench behind in the cars
   const seat = (x, z, w, y) => { g.mat(SEATS, 0.8, 0, 0, 'leather'); g.bev(x - w, fl, z - 0.26, x + w, y - 0.72, z + 0.30, 0.05); g.m = new T.Matrix4().makeRotationX(-0.26).setPosition(x, y - 0.78, z - 0.20); g.bev(-w, 0, -0.14, w, 0.60, 0, 0.05); if (w < 0.4) g.bev(-0.12, 0.64, -0.13, 0.12, 0.82, -0.03, 0.03); g.m = null; };
-  seat(ex, ez, 0.24, ey); if (ty !== 'bus') seat(-ex, ez, 0.24, ey); if (!C && ez - 0.95 > z0 + 0.2) seat(0, ez - 0.86, half(ez - 0.9) * 0.82, ey - 0.02);
+  seat(ex, ez, 0.24, ey); if (ty !== 'bus') seat(-ex, ez, 0.24, ey); if (!C && ez - 0.95 > z0 + 0.2) seat(0, ez - 0.86, half(ez - 0.9) * 0.82, ey - 0.02); if (ty === 'shuttle') seat(0, ez - 1.76, half(ez - 1.8) * 0.82, ey - 0.02);
   // steering wheel
   g.m = new T.Matrix4().makeRotationX(TILT).setPosition(ex + WHEEL[0], ey + WHEEL[1], ez + WHEEL[2]); g.mat(DK, 0.6, 0, 0, 'leather'); const at = (a) => [Math.cos(a) * RIM, Math.sin(a) * RIM, 0]; for (let i = 0; i < 20; i++) g.tube(at((i / 20) * PI * 2), at(((i + 1) / 20) * PI * 2), 0.0145, 0.0145, 6, 0); g.box(-RIM, -0.018, -0.008, RIM, 0.018, 0.008); g.bev(-0.055, -0.05, -0.02, 0.055, 0.05, 0.03, 0.015); g.m = null; return g.geo();
 }

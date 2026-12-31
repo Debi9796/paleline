@@ -28,6 +28,7 @@ export const TYPES = {
   muscle: { l: 4.86, w: 1.98, h: 1.36, parts: [[-2.43, 2.43, 1.3]], wz: [-1.42, 1.56], wr: 0.36, tr: 1.98, drive: true },
   rally: { l: 4.54, w: 1.96, h: 1.47, parts: [[-2.27, 2.27, 1.42]], wz: [-1.36, 1.38], wr: 0.35, tr: 1.96, drive: true },
   crest: { l: 4.66, w: 2.0, h: 1.72, parts: [[-2.33, 2.33, 1.66]], wz: [-1.42, 1.44], wr: 0.41, tr: 2.0, drive: true },
+  shuttle: { l: 5.38, w: 2.06, h: 2.04, parts: [[-2.69, 2.69, 1.96]], wz: [-1.74, 1.72], wr: 0.41, tr: 2.04, drive: true }, // six seats, six doors
   flat: { l: 8.6, w: 2.3, h: 2.5, parts: [[-4.3, 2.2, 1.12], [2.2, 4.3, 2.4]], wz: [-3.2, -2.1, 3.2], wr: 0.44, tr: 2.25 },
   van: { l: 5.6, w: 2.06, h: 2.15, parts: [[-2.8, 2.8, 2.12]], wz: [-1.8, 1.75], wr: 0.36, tr: 2.06 },
   bus: { l: 11, w: 2.5, h: 3.0, parts: [[-5.5, 5.5, 3.0]], wz: [-3.6, 3.7], wr: 0.46, tr: 2.44 } };
@@ -35,17 +36,18 @@ for (const k in BIKES) TYPES[k] = bikeType(k);
 // flying cars: each is built on the body of a car on the ground, see fly.js
 export const FLY = { dart: 'hawk', gale: 'coupe', nomad: 'crest' };
 // what each kind sounds like
-const VOICE = { hawk: 'car', muscle: 'car', rally: 'car', crest: 'car', pod: 'car', coupe: 'car', taxi: 'taxi', van: 'van', flat: 'truck', bus: 'truck', naked: 'bike', sport: 'bike', scoot: 'bike' };
+const VOICE = { hawk: 'car', muscle: 'car', rally: 'car', crest: 'car', shuttle: 'car', pod: 'car', coupe: 'car', taxi: 'taxi', van: 'van', flat: 'truck', bus: 'truck', naked: 'bike', sport: 'bike', scoot: 'bike' };
 // side outlines of the cars you can drive; the cabin in drive.js is built inside the same lines
 export const OUTLINE = {
   hawk: [[-2.26, 0.36, 0.80, 0, 0.91], [-2.05, 0.28, 0.88, 0, 0.98], [-1.5, 0.17, 0.91, 0.99, 1], [-0.45, 0.16, 0.84, 1.16, 1], [0.35, 0.15, 0.77, 1.12, 1], [1.2, 0.16, 0.71, 0.81, 0.99], [1.85, 0.19, 0.66, 0, 0.96], [2.26, 0.25, 0.46, 0, 0.82]],
   muscle: [[-2.39, 0.36, 0.86, 0, 0.93], [-2.2, 0.28, 0.95, 0, 0.98], [-1.5, 0.20, 0.97, 1.08, 1], [-0.55, 0.19, 0.93, 1.34, 1], [0.15, 0.19, 0.91, 1.32, 1], [0.95, 0.19, 0.89, 1.00, 1], [1.55, 0.2, 0.88, 0, 1], [2.1, 0.23, 0.84, 0, 0.98], [2.39, 0.30, 0.70, 0, 0.92]],
   rally: [[-2.23, 0.36, 0.92, 0, 0.94], [-2.08, 0.28, 0.98, 0, 0.98], [-1.72, 0.2, 1.0, 1.20, 1], [-0.8, 0.19, 0.97, 1.45, 1], [0.3, 0.19, 0.94, 1.43, 1], [1.12, 0.2, 0.89, 1.10, 1], [1.7, 0.24, 0.84, 0, 0.98], [2.23, 0.30, 0.66, 0, 0.90]],
   crest: [[-2.29, 0.46, 1.00, 0, 0.94], [-2.12, 0.38, 1.07, 0, 0.98], [-1.72, 0.31, 1.10, 1.38, 1], [-0.8, 0.30, 1.07, 1.68, 1], [0.35, 0.30, 1.05, 1.66, 1], [1.15, 0.31, 1.0, 1.28, 1], [1.75, 0.35, 0.95, 0, 0.98], [2.29, 0.44, 0.78, 0, 0.91]],
+  shuttle: [[-2.66, 0.44, 1.08, 0, 0.95], [-2.56, 0.36, 1.13, 1.78, 0.985], [-1.6, 0.31, 1.14, 1.97, 1], [-0.6, 0.30, 1.12, 1.99, 1], [0.45, 0.30, 1.10, 1.94, 1], [1.38, 0.31, 1.05, 1.42, 1], [2.0, 0.35, 0.98, 0, 0.98], [2.65, 0.44, 0.80, 0, 0.91]],
   pod: [[-2.1, 0.34, 0.72, 0, 0.90], [-1.95, 0.26, 0.84, 0, 0.97], [-1.35, 0.2, 0.90, 1.18, 1], [-0.5, 0.19, 0.89, 1.40, 1], [0.5, 0.19, 0.87, 1.38, 1], [1.25, 0.2, 0.83, 1.05, 1], [1.75, 0.24, 0.77, 0, 0.97], [2.1, 0.32, 0.62, 0, 0.86]],
   coupe: [[-2.4, 0.36, 0.74, 0, 0.88], [-2.2, 0.28, 0.82, 0, 0.96], [-1.3, 0.18, 0.86, 1.02, 1], [-0.45, 0.17, 0.84, 1.26, 1], [0.3, 0.17, 0.82, 1.22, 1], [1.15, 0.18, 0.76, 0.86, 1], [1.9, 0.22, 0.70, 0, 0.97], [2.4, 0.30, 0.55, 0, 0.84]],
   taxi: [[-2.2, 0.34, 0.80, 0, 0.90], [-2.05, 0.26, 0.92, 0, 0.97], [-1.55, 0.2, 0.98, 1.30, 1], [-0.75, 0.19, 0.97, 1.57, 1], [0.35, 0.19, 0.95, 1.55, 1], [1.2, 0.2, 0.90, 1.18, 1], [1.75, 0.24, 0.84, 0, 0.97], [2.2, 0.32, 0.68, 0, 0.86]] };
-export const TUM = { pod: 0.8, coupe: 0.78, taxi: 0.84, hawk: 0.74, muscle: 0.80, rally: 0.84, crest: 0.84 };
+export const TUM = { pod: 0.8, coupe: 0.78, taxi: 0.84, hawk: 0.74, muscle: 0.80, rally: 0.84, crest: 0.84, shuttle: 0.90 };
 // ---- how vehicles are built. d: 2 close up, 1 close up on weak machines and phones, 0 far away. The outline is the same in all three, so nobody sees the change
 const PLAS = [0.020, 0.022, 0.026], MID = lin([0.42, 0.46, 0.51]), sq = (v) => v * v, bell = (v) => Math.exp(-v * v);
 // what the parts are made of: paint has a clear coat, see gfx/things.js
@@ -54,6 +56,7 @@ export const PARTS = (col) => ({ paint: [col, 0.34, 0, 0, 'paint'], glass: [GLAS
 export const SHAPE = {
   hawk: { nose: 0.42, tail: 0.72, lw: 0.88, arch: 0.030, fr: 0.12, ba: -0.62, doors: [-0.46, 0.75], belt: 0.94, lamp: 'split' }, muscle: { nose: 0.63, tail: 0.76, lw: 0.86, arch: 0.034, fr: 0.04, ba: -0.80, doors: [-0.52, 0.75], belt: 0.95, lamp: 'quad' },
   rally: { nose: 0.60, tail: 0.80, lw: 0.88, arch: 0.045, fr: 0.20, ba: -1.42, doors: [-0.42, 0.75, -1.0], belt: 0.955, lamp: 'claw', clad: true }, crest: { nose: 0.72, tail: 0.90, lw: 0.88, arch: 0.07, fr: 0.24, ba: -1.42, doors: [-0.42, 0.75, -1.0], belt: 0.955, lamp: 'claw', clad: true },
+  shuttle: { nose: 0.74, tail: 0.98, lw: 0.88, arch: 0.07, fr: 0.34, ba: -2.28, doors: [-0.42, 0.75, -1.42], belt: 0.96, lamp: 'claw', clad: true },
   pod: { nose: 0.56, tail: 0.70, lw: 0.87, arch: 0.042, fr: 0.27, ba: -0.95, doors: [-0.37, 0.75, -0.91], belt: 0.955 }, coupe: { nose: 0.50, tail: 0.70, lw: 0.86, arch: 0.034, fr: 0.07, ba: -0.72, doors: [-0.52, 0.75], belt: 0.955 }, taxi: { nose: 0.60, tail: 0.76, lw: 0.87, arch: 0.04, fr: 0.24, ba: -1.05, doors: [-0.42, 0.75, -1.0], belt: 0.955 },
   van: { nose: 0.60, tail: 0.98, lw: 0.86, arch: 0.05, fr: 1.32, ba: -9, doors: [0.42, 1.31], belt: 0.985, box: true } };
 for (const k in FLY) { const b = FLY[k]; TYPES[k] = { ...TYPES[b], fly: true }; OUTLINE[k] = OUTLINE[b]; TUM[k] = TUM[b]; SHAPE[k] = SHAPE[b]; SEAT[k] = SEAT[b]; VOICE[k] = 'taxi'; }
@@ -205,7 +208,7 @@ export function taxiMarks(g, free, roof = true, runs = [[-2.0, 1.95]], sides = [
 }
 // d: 2, 1 or 0, see above
 export function vehicleGeo(k, c, d = 2) { return MB.run(d < 2, () => carGeo(k, c, d)); }
-function carGeo(k, c, d) { const g = new MB(d ? 9000 : 1500), col = paint(k, c); if (k === 'flat') truckBody(g, col, d); else if (k === 'bus') busBody(g, col, d); else { lowerBody(g, k, col, d); upperBody(g, k, col, d); carLamps(g, k, d); extras(g, k, col, d); if (d > 1) carBits(g, k, col, d); if (k === 'taxi') taxiMarks(g, c === 0); else if (k === 'van') { g.mat(AMBER, 0.34, 0, 0, 'paint'); stripe(g, 'van', -1.38, 0.38, 0.95, 1.0, 0.003); stripe(g, 'van', -2.5, -2.24, 0.95, 1.0, 0.003); } } return g.geo(); }
+function carGeo(k, c, d) { const g = new MB(d ? 9000 : 1500), col = paint(k, c); if (k === 'flat') truckBody(g, col, d); else if (k === 'bus') busBody(g, col, d); else { lowerBody(g, k, col, d); upperBody(g, k, col, d); carLamps(g, k, d); extras(g, k, col, d); if (d > 1) carBits(g, k, col, d); if (k === 'taxi') taxiMarks(g, c === 0); else if (k === 'shuttle' && d) { g.mat([0.02, 0.02, 0.02], 0.5, 0, 0, 'plastic'); g.box(-0.006, 0.5, -2.695, 0.006, 1.1, -2.64); for (const s of [1, -1]) g.box(Math.min(s * 0.06, s * 0.2), 0.98, -2.7, Math.max(s * 0.06, s * 0.2), 1.01, -2.64); } /* two doors at the back */ else if (k === 'van') { g.mat(AMBER, 0.34, 0, 0, 'paint'); stripe(g, 'van', -1.38, 0.38, 0.95, 1.0, 0.003); stripe(g, 'van', -2.5, -2.24, 0.95, 1.0, 0.003); } } return g.geo(); }
 // one wheel for every vehicle: radius 1, outer face at x = 0, spokes so that you can see it turn. x is squeezed to a quarter when it is put on a car
 function wheelGeo(d) {
   const g = new MB(3000), TY = [[0.014, 0.015, 0.017], 0.82, 0, 0, 'rubber'], RIM = [lin([0.74, 0.77, 0.80]), 0.34, 0, 0, 'paint'], DK = [[0.030, 0.033, 0.038], 0.45, 0, 0, 'plastic'];
@@ -219,7 +222,7 @@ function wheelGeo(d) {
   for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const a = (i / 5) * PI * 2, at = (r, o, x) => { const t = a + (s * (0.055 + 0.150 * (r - 0.14))) / Math.max(r, 0.2) * 1.0, c = Math.cos(t), q = Math.sin(t); return [x, c * r - q * o, q * r + c * o]; }, rows = [[0.14, 0.055, -0.13], [0.30, 0.040, -0.095], [0.52, 0.036, -0.045], [0.715, 0.050, -0.03]].map(([r, w, x]) => [at(r, -w, x - 0.16), at(r, -w, x - 0.03), at(r, -w * 0.62, x), at(r, w * 0.62, x), at(r, w, x - 0.03), at(r, w, x - 0.16)]); g.mat(...RIM).sheet(rows.reverse(), { angle: 32 }); }
   return g.geo();
 }
-const HUES = { hawk: [6, 0, 4], muscle: [3, 6, 0], rally: [5, 0, 5], crest: [7, 1, 0], dart: [4, 4, 4], gale: [5, 5, 5], nomad: [3, 3, 3] };
+const HUES = { hawk: [6, 0, 4], muscle: [3, 6, 0], rally: [5, 0, 5], crest: [7, 1, 0], shuttle: [1, 6, 2], dart: [4, 4, 4], gale: [5, 5, 5], nomad: [3, 3, 3] };
 export const laneYaw = (L) => (L.ax ? (L.d * PI) / 2 : L.d > 0 ? 0 : PI);
 const _q = new T.Quaternion(), _half = new T.Quaternion(0, 1, 0, 0), _p = new T.Vector3(), _s = new T.Vector3();
 const NEARBY = 14; // how far from a junction a car starts to watch the crossing street
@@ -272,7 +275,7 @@ export class Traffic {
   fit(c) { const w = c.t.w / 2, s = Math.sin(c.a), k = Math.cos(c.a), sq = Math.abs(s * k) < (c.bike && c.home && !c.v ? 0.12 : 0.02), vx = c.vx || 0, vz = c.vz || 0, top = (c.y || 0) + c.t.parts[0][2]; for (let i = 0; i < c.boxes.length; i++) { const b = c.boxes[i]; b.off = c.ghost > 0 || (sq && i > 0); let hx, hz, u = 0; if (sq) { hx = Math.abs(s) > 0.5 ? c.hl : w; hz = Math.abs(s) > 0.5 ? w : c.hl; } else { u = (i / 2 - 1) * (c.hl - w); hx = hz = w * (1 - 0.27 * Math.abs(2 * s * k)); } b.x0 = c.x + s * u - hx; b.x1 = c.x + s * u + hx; b.z0 = c.z + k * u - hz; b.z1 = c.z + k * u + hz; b.y0 = (c.y || 0) + 0.12; b.y1 = top; b.vx = vx; b.vz = vz; } }
   // ---- places at the kerb: a flat charging strip beside the pavement, clear of doors, ladders, lifts, lamps, crossings and launch pads
   // three that fly for every district; Dharavi and Kowloon have no kerbs, theirs stand nearest to them
-  airports() { const out = new Map(), T3 = ['gale', 'nomad', 'dart'], left = () => this.bays.map((b, k) => [b, k]).filter(([, k]) => !out.has(k)); for (const [, x, z] of LABELS) left().map(([b, k]) => [Math.hypot(b.x - x, b.z - z), k]).sort((a, b) => a[0] - b[0]).slice(0, 3).forEach(([, k], i) => out.set(k, T3[i])); return out; }
+  airports() { const out = new Map(), T3 = ['gale', 'nomad', 'dart'], left = () => this.bays.map((b, k) => [b, k]).filter(([, k]) => !out.has(k)); for (const [, x, z] of LABELS) left().map(([b, k]) => [Math.hypot(b.x - x, b.z - z), k]).sort((a, b) => a[0] - b[0]).slice(0, 3).forEach(([, k], i) => out.set(k, T3[i])); /* three vans for the whole crew: near the start, by the harbour and up north */ for (const n of ['Downtown', 'Harbour', 'North Side']) { const [, x, z] = LABELS.find((l) => l[0] === n), k = left().map(([b, k]) => [Math.hypot(b.x - x, b.z - z), k]).sort((a, b) => a[0] - b[0])[0]?.[1]; if (k !== undefined) out.set(k, 'shuttle'); } return out; }
   findBays(max) {
     const C = this.G.city, ph = this.G.phys, all = [], out = [];
     for (const bl of C.blocks) for (let sd = 0; sd < 4; sd++) {

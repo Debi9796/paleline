@@ -12,7 +12,7 @@ const LV = { phone: { n: 14, slots: 2, awake: 16, edge: 0.55, ms: 1, kinds: 6, l
 // how much a kind takes before it falls apart
 // how heavy each one is next to a small car, and how much harder they all are to break than their weight alone would say
 const STRONG = 2.4;
-export const WEIGHT = { hawk: 0.95, muscle: 1.15, rally: 1.05, crest: 1.3, pod: 1, coupe: 1, taxi: 1.05, van: 1.5, flat: 2.3, bus: 3, naked: 0.55, sport: 0.52, scoot: 0.45 };
+export const WEIGHT = { hawk: 0.95, muscle: 1.15, rally: 1.05, crest: 1.3, shuttle: 1.55, pod: 1, coupe: 1, taxi: 1.05, van: 1.5, flat: 2.3, bus: 3, naked: 0.55, sport: 0.52, scoot: 0.45 };
 const TW = 128, PM = 40, DN = 8, D0 = 84, G0 = 102, H0 = 108; // the table: a row for each damaged vehicle. Two texels a piece, two a dent, then four with the state of the panes
 const STEEL = [lin([0.66, 0.69, 0.72]), 0.38, 1, 0, 'steel'], FOAM = [[0.055, 0.060, 0.068], 0.8, 0, 0, 'rubber'];
 const q1 = new Q(), q2 = new Q(), q3 = new Q(), v1 = new V(), v2 = new V(), v3 = new V(), m1 = new M4(), UPV = new V(0, 1, 0), ONE = new V(1, 1, 1);
