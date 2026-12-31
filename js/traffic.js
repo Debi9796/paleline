@@ -1,19 +1,22 @@
-// Moving vehicles: they keep left, obey the lights, brake for people, and can be vaulted, ridden or run across. Some stand at the kerb, waiting to be taken.
+// Moving vehicles: somebody sits at the wheel, they keep left, obey the lights, turn at the crossings and so go round the city without end, brake for people, and can be vaulted, ridden or run across. Some stand at the kerb, waiting to be taken.
 import * as T from './lib/three.module.min.js';
 import { MB } from './gfx/mb.js';
-import { world as WM, worldI } from './gfx/mats.js';
+import { world as WM, worldI, glass as GM } from './gfx/mats.js';
 import { lineAt, HALF, N, PITCH } from './city.js';
 import { doorBay } from './plan.js';
 import { lin, COL } from './world.js';
 import { Fleet, BIKES, BIKE_KEYS, bikeType, findStands, wander } from './bikes.js';
 import { Wreck } from './wreck.js';
+import { DRIVERS, SEAT, driverGeo, cabGeo, openUp } from './drivers.js';
 import { spotNear } from './fly.js';
-import { rng, clamp, lerp, PI } from './util.js';
+import { rng, clamp, lerp, damp, PI } from './util.js';
 import { tune } from './tune.js';
 // what the Dev studio can change
 export const STREET = { cars: 1, pace: 1, people: 1 };
 tune('Streets', 'street', STREET, [['cars', 'Cars in the traffic', 0, 1, 0.05, 'x'], ['pace', 'Speed of the traffic', 0.1, 3, 0.05, 'x'], ['people', 'People on foot', 0, 1, 0.05, 'x']]);
 const { WHITE, GREY, DARK, AMBER, PALE } = COL; const GLASS = [0.012, 0.018, 0.024];
+// what drivers shout when you stand in the way
+export const SHOUT = ['Get off the road!', 'Move! I have a green!', 'Are you asleep? Move!', 'Pavement! That is what it is for!', 'Come on, come on!', 'I nearly hit you, you know that?', 'Out of the way!', 'Some of us have a job to get to!'];
 // parts: solid boxes along the length. wz: axles, wr: wheel radius, tr: track. drive: you can take it
 export const TYPES = {
   pod: { l: 4.3, w: 1.86, h: 1.42, parts: [[-2.15, 2.15, 1.38]], wz: [-1.32, 1.34], wr: 0.33, tr: 1.86, drive: true },
@@ -52,7 +55,7 @@ export const SHAPE = {
   rally: { nose: 0.60, tail: 0.80, lw: 0.88, arch: 0.045, fr: 0.20, ba: -1.42, doors: [-0.42, 0.75, -1.0], belt: 0.955, lamp: 'claw', clad: true }, crest: { nose: 0.72, tail: 0.90, lw: 0.88, arch: 0.07, fr: 0.24, ba: -1.42, doors: [-0.42, 0.75, -1.0], belt: 0.955, lamp: 'claw', clad: true },
   pod: { nose: 0.56, tail: 0.70, lw: 0.87, arch: 0.042, fr: 0.27, ba: -0.95, doors: [-0.37, 0.75, -0.91], belt: 0.955 }, coupe: { nose: 0.50, tail: 0.70, lw: 0.86, arch: 0.034, fr: 0.07, ba: -0.72, doors: [-0.52, 0.75], belt: 0.955 }, taxi: { nose: 0.60, tail: 0.76, lw: 0.87, arch: 0.04, fr: 0.24, ba: -1.05, doors: [-0.42, 0.75, -1.0], belt: 0.955 },
   van: { nose: 0.60, tail: 0.98, lw: 0.86, arch: 0.05, fr: 1.32, ba: -9, doors: [0.42, 1.31], belt: 0.985, box: true } };
-for (const k in FLY) { const b = FLY[k]; TYPES[k] = { ...TYPES[b], fly: true }; OUTLINE[k] = OUTLINE[b]; TUM[k] = TUM[b]; SHAPE[k] = SHAPE[b]; VOICE[k] = 'taxi'; }
+for (const k in FLY) { const b = FLY[k]; TYPES[k] = { ...TYPES[b], fly: true }; OUTLINE[k] = OUTLINE[b]; TUM[k] = TUM[b]; SHAPE[k] = SHAPE[b]; SEAT[k] = SEAT[b]; VOICE[k] = 'taxi'; }
 const VAN = [[-2.75, 0.32, 1.06, 2.10, 1], [-2.6, 0.26, 1.08, 2.13, 1], [0.6, 0.24, 1.08, 2.12, 1], [1.5, 0.24, 1.05, 1.92, 1], [2.3, 0.26, 0.98, 1.12, 0.985], [2.75, 0.34, 0.8, 0, 0.93]];
 // one value of the outline at any z, as a soft curve through the stations
 const curve = (P) => { const n = P.length, m = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)]; return (b[1] - a[1]) / (b[0] - a[0]); }); return (z) => { if (z <= P[0][0]) return P[0][1]; if (z >= P[n - 1][0]) return P[n - 1][1]; let i = 0; while (P[i + 1][0] < z) i++; const h = P[i + 1][0] - P[i][0], t = (z - P[i][0]) / h, u = 1 - t; return u * u * (1 + 2 * t) * P[i][1] + t * t * (3 - 2 * t) * P[i + 1][1] + h * t * u * (u * m[i] - t * m[i + 1]); }; };
@@ -222,14 +225,17 @@ const NEARBY = 14; // how far from a junction a car starts to watch the crossing
 export class Traffic {
   constructor(G, n) {
     this.G = G; this.cars = []; this.parked = []; this.obst = []; this.lanes = []; for (let i = 0; i <= N; i++) for (const ax of [0, 1]) for (const d of [1, -1]) { const off = ax === 0 ? d * 2.5 : -d * 2.5; this.lanes.push({ i, ax, d, c: lineAt(i) + off, cars: [], id: this.lanes.length }); }
-    this.E = HALF + 13; this.t = 0; this.ids = 0; const R = (this.R = rng(77)); this.meshes = {}; this.low = G.world.low; const lv = G.set.quality; this.fine = this.low || lv === 'low' ? 1 : 2; this.close = { phone: 15, low: 22, medium: 32, high: 45, ultra: 65 }[lv] || 45;
+    this.E = HALF + 13; this.turners = []; this.held = new Map(); this.t = 0; this.ids = 0; const R = (this.R = rng(77)); this.meshes = {}; this.low = G.world.low; const lv = G.set.quality; this.fine = this.low || lv === 'low' ? 1 : 2; this.close = { phone: 15, low: 22, medium: 32, high: 45, ultra: 65 }[lv] || 45;
     const kinds = ['pod', 'taxi', 'rally', 'flat', 'crest', 'hawk', 'van', 'taxi', 'coupe', 'muscle', 'pod', 'crest', 'taxi', 'bus', 'rally', 'coupe', 'muscle', 'pod', 'hawk', 'van'], list = [], cnt = {}; let wheels = 0; const add = (ty, c) => { const key = ty + c; cnt[key] = (cnt[key] || 0) + 1; wheels += TYPES[ty].wz.length * 2; return { ty, c, key, t: TYPES[ty] }; };
     for (let k = 0; k < n; k++) { const ty = kinds[k % kinds.length]; list.push(add(ty, ty === 'bus' ? 0 : ty === 'taxi' ? (k % 20 < 10 ? 1 : 0) : R.pick(HUES[ty] || [0, 0, 1, 2, 3, ty === 'coupe' ? 4 : 0]))); }
     this.types = TYPES; this.wreck = new Wreck(G, this); this.bays = this.findBays(this.low ? 36 : 48); const stand = ['taxi', 'hawk', 'coupe', 'rally', 'pod', 'muscle', 'crest', 'taxi', 'pod', 'rally', 'coupe', 'hawk', 'crest', 'muscle'], homes = this.bays.map((b, k) => { const ty = k === 1 ? 'gale' : k === 4 ? 'nomad' : stand[k % stand.length]; return add(ty, ty === 'taxi' ? 0 : HUES[ty] ? HUES[ty][k % 3] : ty === 'coupe' ? [0, 2, 4, 1][k % 4] : [0, 1, 2][k % 3]); });
     const roof = add('dart', 4);
-    for (const key in cnt) { const ty = key.slice(0, -1), mk = (d) => { const g = vehicleGeo(ty, +key.slice(-1), d); if (d) this.wreck.learn(ty, +key.slice(-1), g); return this.inst(g, cnt[key], { casc: 1, cube: true }); }; this.meshes[key] = [mk(0), mk(this.fine)]; }
+    const all = {}, panes = {}; for (const key in cnt) { const ty = key.slice(0, -1), mk = (d) => { const g = vehicleGeo(ty, +key.slice(-1), d); if (!d) return this.inst(g, cnt[key], { casc: 1, cube: true }); this.wreck.learn(ty, +key.slice(-1), g); const [body, pane] = openUp(g, ty), m = this.inst(body, cnt[key], { casc: 1, cube: true }); all[ty] = (all[ty] || 0) + cnt[key]; panes[ty] ||= pane; return m; }; this.meshes[key] = [mk(0), mk(this.fine)]; }
+    // through the windows of those close to you: the cabin, whoever drives, and the panes, which weak machines do without
+    this.cabs = {}; for (const ty in all) { this.cabs[ty] = [this.inst(MB.run(this.fine < 2, () => cabGeo(ty, SHAPE[ty] && !SHAPE[ty].box ? form(ty) : null)), all[ty], { cast: false })]; if (this.fine > 1) { const p = this.inst(panes[ty], all[ty], { cast: false }, GM); p.renderOrder = 11; this.cabs[ty].push(p); } }
+    const av = {}; for (const p of G.peds?.list || []) av[p.h.rig.av.key] = p.h.rig.av; this.drivers = DRIVERS.map(([k]) => (av[k]?.g.attributes.position.array.length ? this.inst(driverGeo(av[k], this.fine < 2 ? 0.03 : 0), n, { cast: false }) : null));
     this.wheels = [0, this.fine].map((d) => this.inst(wheelGeo(d), wheels + (d ? 32 : 0), { casc: 1 }));
-    const mids = this.lanes.filter((l) => l.i > 0 && l.i < N); list.forEach((q, k) => { const L = mids[Math.floor(((k * 7 + 3) % mids.length))]; this.join({ ...q, v: 9, vmax: R.f(8.5, 12.5) * (q.ty === 'bus' || q.ty === 'flat' ? 0.85 : 1), x: 0, z: 0, y: 0, a: 0, horn: 0, spin: 0, steer: 0, off: 0, yo: 0, dizzy: 0, boxes: [] }, L, -this.E + ((k * 0.618) % 1) * this.E * 2); });
+    const mids = this.lanes.filter((l) => l.i > 0 && l.i < N); list.forEach((q, k) => { const L = mids[Math.floor(((k * 7 + 3) % mids.length))]; this.join({ ...q, v: 9, vmax: R.f(8.5, 12.5) * (q.ty === 'bus' || q.ty === 'flat' ? 0.85 : 1), x: 0, z: 0, y: 0, a: 0, horn: 0, spin: 0, steer: 0, off: 0, yo: 0, dizzy: 0, boxes: [] }, L, (((k * 0.618) % 1) * 2 - 1) * (HALF - 24)); });
     homes.forEach((q, k) => { const b = this.bays[k]; this.stand({ ...q, v: 0, vmax: R.f(9, 12), x: b.x, z: b.z, y: 0.155, a: b.a, horn: 0, spin: k, steer: 0, off: 0, yo: 0, dizzy: 0, boxes: [], home: b }); });
     this.roofed = { ...roof, v: 0, x: 0, y: 0, z: 0, a: 0, horn: 0, spin: 0, steer: 0, off: 0, yo: 0, dizzy: 0, boxes: [] }; this.flyers = this.parked.filter((c) => c.t.fly);
     this.addBikes(n, mids); this.gates(); this.bayGeo(); this.M = new T.Matrix4(); this.update(0.016);
@@ -237,7 +243,7 @@ export class Traffic {
   // about one motorbike to seven cars, each in a gap of its own, and some more on their stands at the kerb
   addBikes(n, mids) {
     const R = rng(909), make = (key, o) => ({ ty: key.slice(0, -1), c: +key.slice(-1), key, t: TYPES[key.slice(0, -1)], bike: true, v: 0, vmax: R.f(10, 13.5), x: 0, z: 0, y: 0, a: 0, horn: 0, spin: R() * 6, steer: 0, off: 0, yo: 0, drift: 0, lean: 0, dizzy: 0, boxes: [], ...o }), all = []; this.stands = findStands(this.G, this, this.low ? 12 : 18, lineAt, N, doorBay); this.bikes = [];
-    for (let k = 0, want = Math.max(3, Math.round(n / 7)); k < want; k++) { const c = make(BIKE_KEYS[k % BIKE_KEYS.length], { v: 9, rider: true }); all.push(c); for (let q = 0; q < 60; q++) { const L = mids[Math.floor(R() * mids.length)], s = R.f(-this.E, this.E); if (L.cars.some((o) => Math.abs(o.s - s) < 13)) continue; c.weave = R() * 5; this.join(c, L, s); break; } }
+    for (let k = 0, want = Math.max(3, Math.round(n / 7)); k < want; k++) { const c = make(BIKE_KEYS[k % BIKE_KEYS.length], { v: 9, rider: true }); all.push(c); for (let q = 0; q < 60; q++) { const L = mids[Math.floor(R() * mids.length)], s = R.f(24 - HALF, HALF - 24); if (L.cars.some((o) => Math.abs(o.s - s) < 13)) continue; c.weave = R() * 5; this.join(c, L, s); break; } }
     this.stands.forEach((b, k) => { for (let i = 0; i < (k % 3 === 2 ? 1 : 2); i++) { const u = (i ? 1.18 : -1.18) * b.d, c = make(BIKE_KEYS[(k * 2 + i * 3 + (k >> 2)) % 6], { x: b.x + (b.ax ? u : 0), z: b.z + (b.ax ? 0 : u), y: 0.15, a: b.a + (R() - 0.5) * 0.10, steer: 0.34 }); c.lean = -BIKES[c.ty].side; c.home = { x: c.x, z: c.z, a: c.a, ax: b.ax }; all.push(c); this.stand(c); } });
     this.fleet = new Fleet(this.G, all, this.G.set.quality, this);
   }
@@ -246,7 +252,7 @@ export class Traffic {
   // the outline of a car as curves, for those that have one
   shape(ty) { return SHAPE[ty] ? form(ty) : null; }
   // a vehicle fell apart: nothing of it is solid or in the way of the lights any more
-  takeOut(c) { for (const b of c.boxes) { b.dead = true; b.vx = b.vz = 0; } this.drop(c); if (c.lane) { const a = c.lane.cars, i = a.indexOf(c); if (i >= 0) a.splice(i, 1); c.lane = null; } for (const l of [this.cars, this.parked, this.G.drive?.roll || []]) { const i = l.indexOf(c); if (i >= 0) l.splice(i, 1); } c.free = true; c.v = c.vx = c.vz = c.w = 0; c.roll = false; }
+  takeOut(c) { for (const b of c.boxes) { b.dead = true; b.vx = b.vz = 0; } this.drop(c); if (c.lane) { const a = c.lane.cars, i = a.indexOf(c); if (i >= 0) a.splice(i, 1); c.lane = null; } c.turn = c.hold = null; for (const l of [this.cars, this.parked, this.G.drive?.roll || []]) { const i = l.indexOf(c); if (i >= 0) l.splice(i, 1); } c.free = true; c.v = c.vx = c.vz = c.w = 0; c.roll = false; }
   // a new one of its kind: at its own place at the kerb, or in a lane far from you. False while there is no good place
   comeBack(c, P) {
     const G = this.G, fresh = () => { c.dead = false; c.dmg = 0; c.wk = null; c.taken = false; c.fall = c.lean = c.steer = c.ghost = c.dizzy = 0; c.tilt = c.wy = null; c.v = c.vx = c.vz = c.w = 0; c.pv = null; };
@@ -258,9 +264,9 @@ export class Traffic {
   // ---- cars that move with the traffic, and cars that stand somewhere
   drop(c) { const D = this.G.phys.dyn; for (const b of c.boxes) { const i = D.indexOf(b); if (i >= 0) D.splice(i, 1); } c.boxes = []; }
   box(c, p) { const b = { k: 'car', car: c, p, vx: 0, vz: 0, x0: 0, y0: 0.12, z0: 0, x1: 0, y1: p[2], z1: 0 }; c.boxes.push(b); this.G.phys.dyn.push(b); }
-  join(c, L, s) { this.drop(c); for (const p of c.t.parts) this.box(c, p); c.free = false; c.lane = L; c.s = s; c.y = 0; c.a = laneYaw(L); c.off = c.yo = c.steer = 0; if (c.bike) { c.rider = true; c.drift = c.dv = c.fall = c.lean = c.wh = c.pg = 0; c.tilt = null; } c.hl = c.t.l / 2; L.cars.push(c); this.cars.push(c); }
+  join(c, L, s) { c.who = Math.floor(this.R() * 1e4); c.turn = c.hold = c.plan = c.at = null; this.drop(c); for (const p of c.t.parts) this.box(c, p); c.free = false; c.lane = L; c.s = s; c.y = 0; c.a = laneYaw(L); c.off = c.yo = c.steer = 0; if (c.bike) { c.rider = true; c.drift = c.dv = c.fall = c.lean = c.wh = c.pg = 0; c.tilt = null; } c.hl = c.t.l / 2; L.cars.push(c); this.cars.push(c); }
   // out of the lanes: a car on its own, standing at any angle
-  stand(c) { if (c.lane) { const a = c.lane.cars, i = a.indexOf(c), j = this.cars.indexOf(c); if (i >= 0) a.splice(i, 1); if (j >= 0) this.cars.splice(j, 1); c.lane = null; } this.drop(c); for (let i = 0; i < 5; i++) this.box(c, c.t.parts[0]); c.free = true; c.hl = c.t.l / 2; this.parked.push(c); this.fit(c); }
+  stand(c) { if (c.lane) { const a = c.lane.cars, i = a.indexOf(c), j = this.cars.indexOf(c); if (i >= 0) a.splice(i, 1); if (j >= 0) this.cars.splice(j, 1); c.lane = null; c.turn = c.hold = null; } this.drop(c); for (let i = 0; i < 5; i++) this.box(c, c.t.parts[0]); c.free = true; c.hl = c.t.l / 2; this.parked.push(c); this.fit(c); }
   // solid boxes of a car at any angle: one when it stands square to the streets, five small ones along its length when it does not
   fit(c) { const w = c.t.w / 2, s = Math.sin(c.a), k = Math.cos(c.a), sq = Math.abs(s * k) < (c.bike && c.home && !c.v ? 0.12 : 0.02), vx = c.vx || 0, vz = c.vz || 0, top = (c.y || 0) + c.t.parts[0][2]; for (let i = 0; i < c.boxes.length; i++) { const b = c.boxes[i]; b.off = c.ghost > 0 || (sq && i > 0); let hx, hz, u = 0; if (sq) { hx = Math.abs(s) > 0.5 ? c.hl : w; hz = Math.abs(s) > 0.5 ? w : c.hl; } else { u = (i / 2 - 1) * (c.hl - w); hx = hz = w * (1 - 0.27 * Math.abs(2 * s * k)); } b.x0 = c.x + s * u - hx; b.x1 = c.x + s * u + hx; b.z0 = c.z + k * u - hz; b.z1 = c.z + k * u + hz; b.y0 = (c.y || 0) + 0.12; b.y1 = top; b.vx = vx; b.vz = vz; } }
   // ---- places at the kerb: a flat charging strip beside the pavement, clear of doors, ladders, lifts, lamps, crossings and launch pads
@@ -293,14 +299,41 @@ export class Traffic {
   busy(L, jn) { const at = lineAt(L.i), I = this.lanes; for (const d of [0, 1]) { const X = I[(jn * 2 + (1 - L.ax)) * 2 + d]; for (const c of X.cars) { const q = (c.s - at) * X.d; if (q > -13.4 - c.hl && q < 5.4 + c.hl) return true; } } return false; }
   // slow a car down enough to stop within the gap, but never below the speed of what it follows
   lim(gap, slow) { this.want = Math.min(this.want, Math.max(slow, Math.sqrt(Math.max(0, 2 * 5.5 * (gap - 0.6))))); }
+  // ---- turning. Who turns holds the crossing: nobody else starts across it until he is through. held: crossing to car, c.hold: the crossing he holds
+  owner(key) { const c = this.held.get(key); return c && c.hold === key && c.lane ? c : null; }
+  // the lane a turn leads to, dir 1 left, -1 right. The street beyond must go on to another crossing
+  exit(L, jn, dir) { const d = (L.ax ? -L.d : L.d) * dir, to = L.i + d; return to < 0 || to > N ? null : this.lanes[(jn * 2 + (1 - L.ax)) * 2 + (d > 0 ? 0 : 1)]; }
+  // where to at the next crossing: straight on or round a corner, rather where there are few. A bus or a lorry is too long for the tight corner on the left. stay: not that way again, it waited too long there
+  choose(c, L, jn, stay) {
+    const big = c.t.l > 7, on = jn + L.d >= 0 && jn + L.d <= N, all = []; let sum = 0; for (const dir of [0, 1, -1]) { if (dir === 0 ? !on : dir === stay || (dir === 1 && big)) continue; const M = dir ? this.exit(L, jn, dir) : L; if (!M) continue; const w = (dir ? 0.6 : 1) / (1 + M.cars.length * 0.5); all.push([dir, M, w]); sum += w; }
+    if (!all.length && stay) return this.choose(c, L, jn); let r = this.R() * sum; const q = all.find((o) => (r -= o[2]) <= 0) || all[0] || [0, L]; c.at = jn; c.wait = 0; c.plan = q[0] ? { dir: q[0], M: q[1], jn, r: q[0] > 0 ? 5 : 7.5, v: q[0] > 0 ? 4.6 : 6 } : null;
+  }
+  // may he turn now? Not across somebody who comes towards him, and not into a street that is full right behind the corner
+  clear(c, L, q) {
+    const at = lineAt(q.jn), X = lineAt(L.i), M = q.M; if (q.dir < 0) for (const o of this.lanes[(L.i * 2 + L.ax) * 2 + (L.d > 0 ? 1 : 0)].cars) { if (o.turn || (o.plan && o.at === q.jn)) continue; const u = (o.s - at) * -L.d; if (u > -(16 + o.hl + o.v * 3) && u < 12 + o.hl) return false; }
+    return !M.cars.some((o) => { const u = (o.s - X) * M.d; return u > -12 && u < q.r + 4 + c.hl * 2 + o.hl; });
+  }
+  // round the corner: a quarter of a circle from lane to lane. All this time he counts as a car of the new lane, so those behind him there brake
+  corner(c, L, room, P, peds, obst, dt) {
+    const q = c.turn, s = Math.sin(c.a), k = Math.cos(c.a), w = c.t.w / 2; this.want = Math.min(q.v, c.vmax * STREET.pace); if (c.dizzy > 0) this.want = 0; this.lim(room - 1.6, 1);
+    const see = (o, r, l) => { const x = o.x - c.x, z = o.z - c.z, f = x * s + z * k; if (f > 0 && f < 14 && Math.abs(x * k - z * s) < w + r + 0.2) this.lim(f - c.hl - l - 0.7, 0); }; if (P && P.y < 1) see(P, 0.35, 0.3); for (const p of peds) if (p.near) see(p.h.pos, 0.2, 0.2); for (const o of obst) see(o, o.t.w / 2, o.t.w / 2);
+    c.v = Math.max(0, c.v + clamp(this.want - c.v, -(this.want < c.v ? 11 : 0) * dt, 3.2 * dt)); q.u += (c.v * dt) / q.r; const u = Math.min(q.u, PI / 2), h = q.a + q.dir * u, e = q.e * (1 - u / (PI / 2)); c.a = h; c.spin += (c.v * dt) / c.t.wr;
+    c.x = q.x + q.dir * q.r * (Math.cos(q.a) - Math.cos(h)) + Math.cos(h) * e; c.z = q.z + q.dir * q.r * (Math.sin(h) - Math.sin(q.a)) - Math.sin(h) * e; c.s = L.ax ? c.x : c.z; c.vx = c.v * Math.sin(h); c.vz = c.v * Math.cos(h);
+    if (c.bike) c.lean = damp(c.lean || 0, -q.dir * Math.atan((c.v * c.v) / (q.r * 9.81)), 5, dt); else c.steer = damp(c.steer, q.dir * Math.atan((c.t.wz.at(-1) - c.t.wz[0]) / q.r), 6, dt); this.fit(c);
+    if (q.u >= PI / 2) { c.turn = c.hold = c.plan = c.at = null; c.off = c.yo = 0; if (c.bike) c.drift = c.dv = 0; const D = this.G.phys.dyn; while (c.boxes.length > c.t.parts.length) { const i = D.indexOf(c.boxes.pop()); if (i >= 0) D.splice(i, 1); } for (const b of c.boxes) { b.off = false; b.y0 = 0.12; b.y1 = b.p[2]; } }
+  }
+  // out of his lane and into the corner
+  swing(c) { const L = c.lane, { M, r } = c.plan, i = L.cars.indexOf(c), along = M.c - L.d * r; L.cars.splice(i, 1); M.cars.push(c); c.lane = M; c.turn = { ...c.plan, u: 0, a: laneYaw(L), x: L.ax ? along : L.c, z: L.ax ? L.c : along, e: (c.off + (c.drift || 0)) * (L.ax ? -L.d : L.d) }; c.s = M.ax ? c.x : c.z; while (c.boxes.length < 5) this.box(c, c.t.parts[0]); }
+  // a driver who had to brake for you says what he thinks of it
+  shout(c) { const G = this.G; if (c.bike || (this.shoutT || 0) > this.t || !G.audio?.on) return; const s = SHOUT[Math.floor(Math.random() * SHOUT.length)], T = G.audio.speak({ x: c.x, y: 1.3, z: c.z }, s, DRIVERS[c.who % DRIVERS.length][1], 0.95 + (c.who % 7) * 0.016); this.shoutT = this.t + T + 4; G.hud?.bark({ pos: c, rig: true }, s, Math.max(2.2, T + 0.3)); }
   // brake for somebody standing at o, half-width w
-  look(c, L, o, w) { const a = L.ax ? o.z : o.x; if (o.y >= 1.0 || Math.abs(a - L.c) >= c.t.w / 2 + w) return; const g = ((L.ax ? o.x : o.z) - c.s) * L.d - c.t.l / 2; if (g > -0.3 && g < 11) { this.lim(g - 0.7, 0); if (c.horn <= 0 && g < 8 && c.v > 3) { c.horn = 2.5; this.G.audio?.horn({ x: c.x, y: 1, z: c.z }); } } }
+  look(c, L, o, w) { const a = L.ax ? o.z : o.x; if (o.y >= 1.0 || Math.abs(a - L.c) >= c.t.w / 2 + w) return; const g = ((L.ax ? o.x : o.z) - c.s) * L.d - c.t.l / 2; if (g > -0.3 && g < 11) { this.lim(g - 0.7, 0); if (c.horn <= 0 && g < 8 && c.v > 3) { c.horn = 2.5; this.G.audio?.horn({ x: c.x, y: 1, z: c.z }); if (o === this.G.player?.p) this.shout(c); } } }
   // brake for a car that stands or drives where it likes
-  avoid(c, L, o) { const w = o.t.w / 2, s = Math.sin(o.a), k = Math.cos(o.a); for (let i = -1; i <= 1; i++) { const u = i * (o.hl - w), x = o.x + s * u, z = o.z + k * u; if (Math.abs((L.ax ? z : x) - L.c) > c.t.w / 2 + w + 0.1) continue; const g = ((L.ax ? x : z) - c.s) * L.d - c.hl - w; if (g < -c.hl - w || g > 45) continue; this.lim(g - 1, Math.max(0, (L.ax ? o.vx || 0 : o.vz || 0) * L.d * 0.9)); if (c.horn <= 0 && g < 6 && c.v < 1) { c.horn = 5 + (c.x * 7 % 3); this.G.audio?.horn({ x: c.x, y: 1, z: c.z }); } } }
+  avoid(c, L, o, calm) { const w = o.t.w / 2, s = Math.sin(o.a), k = Math.cos(o.a); for (let i = -1; i <= 1; i++) { const u = i * (o.hl - w), x = o.x + s * u, z = o.z + k * u; if (Math.abs((L.ax ? z : x) - L.c) > c.t.w / 2 + w + 0.1) continue; const g = ((L.ax ? x : z) - c.s) * L.d - c.hl - w; if (g < -c.hl - w || g > 45) continue; this.lim(g - 1, Math.max(0, (L.ax ? o.vx || 0 : o.vz || 0) * L.d * 0.9)); if (!calm && c.horn <= 0 && g < 6 && c.v < 1) { c.horn = 5 + (c.x * 7 % 3); this.G.audio?.horn({ x: c.x, y: 1, z: c.z }); } } }
   // knocked by the car you drive: it slides a little, waits a moment and finds its lane again
   hit(c, nx, nz, dv) { if (c.free) { c.vx = (c.vx || 0) + nx * dv; c.vz = (c.vz || 0) + nz * dv; c.roll = true; if (c.bike) { c.stood = false; c.thud = 0; c.fall = nx * Math.cos(c.a) - nz * Math.sin(c.a) > 0 ? -1 : 1; } return; } const L = c.lane, along = (L.ax ? nx : nz) * L.d, side = L.ax ? nz : nx; c.v = clamp(c.v + along * dv, 0, 14); c.off = clamp(c.off + side * dv * 0.05, -0.45, 0.45); c.yo = clamp(c.yo + side * dv * 0.012 * L.d * (L.ax ? -1 : 1), -0.16, 0.16); c.dizzy = Math.max(c.dizzy, 0.8 + dv * 0.08); }
   update(dt) {
-    this.t += dt; const P = this.G.player?.p, peds = this.G.peds?.list || [], obst = this.obst; if (P && (STREET.cars < 1 || this.idle?.length)) this.thin(P);
+    this.t += dt; const P = this.G.player?.p, peds = this.G.peds?.list || [], obst = this.obst; if (P && (STREET.cars < 1 || this.idle?.length)) this.thin(P); const turners = this.turners, go = []; turners.length = 0; for (const c of this.cars) if (c.turn) turners.push(c);
     for (const L of this.lanes) {
       const cars = L.cars, n = cars.length, ax = L.ax, dir = L.d; if (!n) continue;
       // front car first. The order hardly ever changes, so this is nearly always one pass
@@ -308,32 +341,40 @@ export class Traffic {
       for (let k = 0; k < n; k++) {
         const c = cars[k], hl = c.hl, f = cars[(k - 1 + n) % n]; let room = 999; this.want = c.vmax * STREET.pace; if ((c.dizzy -= dt) > 0) this.want = 0;
         if (n > 1) { let g = (f.s - c.s) * dir; if (g <= 0) g += this.E * 2; room = g - hl - f.hl; this.lim(room - 1.6, f.v * 0.9); }
-        const pos = (c.s + HALF) / PITCH, jn = dir > 0 ? Math.ceil(pos - 0.02) : Math.floor(pos + 0.02); if (jn >= 0 && jn <= N) { const g = (lineAt(jn) - dir * 14.6 - c.s) * dir - hl; if (g > -1.2 && g < 60) { const i = ax ? jn : L.i, j = ax ? L.i : jn; let ok = this.green(i, j, ax) && (g < (c.v * c.v) / 10 || this.green(i, j, ax, 1.1)); if (ok && g < NEARBY && (this.busy(L, jn) || (f.v < 3 && room < g + 20 + hl * 2))) ok = false; if (!ok) this.lim(g, 0); } }
-        c.horn -= dt; if (P) this.look(c, L, P, 0.35); for (let i = 0; i < peds.length; i++) if (peds[i].near) this.look(c, L, peds[i].h.pos, 0.1); for (let i = 0; i < obst.length; i++) this.avoid(c, L, obst[i]);
+        if (c.turn) { c.horn -= dt; this.corner(c, L, room, P, peds, obst, dt); continue; }
+        const pos = (c.s + HALF) / PITCH, jn = dir > 0 ? Math.ceil(pos - 0.02) : Math.floor(pos + 0.02); if (jn >= 0 && jn <= N) { const g = (lineAt(jn) - dir * 14.6 - c.s) * dir - hl; if (g > -1.2 && g < 60) { const i = ax ? jn : L.i, j = ax ? L.i : jn; let ok = this.green(i, j, ax) && (g < (c.v * c.v) / 10 || this.green(i, j, ax, 1.1)); if (c.at !== jn && g > 2) this.choose(c, L, jn); const q = c.at === jn ? c.plan : null, key = 1 + i * 10 + j, own = this.owner(key);
+          /* too late to stop, and the crossing is his: he goes through with it */ if (own === c && g < Math.max(1, (c.v * c.v) / 10)) ok = true; if (ok && g < NEARBY && own !== c && ((own && own.from !== L) || this.busy(L, jn) || (q ? own || !this.clear(c, L, q) : f.v < 3 && room < g + 20 + hl * 2))) { ok = false; if (q && g < 2 && c.v < 0.5 && (c.wait += dt) > 9) this.choose(c, L, jn, q.dir); }
+          if (ok && q && g < NEARBY) { c.hold = key; c.from = L; this.held.set(key, c); } if (!ok) { c.hold = null; this.lim(g, 0); } }
+          // as slow as the corner wants it, from where it begins
+          if (c.plan && c.at === jn) { const e = (c.plan.M.c - dir * c.plan.r - c.s) * dir; if (c.hold && e <= 0) go.push(c); else this.want = Math.min(this.want, Math.sqrt(c.plan.v ** 2 + 2 * 4 * Math.max(0, e))); } }
+        c.horn -= dt; if (P) this.look(c, L, P, 0.35); for (let i = 0; i < peds.length; i++) if (peds[i].near) this.look(c, L, peds[i].h.pos, 0.1); for (let i = 0; i < obst.length; i++) this.avoid(c, L, obst[i]); for (const o of turners) if (Math.abs(o.x - c.x) + Math.abs(o.z - c.z) < 50) this.avoid(c, L, o, true); if (c.steer && !c.bike) c.steer = damp(c.steer, 0, 6, dt);
         const want = this.want; c.v += clamp(want - c.v, -(want < c.v ? 11 : 0) * dt, (c.bike ? 5.2 : 3.2) * dt); c.v = Math.max(0, c.v); c.s += c.v * dir * dt; if (c.s * dir > this.E) c.s = -this.E * dir;
         if (c.off || c.yo) { const q = Math.min(1, c.v * 0.12 * dt); c.off -= c.off * q; c.yo -= c.yo * q; if (Math.abs(c.off) + Math.abs(c.yo) < 0.002) c.off = c.yo = 0; }
         const yaw = c.bike ? wander(c, dt, this.R) : 0, line = L.c + c.off + (c.drift || 0), x = (c.x = ax ? c.s : line), z = (c.z = ax ? line : c.s), vx = (c.vx = ax ? c.v * dir : 0), vz = (c.vz = ax ? 0 : c.v * dir), w = c.t.w / 2; c.a = laneYaw(L) + c.yo + yaw; c.spin += (c.v * dt) / c.t.wr;
         for (let i = 0; i < c.boxes.length; i++) { const b = c.boxes[i], p0 = b.p[0] * dir, p1 = b.p[1] * dir, lo = Math.min(p0, p1), hi = Math.max(p0, p1); b.x0 = ax ? x + lo : x - w; b.x1 = ax ? x + hi : x + w; b.z0 = ax ? z - w : z + lo; b.z1 = ax ? z + w : z + hi; b.vx = vx; b.vz = vz; }
       }
     }
+    for (const c of go) if (c.lane && !c.turn) this.swing(c);
     this.wreck.update(dt); this.draw(); if (P) { this.voices(P); this.shove(dt); }
   }
   // the four nearest running engines, for the sound
   voices(P) { const A = this.G.audio; if (!A?.carNear) return; const best = (this.loud ||= [{}, {}, {}, {}]); for (const b of best) { b.d = 70; b.c = null; } for (const c of this.cars) { const d = Math.hypot(c.x - P.x, P.y, c.z - P.z); if (d >= best[3].d) continue; let i = 3; while (i > 0 && best[i - 1].d > d) { best[i].d = best[i - 1].d; best[i].c = best[i - 1].c; i--; } best[i].d = d; best[i].c = c; } for (const b of best) if (b.c) A.carNear((b.c.id ||= ++this.ids), b.c.x, 0.6, b.c.z, b.c.v, VOICE[b.c.ty]); }
-  inst(geo, n, o) { const m = new T.InstancedMesh(geo, worldI, n); m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); this.G.world.add(m, o); return m; }
+  inst(geo, n, o, mat = worldI) { if (!geo.boundingSphere) geo.computeBoundingSphere(); /* asked for later, when the points have already gone to the graphics card */ const m = new T.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); this.G.world.add(m, o); return m; }
   // hand every visible car and wheel to the graphics card: the fine shapes close to you, the plain ones further away
   draw() {
-    const P = this.G.dev?.pos || this.G.player?.p, px = P?.x || 0, pz = P?.z || 0, py = P?.y || 0, ms = this.meshes, W = this.wheels, far = this.low ? 60 : 150, rest = this.low ? 170 : 900, w = [0, 0]; for (const k in ms) ms[k][0].count = ms[k][1].count = 0; this.fleet?.begin();
+    const P = this.G.dev?.pos || this.G.player?.p, px = P?.x || 0, pz = P?.z || 0, py = P?.y || 0, ms = this.meshes, W = this.wheels, far = this.low ? 60 : 150, rest = this.low ? 170 : 900, w = [0, 0]; for (const k in ms) ms[k][0].count = ms[k][1].count = 0; const see = this.see ||= [...Object.values(this.cabs).flat(), ...this.drivers.filter(Boolean)]; for (const m of see) m.count = 0; this.fleet?.begin();
     for (const l of [this.cars, this.parked]) for (const c of l) {
       const d = Math.hypot(c.x - px, c.z - pz, py), f = d < this.close ? 1 : 0, m = ms[c.key]?.[f]; if (l === this.parked && d > rest) continue; if (c.bike) { this.fleet?.put(c, d); continue; }
-      const wk = c.wk; if (!c.inside && !c.shut && !wk) { this.M.makeRotationY(c.a).setPosition(c.x, c.y, c.z); m.setMatrixAt(m.count++, this.M); } if (d > far) continue;
+      const wk = c.wk; if (!c.inside && !c.shut && !wk) { this.M.makeRotationY(c.a).setPosition(c.x, c.y, c.z); m.setMatrixAt(m.count++, this.M); if (f) this.inside(c); } if (d > far) continue;
       const t = c.t, S = Math.sin(c.a), K = Math.cos(c.a); for (let i = 0; i < (t.fly ? 0 : t.wz.length); i++) for (const s of [1, -1]) { if (wk?.wh?.[i * 2 + (s > 0 ? 0 : 1)]) continue; const u = t.wz[i], x = c.x + K * s * (t.tr / 2 + 0.004) + S * u, z = c.z - S * s * (t.tr / 2 + 0.004) + K * u; this.wheel(W[f].instanceMatrix.array, w[f]++, x, (c.wy ? c.wy[i * 2 + (s > 0 ? 0 : 1)] : c.y) + t.wr, z, c.a + (i === t.wz.length - 1 ? c.steer : 0) + (s > 0 ? 0 : PI), c.spin * s, t.wr); }
     }
     this.wreck.wheels((b, low) => { if (w[1] >= W[1].instanceMatrix.count) return; const q = _q.copy(b.q); if (b.sd < 0) q.multiply(_half); this.M.compose(_p.set(0.1225, 0, 0).applyQuaternion(q).add(b.p), q, _s.set(0.245, b.r, b.r)); this.M.elements[13] += low; W[1].setMatrixAt(w[1]++, this.M); }, false);
-    this.fleet?.end(); for (const i of [0, 1]) { W[i].count = w[i]; W[i].visible = w[i] > 0; W[i].instanceMatrix.needsUpdate = true; for (const k in ms) { const m = ms[k][i]; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; } }
+    this.fleet?.end(); for (const m of see) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; } for (const i of [0, 1]) { W[i].count = w[i]; W[i].visible = w[i] > 0; W[i].instanceMatrix.needsUpdate = true; for (const k in ms) { const m = ms[k][i]; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; } }
   }
+  // what is behind the windows of a car whose place is in this.M. Nobody sits in the ones at the kerb
+  inside(c) { for (const m of this.cabs[c.ty] || []) m.setMatrixAt(m.count++, this.M); const d = c.lane && this.drivers[c.who % this.drivers.length], S = SEAT[c.ty]; if (!d || !S) return; const e = this.M.elements; e[12] += e[0] * S[0] + e[8] * S[2]; e[13] += S[1]; e[14] += e[2] * S[0] + e[10] * S[2]; d.setMatrixAt(d.count++, this.M); }
   // turn about the axle, then about the upright; written out, because there are hundreds of them
   wheel(A, i, x, y, z, a, spin, r) { const c = Math.cos(a), s = Math.sin(a), p = Math.cos(spin), q = Math.sin(spin), o = i * 16, w = 0.245; A[o] = c * w; A[o + 1] = 0; A[o + 2] = -s * w; A[o + 3] = 0; A[o + 4] = s * q * r; A[o + 5] = p * r; A[o + 6] = c * q * r; A[o + 7] = 0; A[o + 8] = s * p * r; A[o + 9] = -q * r; A[o + 10] = c * p * r; A[o + 11] = 0; A[o + 12] = x; A[o + 13] = y; A[o + 14] = z; A[o + 15] = 1; }
   // a car that meets the player pushes, and hurts if it was quick
-  shove(dt) { const pl = this.G.player, p = pl.p, r = 0.31; if (pl.state === 'drive') return; for (const c of this.cars) { if (Math.abs(c.x - p.x) > 8 || Math.abs(c.z - p.z) > 8) continue; for (const b of c.boxes) { if (p.x + r <= b.x0 || p.x - r >= b.x1 || p.z + r <= b.z0 || p.z - r >= b.z1 || p.y >= b.y1 - 0.12 || p.y + pl.h <= b.y0) continue; if (pl.skipRef === b) continue; const L = c.lane, sg = L.d; const front = L.ax ? (sg > 0 ? b.x1 : b.x0) : sg > 0 ? b.z1 : b.z0; const me = L.ax ? p.x : p.z; const dep = (front - me) * sg + r; if (dep < 1.2 && c.v > 0.2) { const o = { x: 0, z: 0 }; o[L.ax ? 'x' : 'z'] = (dep + 0.02) * sg; this.G.phys.move(p, 0.3, pl.h, o.x, 0, o.z, { skip: (q) => q.ref === b }); if (c.v > 5 && (this.hitT || 0) < this.t) { this.hitT = this.t + 1; pl.hurt(Math.min(60, (c.v - 3) * 6), 'car'); pl.v[L.ax ? 'x' : 'z'] = sg * c.v * 0.9; pl.v.y = 3; if (pl.state === 'ground') pl.set('air'); this.G.audio?.thud(p); } } else { const side = L.ax ? (p.z < c.z ? -1 : 1) : p.x < c.x ? -1 : 1; const d = L.ax ? (side < 0 ? b.z0 - r - p.z : b.z1 + r - p.z) : side < 0 ? b.x0 - r - p.x : b.x1 + r - p.x; this.G.phys.move(p, 0.3, pl.h, L.ax ? 0 : d * Math.min(1, dt * 20), 0, L.ax ? d * Math.min(1, dt * 20) : 0, { skip: (q) => q.ref === b }); } } } }
+  shove(dt) { const pl = this.G.player, p = pl.p, r = 0.31; if (pl.state === 'drive') return; for (const c of this.cars) { if (Math.abs(c.x - p.x) > 8 || Math.abs(c.z - p.z) > 8) continue; for (const b of c.boxes) { if (p.x + r <= b.x0 || p.x - r >= b.x1 || p.z + r <= b.z0 || p.z - r >= b.z1 || p.y >= b.y1 - 0.12 || p.y + pl.h <= b.y0) continue; if (pl.skipRef === b || b.off) continue; if (c.turn) { const x = p.x - (b.x0 + b.x1) / 2, z = p.z - (b.z0 + b.z1) / 2, l = Math.hypot(x, z) || 1, m = Math.max(0.02, r + (b.x1 - b.x0) / 2 - Math.max(Math.abs(x), Math.abs(z)) + 0.02); this.G.phys.move(p, 0.3, pl.h, (x / l) * m, 0, (z / l) * m, { skip: (q) => q.ref === b }); continue; } const L = c.lane, sg = L.d; const front = L.ax ? (sg > 0 ? b.x1 : b.x0) : sg > 0 ? b.z1 : b.z0; const me = L.ax ? p.x : p.z; const dep = (front - me) * sg + r; if (dep < 1.2 && c.v > 0.2) { const o = { x: 0, z: 0 }; o[L.ax ? 'x' : 'z'] = (dep + 0.02) * sg; this.G.phys.move(p, 0.3, pl.h, o.x, 0, o.z, { skip: (q) => q.ref === b }); if (c.v > 5 && (this.hitT || 0) < this.t) { this.hitT = this.t + 1; pl.hurt(Math.min(60, (c.v - 3) * 6), 'car'); pl.v[L.ax ? 'x' : 'z'] = sg * c.v * 0.9; pl.v.y = 3; if (pl.state === 'ground') pl.set('air'); this.G.audio?.thud(p); } } else { const side = L.ax ? (p.z < c.z ? -1 : 1) : p.x < c.x ? -1 : 1; const d = L.ax ? (side < 0 ? b.z0 - r - p.z : b.z1 + r - p.z) : side < 0 ? b.x0 - r - p.x : b.x1 + r - p.x; this.G.phys.move(p, 0.3, pl.h, L.ax ? 0 : d * Math.min(1, dt * 20), 0, L.ax ? d * Math.min(1, dt * 20) : 0, { skip: (q) => q.ref === b }); } } } }
 }

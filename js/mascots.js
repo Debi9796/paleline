@@ -8,11 +8,12 @@ const V = T.Vector3, SEAT = { chair: 0.51, stool: 0.78 }, TOP = { desk: 0.74, co
 const CREAM = lin([0.93, 0.90, 0.83]), INK = lin([0.10, 0.12, 0.16]), CORAL = lin([0.93, 0.42, 0.33]), MINT = lin([0.47, 0.80, 0.70]), PINK = lin([0.95, 0.60, 0.58]), SUN = lin([0.96, 0.76, 0.30]), SKY = [[0.36, 0.56, 0.86], [0.52, 0.70, 0.93], [0.72, 0.84, 0.97]].map(lin), COVER = [CORAL, MINT, SKY[0], SUN];
 // where the eyes sit: half the gap, height, depth
 const EYE = [[0.075, 0.33, 0.176], [0.09, 0.35, 0.187], [0.085, 0.31, 0.2]];
-const SAY = [
+export const SAY = [
   ['The people went home at five. I do not have a five.', 'Do you have an appointment? The roof is not an appointment.', 'I read every form twice. Somebody has to.'],
   ['They asked me to fix the printer. Now I am the printer.', 'Four thousand letters today. All of them from me.', 'I file things. Then I file where I filed them.'],
   ['Good day, how may I help? No, really, how? Nobody told me.', 'Please hold. I love to say that.', 'Next time, try the door. It is lovely. It opens.'],
-], FEAR = ['Under the desk! Under the desk!', 'Save the file first! Save the file!', 'This was not in my training!'], CALM = ['Is it over? Good. Back to work.', 'I will need a form for that.', 'I counted to three. That is safe, yes?'];
+];
+export const FEAR = ['Under the desk! Under the desk!', 'Save the file first! Save the file!', 'This was not in my training!'], CALM = ['Is it over? Good. Back to work.', 'I will need a form for that.', 'I counted to three. That is safe, yes?'];
 // who works on a storey, worked out once per floor plan. Nobody at all on most of them
 export function crew(P) {
   if (P.crew) return P.crew; const { s, f } = P, L = (P.crew = []); if (P.kind === 'lounge' || hash(s.seed, f, 71) > (P.kind === 'lobby' ? 0.14 : 0.06)) return L; const seats = P.items.filter((q) => SEAT[q.k]), k0 = Math.floor(hash(s.seed, f, 72) * 60);
@@ -54,7 +55,7 @@ export class Mascots {
   }
   // a shot, a blast or a breaking window: down they go. Nothing in the game can hurt them
   scare(p, r) { for (const w of this.list) if (Math.abs(w.y - p.y) < 6 && Math.hypot(w.x - p.x, w.z - p.z) < Math.min(r, 24)) { if (!w.hide && w.n === 0) this.say(w, FEAR, true); w.hide = 2.6 + w.n * 0.5 + Math.random(); } }
-  say(w, L, force) { const G = this.G; if (this.said > 0 && !force) return false; this.said = 3; w.pos ||= { x: w.x, y: w.y + 0.28, z: w.z }; G.hud?.bark({ pos: w.pos }, L[Math.floor(Math.random() * L.length)], force ? 2 : 3.6); for (let i = 0; i < 4; i++) { const f = 520 + w.kind * 130 + Math.random() * 260; G.audio?.tone({ p: w.pos, r: 16, f, f2: f * (0.8 + Math.random() * 0.6), t: 0.07, a: 0.01, g: 0.12, d: i * 0.1, type: 'triangle' }); } return true; }
+  say(w, L, force) { const G = this.G; if (this.said > 0 && !force) return false; this.said = 3; w.pos ||= { x: w.x, y: w.y + 0.28, z: w.z }; const s = L[Math.floor(Math.random() * L.length)], T = G.audio?.speak?.(w.pos, s, 'b', 0.95 + w.kind * 0.05) || 0; this.said = Math.max(3, T); G.hud?.bark({ pos: w.pos }, s, Math.max(force ? 2 : 3.6, T + 0.3)); if (!T) for (let i = 0; i < 4; i++) { const f = 520 + w.kind * 130 + Math.random() * 260; G.audio?.tone({ p: w.pos, r: 16, f, f2: f * (0.8 + Math.random() * 0.6), t: 0.07, a: 0.01, g: 0.12, d: i * 0.1, type: 'triangle' }); } return true; }
   update(dt) {
     const G = this.G, P = G.player, L = this.list; this.said -= dt; L.length = 0; for (const a of G.interiors.on.values()) for (const w of crew(a.P)) if (L.length < MAX) L.push(w); this.show(L.length > 0); if (!L.length) return; const N = [0, 0, 0, 0, 0], put = (i, m) => this.meshes[i].setMatrixAt(N[i]++, m);
     for (const w of L) {

@@ -26,7 +26,9 @@ export class Hud {
   bark(h, text, t) { this.barks = this.barks.filter((b) => b.h !== h); this.barks.push({ h, text, t, T: t }); if (this.barks.length > 4) this.barks.shift(); }
   hitmark(how) { this.hm = how === 'kill' ? 0.26 : 0.16; this.how = how; }
   toast(s, t = 2.6) { this.tst = { s, t, T: t }; }
-  radio(who, s) { const o = { who, s, t: 2.4 + s.length * 0.052 }; if (this.rad && this.rad.t > 1.2) { this.queue = [o]; this.rad.t = 1.2; } else this.rad = o; }
+  radio(who, s) { const o = { who, s, t: 2.4 + s.length * 0.052 }; if (this.rad && this.rad.t > 1.2) { this.queue = [o]; this.rad.t = 1.2; } else this.air(o); }
+  // a caller is on: heard too, unless the recording names other keys than yours
+  air(o) { this.rad = o; const s = o?.s, I = this.G.input; if (s && (I?.words?.(s) ?? s) === s) o.t = Math.max(o.t, (this.G.audio?.speak(null, s, o.who) || 0) + 0.5); }
   // things that happen in the game, passed on by G.event
   on(n, d) { if (n === 'earn' && d?.text) this.earned = { s: `Ammo earned: ${d.text}`, t: 4 }; }
   title(a, b, done) { const t = done ? 6.5 : 5; this.ttl = { a, b, done, t, T: t }; }
@@ -276,7 +278,7 @@ export class Hud {
 
   // ---- words in the middle: subtitles, prompt, titles, short notes
   mid(c, W, H, k, L, dt) {
-    const G = this.G, I = G.input, say = (s) => I?.words?.(s) ?? s; if (this.rad && !(L.touch && !L.tall && this.ttl)) { this.rad.t -= dt; if (this.rad.t <= 0) this.rad = this.queue.shift() || null; }
+    const G = this.G, I = G.input, say = (s) => I?.words?.(s) ?? s; if (this.rad && !(L.touch && !L.tall && this.ttl)) { this.rad.t -= dt; if (this.rad.t <= 0) this.air(this.queue.shift() || null); }
     let y = L.touch ? L.base : H - 92 * k; if (L.hurt && L.touch) y = Math.min(y, L.hurt); L.tip = L.touch ? y : L.base; if (L.touch && L.hint) y -= (5 + 21 * L.hint.q.length) * k;
     // a phone on its side has room only between the thumbs
     const mx = L.touch ? L.cx : W / 2, lying = L.touch && !L.tall, wide = (a, b) => (lying ? L.sub : L.touch ? Math.min(a, L.sub) : Math.min(a, W * b));

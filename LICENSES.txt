@@ -105,4 +105,8 @@ The runners' arms (assets/arms): shape made from the base body and shape targets
   None of MakeHuman's program code is used. Muscles, sleeves, wrist bands, skin pictures and materials are our own work
   (tools/arms-build).
 
-PeerJS 1.5.5 (js/lib/peerjs.min.js), used for online play outside claude.ai: Copyright (c) 2015 Michelle Bu and Eric Zhang, MIT License (github.com/peers/peerjs).
+
+== Voices (assets/snd/c.txt)
+Every line was spoken by Kokoro-82M, an open speech model by hexgrad, released under the Apache License 2.0:
+https://huggingface.co/hexgrad/Kokoro-82M and https://www.apache.org/licenses/LICENSE-2.0 . No actor was recorded.
+How they were made: tools/voice.

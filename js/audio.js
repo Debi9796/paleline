@@ -96,6 +96,10 @@ export class Audio {
   boom(p) { this.noise({ p, r: 160, f: 500, f2: 60, type: 'lowpass', t: 0.7, g: 1.6, q: 0.5 }); this.tone({ p, r: 160, f: 130, f2: 34, t: 0.5, g: 1 }); }
   horn(p) { if (this.hit('horn', { p, r: 80, g: 0.75, rate: 0.95, vary: 0.05 })) return; for (const f of [392, 494]) this.tone({ p, r: 70, f, t: 0.38, a: 0.02, g: 0.16, type: 'square' }); }
   alert(p) { for (let i = 0; i < 2; i++) this.tone({ p, r: 80, f: 880, f2: 660, t: 0.11, g: 0.22, d: i * 0.15, type: 'square' }); }
+  // somebody says a line: who as in tools/voice/lines.cjs, at p or in your ear. Answers how long it takes, 0 for a line without a voice, which is mumbled instead
+  speak(p, text, who = 'm', rate = 1) {
+    if (!this.on) return 0; const n = `${who}:${text}`, w = this.bank?.words; if (!w || !Object.hasOwn(w, n)) { if (p && who !== 'b') this.mutter(p, who === 'f'); return 0; }
+    this.bank.line(n).then((ok) => { if (ok) this.hit(n, { p, r: 42, g: p ? 1.5 : 0.8, rate, vary: 0 }); else if (p) this.mutter(p, who === 'f'); }); return w[n][2] / rate; }
   mutter(p, fem) { const b = fem ? 215 : 125; let d = 0; const n = 4 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) { const t = 0.07 + Math.random() * 0.09; this.tone({ p, r: 26, f: b * (0.9 + Math.random() * 0.35), f2: b * (0.8 + Math.random() * 0.3), t, a: 0.015, g: 0.18, d, type: 'sawtooth' }); this.noise({ p, r: 26, f: 700 + Math.random() * 1500, q: 5, t, g: 0.3, d }); d += t + 0.03; } }
   // the wingsuit, beat by beat (wing.js says when): cloth as the arms cross, air as they swing out, the crack when the cells fill, and folding away. k: how hard, 0 to 1
   wing(beat, k) {

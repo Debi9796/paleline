@@ -7,7 +7,7 @@ import { hasGlass, glassRect } from './plan.js';
 export const R = 0.3, TALL = 1.8, LOW = 1.0, EYE = 1.66, MILE = 1609.34;
 export const FAST = 2.9 /* quick enough to slide, vault and leap */, TWO_FLOORS = 2 * FH, DIVE = 12, CHUTE = 4.5, REST = 2 /* seconds between two bunny hops */;
 // what the Dev studio can change (tune.js). Speeds in m/s, times in seconds
-export const K = { walk: 1.5, run: 3.2, sprint: 4.65, agile: 1.75, agileT: 6.5, agileCd: 2, surge: 3, leapV: 0.25, rise: 1, air: 11, lunge: 5.8, jump: 5.7, g: 13.5, fall: 1, slide: 6.2, slip: 0.55, slideT: 1.8, hop: 1.05, hopT: 5, wallT: 2, wallV: 1, wallG: 3.2, off: 5.2, offUp: 5.4, up: 4.6, down: 3.9, drop: 10, pull: 0.4, vault: 0.26, wingTurn: 2.9, wingLift: 0.022, wingDrag: 1, wingTop: 62, chute: 7.4, chuteV: 4.3, chuteDive: 11, chuteFall: 7.2, padHop: 1, padV: 0.35, padMax: 60, padRace: 32, hookR: 75, hookV: 30, hookUp: 11, hookCd: 1.5, panic: 20, halo: 60, haloV: 42 };
+export const K = { walk: 1.5, run: 3.2, sprint: 4.65, agile: 1.75, agileT: 6.5, agileCd: 2, surge: 3, leapV: 0.25, rise: 1, air: 11, lunge: 5.8, jump: 5.7, g: 13.5, fall: 1, slide: 6.2, slip: 0.55, slideT: 1.8, hop: 1.05, hopT: 5, wallT: 2, wallV: 1, wallG: 3.2, off: 5.2, offUp: 5.4, up: 4.6, down: 3.9, drop: 10, pull: 0.4, vault: 0.26, wingTurn: 2.9, wingLift: 0.022, wingDrag: 1, wingTop: 62, chute: 7.4, chuteV: 4.3, chuteDive: 11, chuteFall: 7.2, padHop: 1, padV: 0.35, padMax: 60, padRace: 32, hookR: 75, hookV: 30, hookUp: 11, hookSw: 11, hookCd: 1.5, panic: 20, halo: 60, haloV: 42 };
 tune('Running', 'run', K, [['walk', 'Walking speed', 0.5, 4, 0.05, 'm/s'], ['agile', 'Agile sprint', 1, 4, 0.05, 'x'], ['agileT', 'Agile sprint, how long', 1, 30, 0.5, 's'], ['agileCd', 'Agile sprint, recharge', 0, 10, 0.5, 's'], ['surge', 'Surge speed', 1, 5, 0.1, 'x'], ['run', 'Speed while aiming or sideways', 1, 12, 0.05, 'm/s'], ['sprint', 'Sprinting speed', 1, 20, 0.05, 'm/s'], ['rise', 'Acceleration', 0.1, 5, 0.05, 'x'], ['lunge', 'Speed of a dive from the ground', 2, 15, 0.1, 'm/s']]);
 tune('Jumping', 'jump', K, [['jump', 'Jump, speed upwards', 1, 20, 0.1, 'm/s'], ['leapV', 'Higher jump the faster you run', 0, 1, 0.05, ''], ['g', 'Gravity', 2, 40, 0.1, 'm/s²'], ['air', 'Steering in the air', 0, 40, 0.5, 'm/s²'], ['fall', 'Damage of a long fall', 0, 3, 0.05, 'x'], ['hop', 'Bunny hop, speed gained', 1, 1.5, 0.01, 'x'], ['hopT', 'Bunny hop, how long it lasts', 0, 20, 0.5, 's']]);
 tune('Sliding', 'slide', K, [['slide', 'Speed at the start', 3, 15, 0.1, 'm/s'], ['slip', 'Friction', 0.05, 3, 0.05, ''], ['slideT', 'Longest slide', 0.4, 6, 0.1, 's']]);
@@ -16,7 +16,7 @@ tune('Climbing', 'climb', K, [['up', 'Up a ladder', 1, 15, 0.1, 'm/s'], ['down',
 tune('Gliding', 'glide', K, [['wingTurn', 'Wingsuit, how fast it turns', 0.5, 10, 0.1, ''], ['wingLift', 'Wingsuit, lift', 0.005, 0.08, 0.001, ''], ['wingDrag', 'Wingsuit, drag', 0, 4, 0.05, 'x'], ['wingTop', 'Wingsuit, top speed', 15, 120, 1, 'm/s'], ['chute', 'Parachute, speed forward', 2, 25, 0.1, 'm/s'], ['chuteV', 'Parachute, speed downwards', 1, 15, 0.1, 'm/s'], ['chuteDive', 'Parachute leaning forward, speed', 3, 35, 0.5, 'm/s'], ['chuteFall', 'Parachute leaning forward, downwards', 2, 20, 0.1, 'm/s']]);
 tune('Falling', 'jump', K, [['panic', 'Panic from this height', 5, 60, 1, 'm'], ['halo', 'HALO jump from this height', 20, 200, 1, 'm'], ['haloV', 'HALO, fastest fall', 15, 58, 1, 'm/s']]);
 tune('Launch pads', 'pad', K, [['padHop', 'Height of a hop', 0.1, 4, 0.05, 'x'], ['padMax', 'Highest jump, single player and co-op', 10, 240, 1, 'm'], ['padRace', 'Highest jump in races', 10, 240, 1, 'm'], ['padV', 'Speed kept sideways', 0, 1, 0.05, 'x']]);
-tune('Grappling hook', 'hook', K, [['hookR', 'Range', 10, 150, 1, 'm'], ['hookV', 'Speed of the pull', 5, 60, 1, 'm/s'], ['hookUp', 'Throw upwards at the end', 0, 30, 0.5, 'm/s'], ['hookCd', 'Recharge', 0, 10, 0.1, 's']]);
+tune('Grappling hook', 'hook', K, [['hookR', 'Range', 10, 150, 1, 'm'], ['hookV', 'Speed of the pull', 5, 60, 1, 'm/s'], ['hookUp', 'Throw upwards at the end', 0, 30, 0.5, 'm/s'], ['hookSw', 'Push while you swing', 0, 30, 0.5, 'm/s²'], ['hookCd', 'Recharge', 0, 10, 0.1, 's']]);
 // a dive from the ground: how high your body goes by itself, and the highest thing it can be stretched over
 const HOP = 0.62, OVER = 1.3;
 export const WET_SLIDE = 0.45, WET_PUSH = 0.75; // friction of shoes on wet ground: sliding to a stop, and pushing off
@@ -237,7 +237,9 @@ export class Player {
     const h = this.hk, p = this.p, v = this.v; let x = h.x - p.x, y = h.y - p.y - 1.2, z = h.z - p.z, l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l; v.y -= K.g * dt; this.height(TALL);
     if (!h.L) { const a = Math.min(60, 14 + 0.7 * Math.max(0, this.peak - p.y)); v.x += x * a * dt; v.y += y * a * dt; v.z += z * a * dt; const s = Math.hypot(v.x, v.y, v.z); if (s > 58) { const k = 58 / s; v.x *= k; v.y *= k; v.z *= k; } if (y >= 0 || l < 1.5) { h.L = clamp(Math.hypot(x, z) * l + 0.35 * h.d, 5, 30); const n = h.n || { x: 0, z: 0 }, d = Math.min(0, v.x * n.x + v.z * n.z); v.x -= n.x * (d - 1.5); v.z -= n.z * (d - 1.5); } /* past the point: along the wall, not into it */ }
     else {
-      const [wx, wz, wl] = this.wish(I); v.x += wx * 6 * wl * dt; v.z += wz * 6 * wl * dt; const out = -(v.x * x + v.y * y + v.z * z);
+      // the rope reels in to its length: as with a skater who pulls the arms in, that makes you quicker
+      if (h.to < h.L) { const L = Math.max(h.to, h.L - 14 * dt), k = Math.min(1.05, h.L / L); h.L = L; v.x *= k; v.y *= k; v.z *= k; }
+      const [wx, wz, wl] = this.wish(I), pu = (h.free ? K.hookSw : 6) * wl * dt; v.x += wx * pu; v.z += wz * pu; if (h.free) { const s = Math.hypot(v.x, v.y, v.z); if (s > 28) { v.x *= 28 / s; v.y *= 28 / s; v.z *= 28 / s; } } const out = -(v.x * x + v.y * y + v.z * z);
       if (l >= h.L && out > 0) {
         const s = Math.hypot(v.x, v.y, v.z); v.x += x * out; v.y += y * out; v.z += z * out; let q = Math.hypot(v.x, v.y, v.z), keep = 1;
         // the jerk: what fell straight down goes the way you look, but never into the wall that holds the hook. The steeper the turn, the more of it is lost
@@ -248,9 +250,18 @@ export class Player {
     if (res.y && vy <= 0) { this.peak = Math.max(this.peak, p.y + Math.min(28, (vy * vy) / (2 * K.g))); this.land(res.y, I); return; } if (res.y) v.y = 0;
     const hit = res.x || res.z; if (hit) { if (this.smash(hit, Math.hypot(vx, vz))) { v.x = vx * 0.85; v.z = vz * 0.85; } else { const n = Math.hypot(res.x ? vx : 0, res.z ? vz : 0); if (res.x) v.x = vx * -0.5; if (res.z) v.z = vz * -0.5; /* feet first: you kick off */ if (n > 3) this.ev('hand', { wall: n }); if (n > 20) this.hurt((n - 20) * 3, 'crash'); } }
     if (h.taut) { x = h.x - p.x; y = h.y - p.y - 1.2; z = h.z - p.z; l = Math.hypot(x, y, z) || 1; const o = (l - h.L) / l; if (o > 0) this.phys.move(p, R, this.h, x * o, y * o, z * o, { skip: this.skipFn() }); h.still = Math.hypot(v.x, v.y, v.z) < 1.6 ? h.still + dt : 0; }
-    if (this.jumpBuf > 0 || h.still > 0.8 || this.t > 15) { if (this.jumpBuf > 0 && h.L) v.y += 3.5; this.jumpBuf = 0; if (h.L) this.peak = p.y; this.set('air'); }
+    if (this.jumpBuf > 0 || h.still > 0.8 || this.t > (h.free ? 60 : 15)) { if (this.jumpBuf > 0 && h.L) { v.y += h.free ? 5 : 3.5; if (h.free) { v.x *= 1.1; v.z *= 1.1; } } this.jumpBuf = 0; if (h.L) this.peak = p.y; this.set('air'); }
   }
   letGo() { if (this.state === 'hook') this.jumpBuf = 0.16; }
+  // hooked from below or from the side: the rope takes your weight at once and you swing under the hook, along the wall and not into it. False when there is no room to swing: then the hook pulls.
+  // The rope turns about a point out in the open, above your path: about the hook itself, every swing would end in the wall that holds it
+  swingFrom(a, n) {
+    const p = this.p, v = this.v, low = p.y - Math.max(0, this.groundBelow()), up = this.state === 'ground', o = n && Math.hypot(n.x, n.z) > 0.5 ? clamp((p.x - a.x) * n.x + (p.z - a.z) * n.z, 2, 14) : 0, x = a.x + (o ? n.x * o : 0), z = a.z + (o ? n.z * o : 0), l = Math.hypot(x - p.x, a.y - p.y - 1.2, z - p.z), to = Math.min(l * 0.92, 32, a.y - (p.y - low) - 2.8);
+    if (a.y - p.y < 4 || to < 5) return false;
+    this.pullTo({ x, y: a.y, z }, n); const h = this.hk; h.down = true; h.free = true; h.taut = 1; h.L = l; h.to = to; if (up) v.y = Math.max(v.y, 6.5);
+    // off you go the way you look
+    const [fx, fz] = this.fwd, s = v.x * fx + v.z * fz; if (s < 8) { v.x += fx * (8 - s); v.z += fz * (8 - s); } return true;
+  }
   s_hook(dt, I) {
     if (this.hk.down) { this.swing(dt, I); return; }
     const h = this.hk, p = this.p, v = this.v, x = h.x - p.x, y = h.y - p.y - 1.2, z = h.z - p.z, l = Math.hypot(x, y, z) || 1, sp = K.hookV * Math.min(1, 0.35 + l / 9), k = 1 - Math.exp(-9 * dt); v.x += ((x / l) * sp - v.x) * k; v.y += ((y / l) * sp - v.y) * k; v.z += ((z / l) * sp - v.z) * k; this.height(TALL); this.peak = p.y;

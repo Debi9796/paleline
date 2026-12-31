@@ -6,6 +6,7 @@ import { worldI, U as U0 } from './gfx/mats.js';
 import { lin, COL } from './world.js';
 import { Rig, fist, FR, FL } from './rig.js';
 import { rod } from './fingers.js';
+import { frozen } from './drivers.js';
 import { HUE } from './gfx/bloom.js';
 import { rng, clamp, damp, lerp, smooth, wrap, PI } from './util.js';
 const V = T.Vector3, Q = T.Quaternion, E = T.Euler, M4 = T.Matrix4, GR = 9.81, { WHITE, DARK, AMBER, PALE } = COL;
@@ -206,14 +207,14 @@ export function riderGeo(av, ty, foot, cell) {
     const g = new V(s * -B.grip[0], B.grip[1], B.grip[2]), d = new V(-s * 0.12, -0.12, 1).normalize(), u = new V(-s, 0.05, 0.12).normalize(), at = g.clone().sub(r.reach(n, d, u)); r.arm(n, at, d, u, new V(s * 1.0, -0.55, -0.35), 1, 1.2, 0.03);
     const down = foot && s > 0, a = down ? new V(0.30, 0.115, B.hip[2] + 0.20) : new V(s * -B.peg[0], B.peg[1], B.peg[2]); r.leg(n, a, new V(s * (down ? 0.25 : 0.12), down ? -0.18 : -0.22, 1).normalize(), new V(s * (down ? 0.5 : 0.30), 0.25, 1).normalize());
   }
-  const g = new MB(9000), G = av.g, P = G.attributes.position.array, N = G.attributes.normal.array, J = G.attributes.joints.array, W = G.attributes.weights.array, I = G.index.array, end = G.groups[0].count, M = r.wq.map((k, i) => { const m = new T.Matrix4().makeRotationFromQuaternion(k), e = r.bd[i], p = r.wp[i]; m.setPosition(0, 0, 0); const o = e.clone().applyMatrix4(m); return m.setPosition(p.x - o.x, p.y - o.y, p.z - o.z).elements; });
+  const g = new MB(9000), G = av.g, P = G.attributes.position.array, J = G.attributes.joints.array, W = G.attributes.weights.array, I = G.index.array, end = G.groups[0].count, at = frozen(av, r);
   // cloth, gloves and boots are told apart per triangle, so the seams stay sharp
   const map = new Map(), grid = new Map(), GLOVE = lin([0.10, 0.11, 0.13]), BOOT = lin([0.11, 0.12, 0.14]), lead = (v) => { let k = 0; for (let i = 1; i < 4; i++) if (W[v * 4 + i] > W[v * 4 + k]) k = i; return J[v * 4 + k]; };
   const part = (a, b, c) => { const t = lead(a), y = (P[a * 3 + 1] + P[b * 3 + 1] + P[c * 3 + 1]) / 3; if (t === 10 || t === 14 || t > 22) return 3; if (y < 0.30) return 4; if (t === 0 || t > 14) return y > 0.93 && t === 0 ? 0 : 2; if (t === 9 || t === 13) return 1; return 0; };
   const PARTS = [[L.coat, 0.7], [L.side, 0.7], [L.legs, 0.75], [GLOVE, 0.55], [BOOT, 0.5]];
   const put = (v, k) => {
     const q = v * 8 + k; let h = map.get(q); if (h !== undefined) return h; let c = -1; if (cell) { c = (((Math.floor(P[v * 3] / cell) + 64) * 256 + Math.floor(P[v * 3 + 1] / cell)) * 256 + Math.floor(P[v * 3 + 2] / cell) + 64) * 8 + k; h = grid.get(c); if (h !== undefined) { map.set(q, h); return h; } }
-    const o = [0, 0, 0], n = [0, 0, 0], x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], a = N[v * 4], b = N[v * 4 + 1], d = N[v * 4 + 2]; for (let i = 0; i < 4; i++) { const f = W[v * 4 + i] / 255; if (!f) continue; const e = M[J[v * 4 + i]]; for (let t = 0; t < 3; t++) { o[t] += f * (e[t] * x + e[t + 4] * y + e[t + 8] * z + e[t + 12]); n[t] += f * (e[t] * a + e[t + 4] * b + e[t + 8] * d); } }
+    const o = [0, 0, 0], n = [0, 0, 0]; at(v, o, n);
     g.mat(...PARTS[k]); g.grow(1, 0); const l = Math.hypot(...n) || 1; h = g.v(o[0], o[1], o[2], n[0] / l, n[1] / l, n[2] / l); map.set(q, h); if (cell) grid.set(c, h); return h; };
   const head = (v) => { const b = J[v * 4]; return (b === 5 || b === 6) && W[v * 4] > 140; }; for (let i = 0; i < end; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (head(a) && head(b) && head(c)) continue; const k = part(a, b, c), p = put(a, k), s = put(b, k), t = put(c, k); if (p === s || s === t || p === t) continue; g.grow(0, 3); g.tri(p, s, t); }
   // pads on the knees, a band round each arm, a collar

@@ -5,11 +5,15 @@ const PAD = 3000 / 44100; // each loop carries this much of itself in front and 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class Bank {
-  constructor(c) { this.c = c; this.one = new Map(); this.fam = new Map(); this.last = new Map(); this.state = 'waiting'; this.errors = 0; }
+  constructor(c) { this.c = c; this.one = new Map(); this.fam = new Map(); this.last = new Map(); this.state = 'waiting'; this.errors = 0; this.words = null; this.said = []; }
   // first what you hear all the time, then the rest
   async load(read = (n) => fetch(new URL(`../assets/snd/${n}.txt`, import.meta.url)).then((r) => { if (!r.ok) throw new Error('Status ' + r.status); return r.text(); })) {
     if (this.state !== 'waiting') return; this.state = 'loading'; for (const n of ['a', 'b']) { let text = null; for (let i = 0; i < 3 && text === null; i++) { try { text = await read(n); } catch { if (i < 2) await wait(700 + i * 2500); } } try { await this.unpack(text); } catch { this.errors++; } }
-    this.state = this.one.size ? 'ready' : 'failed'; }
+    this.state = this.one.size ? 'ready' : 'failed';
+    // what people say, see tools/voice. Unpacked line by line when somebody says it: all of it at once would fill 100 MB
+    try { const t = await read('c'), cut = t.indexOf('\n'); this.words = JSON.parse(t.slice(0, cut)); this.text = t.slice(cut + 1); } catch { this.words = null; } }
+  // gets a line ready to play as n. The last 16 stay unpacked
+  async line(n) { if (this.one.has(n)) return true; try { const [at, len] = this.words[n], s = atob(this.text.substr(at, len)), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); this.one.set(n, { n, buf: await this.decode(u.buffer), loop: 0, on: 0.03 }); this.said.push(n); if (this.said.length > 16) this.one.delete(this.said.shift()); return true; } catch { return false; } }
   async unpack(text) {
     const cut = text.indexOf('\n'), index = JSON.parse(text.slice(0, cut)), names = Object.keys(index); let next = 0;
     const work = async () => { while (next < names.length) { const n = names[next++], [at, len, , loop] = index[n]; try { const s = atob(text.substr(cut + 1 + at, len)), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); this.keep(n, await this.decode(u.buffer), loop); } catch { this.errors++; } } };
