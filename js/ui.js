@@ -5,6 +5,7 @@ import { BINDS, NAMES, bind } from './input.js';
 import { MODES, FULL, cleanName } from './race.js';
 import { COURSES } from './route.js';
 import { INVITE } from './net/link.js';
+import { OWN } from './tune.js';
 const $ = (id) => document.getElementById(id);
 const RELOAD = 'Reload. An empty magazine drops to the ground, one with rounds left goes back into your pocket. An empty gun also reloads when you fire. With a full gun you turn it over and look at it', EARN = 'Finish objectives or fill the solar cell';
 const KEYBOARD = [
@@ -17,7 +18,7 @@ const KEYBOARD = [
   ['A launch pad', 'Step on it to fly up. Hold {jump} for fifteen storeys, in a race for eight'], ['{jump} with the jetpack', 'Hold it in the air to fly. The jetpack is one of three powers of a full solar cell'],
   ['{use}', 'Zipline, talk, objective, and in or out of a parked car or taxi'], ['Elevators', 'Closed cabins. {use} calls one, the doors open, and {use} inside takes you up or down'],
   ['Driving', '{f} {l} {b} {r} drives and steers, {jump} is the handbrake. {use} beside a moving car or on its roof breaks in, and pulls a rider off a motorbike'], ['Motorbikes', 'Ride with {use}, get off with {use}. {f} {l} {b} {r} rides, brakes and steers. {jump} jumps clear and {dive} dives off, both with the speed you had'],
-  ['{hook} or a side button', 'The grappling hook. It lies near the start, in free running and in races. It holds on walls and roofs within 75 metres. Glass breaks. Fire it at something above you and you swing: hold forwards to go faster, {jump} lets go. Press {hook} again to be pulled up and thrown past the edge. In a fall, fire it at a wall below you: it pulls you down past that point, then you swing. {jump} or {hook} lets go. Leave room below, or you hit the ground. Choose the arm in the settings'],
+  ['{hook} or a side button', 'The grappling hook. It lies near the start, in free running and in races. It holds on walls and roofs within 75 metres. Glass breaks. It pulls you to the point it holds, and from there you swing outwards, the way you look. Close under the edge of a roof it throws you over it. Under a bridge you hang on the rope: hold forwards to swing, {jump} lets go, {hook} pulls you up. In a fall it catches you at a wall below. {jump} or {hook} lets go. Choose the arm in the settings'],
   ['1 to 8 or wheel', 'The weapons you have found. {holster} puts them away. You start with none: take them off gang members, or find one under a ray in the sky'],
   ['Bare hands', 'Left button punches, the third in a row lands hard. Right button is your guard: raise it just before a punch arrives and it is a parry. {dive} steps aside when someone is close. Both slow down time'], ['{reload}', RELOAD], ['More ammo', EARN],
   ['{turn}', 'Turn around. While you run, hold it for a moment'], ['{cam}', 'Body camera on or off. While driving: from behind or from the seat'], ['{time}', 'Hold to speed up the day'], ['{map}', 'Map. Move the mouse and click to set a waypoint, click it again to take it away'], ['{help}', 'This list'], ['{pause} or Esc', 'Pause'],
@@ -32,7 +33,7 @@ const TOUCH = [
   ['A launch pad', 'Step on it to fly up. Hold Jump for fifteen storeys, in a race for eight'], ['Jet', 'Jump turns into Jet with the jetpack, one of three powers of a full solar cell. Hold it in the air to fly'],
   ['Use', 'Shows when it does something: zipline, talk, objective, parked car or taxi. Hold it when asked'], ['Elevators', 'Closed cabins. Use calls one, the doors open, and Use inside takes you up or down'],
   ['Driving', 'Use beside a moving car or on its roof breaks in. The stick drives and steers. Brake is the handbrake, Get out stops and leaves the car'], ['Motorbikes', 'Ride with Use. The stick rides, brakes and steers. Jump jumps clear and Dive dives off, both with the speed you had'],
-  ['Hook', 'The grappling hook takes the place of Turn once you have it. It lies near the start, in free running and in races. It holds on anything within 75 metres. Fire it at something above you and you swing. Fire again and it pulls you up and throws you past the edge; jump lets go. Choose the arm in the settings'],
+  ['Hook', 'The grappling hook takes the place of Turn once you have it. It lies near the start, in free running and in races. It holds on anything within 75 metres. It pulls you to the point it holds, and from there you swing outwards. Under a bridge you hang on the rope and swing; jump lets go. Choose the arm in the settings'],
   ['Punch or Fire', 'Punch with empty hands, fire with a gun. Hold it for the SMG'], ['Gun', 'Next gun, then empty hands. Hold it to put the gun away'], ['Aim or Guard', 'Tap to aim and again to stop, or hold it. With empty hands it is your guard: raise it just before a punch arrives and it is a parry, which slows down time. Dive steps aside when someone is close'], ['Weapons', 'You start with none: take them off gang members, or find one under a ray in the sky'],
   ['Reload', RELOAD], ['More ammo', EARN],
   ['Turn', 'Turn around'], ['Cam', 'Body camera on or off'], ['The clock', 'Hold it to speed up the day'], ['Map', 'Open and close the map. Tap it to set a waypoint, tap that again to take it away'], ['Two bars', 'Pause'],
@@ -42,7 +43,7 @@ const GAMEPAD = [
   ['Right bumper while running', 'Agile sprint: 6.5 seconds much faster, then 2 seconds to recover'], ['B', 'Slide. Tap just before landing for a clean roll'], ['A ladder', 'Walk into it and you hold on. The stick climbs, A lets go backwards, B slides down'],
   ['Press the left stick', 'Dive, at any time. Over low walls, through windows, off ladders, or head first in the air'], ['Y', 'High in the air: open the wingsuit. Then A opens the parachute'], ['X in the air', 'Open the parachute, with more than one floor of air below you. Press it again to cut it'], ['A launch pad', 'Step on it to fly up. Hold A for fifteen storeys, in a race for eight'], ['A with the jetpack', 'Hold it in the air to fly'],
   ['X', 'Zipline, talk, objective, and in or out of a car'], ['Elevators', 'Closed cabins. X calls one, the doors open, and X inside takes you up or down'], ['Driving', 'Right trigger drives, left trigger brakes, the left stick steers, A is the handbrake. X beside a moving car or on its roof breaks in'], ['Motorbikes', 'Ride with X. The triggers and the left stick work as in a car. A jumps clear, and pressing the left stick dives off'],
-  ['Left bumper', 'Jump, until you have the grappling hook. Then it fires that. It lies near the start, in free running and in races. It holds on anything within 75 metres. Fire it at something above you and you swing. Fire again and it pulls you up and throws you past the edge; jump lets go. Choose the arm in the settings'],
+  ['Left bumper', 'Jump, until you have the grappling hook. Then it fires that. It lies near the start, in free running and in races. It holds on anything within 75 metres. It pulls you to the point it holds, and from there you swing outwards. Under a bridge you hang on the rope and swing; jump lets go. Choose the arm in the settings'],
   ['Triggers', 'Right fires or punches, left aims. With empty hands left is your guard: raise it just before a punch arrives and it is a parry. Pressing the left stick steps aside when someone is close. You start without weapons: take them off gang members, or find one under a ray in the sky'], ['D-pad left and right', 'Change the gun'], ['D-pad down', RELOAD], ['More ammo', EARN], ['D-pad up', 'Body camera on or off'], ['View', 'Map'], ['Start', 'Pause'],
 ];
 const LISTS = { key: ['Keyboard', KEYBOARD], pad: ['Gamepad', GAMEPAD], touch: ['Touch', TOUCH] };
@@ -54,8 +55,8 @@ const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 // the three ways to play, each with its own scene behind the menu (stage.js)
 const KINDS = {
-  single: { name: 'Single Player', text: 'The whole city to yourself. Run it, take a job, or race five bots.', acts: [['free', 'Run the city'], ['races', 'Race the bots'], ['missions', 'Missions']] },
-  coop: { name: 'Co-Op', text: `Up to ${FULL} friends in one team, against three bots. You cannot hurt each other.`, acts: [['host', 'Open a room']], friends: true },
+  single: { name: 'Single Player', text: `The whole city to yourself. Run it, take a job, or race five bots. With friends, up to ${FULL} of you share it.`, acts: [['free', 'Run the city'], ['races', 'Race the bots'], ['missions', 'Missions'], ['host', 'Play with friends']], friends: true },
+  coop: { name: 'Co-Op', text: `Up to ${FULL} friends in one team: the city and its missions together, or a race against three bots.`, acts: [['host', 'Open a room']], friends: true },
   pvp: { name: 'PvP', text: `Up to ${FULL} armed runners, point 1 to point 4. Shoot a parachute and it is gone for ten seconds.`, acts: [['host', 'Open a room'], ['races', 'Practise on bots']], friends: true },
 };
 export class UI {
@@ -63,7 +64,7 @@ export class UI {
     this.G = G; this.el = $('menu'); this.view = 'main'; this.kind = 'single'; this.shownAt = 0;
     G.onPause = (k) => this.pauseKey(k);
     G.onHelp = () => { this.pause(); this.list = ''; this.show('controls'); };
-    addEventListener('keydown', (e) => { if (e.code !== 'F2' || e.repeat) return; e.preventDefault(); if (G.dev) this.play(); else if (this.open || G.input.live) this.studio(); });
+    addEventListener('keydown', (e) => { if (!OWN || e.code !== 'F2' || e.repeat) return; e.preventDefault(); if (G.dev) this.play(); else if (this.open || G.input.live) this.studio(); });
     G.onUnlock = G.onBlur = () => this.pause();
     G.onFree = (before) => G.hud.toast(before ? 'Click the view to capture the mouse again' : 'Mouse capture is blocked here. Move the mouse to look, and rest it near an edge to keep turning.', 6);
     this.el.addEventListener('click', (e) => this.click(e));
@@ -82,19 +83,20 @@ export class UI {
 
   // ---- pages
   show(v = 'main', focus = '') {
-    const G = this.G, playing = G.mode === 'play', from = this.view; this.view = v; this.shownAt = performance.now();
+    const G = this.G, playing = G.mode === 'play', from = this.view; if (v === 'main' && !playing && G.race.online) v = 'room'; this.view = v; this.shownAt = performance.now();
     this.el.innerHTML = `<div class="panel ${v}">${this[v](playing)}</div>`; this.el.classList.toggle('dim', playing || (v !== 'main' && v !== 'clothes')); this.el.classList.toggle('see', v === 'clothes'); if (G.stage) G.stage.want = v === 'clothes' ? 'dress' : this.kind; if (G.stage && v !== 'clothes') G.stage.part = -1; this.el.hidden = false; this.el.scrollTop = 0;
     const back = focus || (v === 'main' && from !== 'main' ? from : ''), t = (back && this.el.querySelector(`[data-a="${back}"]`)) || this.el.querySelector('.big') || this.el.querySelector('h2'); t?.focus?.({ preventScroll: true });
   }
   hide() { this.el.hidden = true; }
   // the Dev studio (dev.js) comes over the wire only when somebody asks for it. In a room everybody plays by the same numbers, so it stays shut there
   async studio() {
-    const G = this.G; if (this.busy || G.dev) return; if (G.race.online) return this.note('The Dev studio is closed while you are in an online room.'); this.busy = true; this.note('Opening the Dev studio', 6e4);
+    const G = this.G; if (!OWN || this.busy || G.dev) return; if (G.race.online) return this.note('The Dev studio is closed while you are in an online room.'); this.busy = true; this.note('Opening the Dev studio', 6e4);
     try { const { Dev } = await import('./dev.js'); $('note').hidden = true; if (!G.race.online && G.mode !== 'load') { if (G.mode === 'menu') G.free(); this.hide(); (this.dev ||= new Dev(G)).open(); } } catch (e) { console.error(e); this.note('The Dev studio could not be loaded. Check the connection and try again.'); } this.busy = false;
   }
   main(playing) {
     const G = this.G, m = G.missions, b = (a, s) => `<button data-a="${a}">${s}</button>`, full = !document.fullscreenEnabled ? '' : b('full', this.fullName());
-    if (playing) return `<h2>Paused</h2>${m.cur ? `<p class="lead">${m.cur.name}: ${m.st?.text || ''}</p>` : ''}<nav><button class="big" data-a="resume">Resume</button>${G.race.hunt ? '' : b('respawn', 'Back to the last safe spot')}${G.race.on ? (G.race.online ? '' : b('restart', 'Restart race')) : m.cur ? b('restart', 'Restart mission') : ''}${G.race.on ? '' : b('races', 'Races') + b('missions', 'Missions')}${b('settings', 'Settings')}${b('controls', 'Controls')}${G.race.online ? '' : b('studio', 'Dev studio')}${full}${b('quit', 'Main menu')}</nav>`;
+    const R = G.race, net = R.online, boss = net && R.boss;
+    if (playing) return `<h2>Paused</h2>${m.cur ? `<p class="lead">${m.cur.name}: ${m.st?.text || ''}</p>` : ''}<nav><button class="big" data-a="resume">Resume</button>${R.hunt ? '' : b('respawn', 'Back to the last safe spot')}${net && !boss ? '' : (R.on ? b('restart', 'Restart race') : m.cur ? b('restart', 'Restart mission') : '') + (R.on ? '' : (net ? '' : b('races', 'Races')) + b('missions', 'Missions'))}${boss ? b('recall', 'Everyone back to the room') : ''}${b('settings', 'Settings')}${b('controls', 'Controls')}${net || !OWN ? '' : b('studio', 'Dev studio')}${full}${net ? b('exit', 'Leave the room') : b('quit', 'Main menu')}</nav>${net ? this.fire(boss) : ''}`;
     const who = (k, n) => `<button data-a="${k}" aria-pressed="${G.sex === k}">${n}</button>`;
     const k = KINDS[this.kind], links = (q) => q.map(([a, t], i) => `<button${i ? '' : ' class="big"'} data-a="${a}">${t}</button>`).join('');
     if (G.race.online) return this.room();
@@ -114,17 +116,20 @@ export class UI {
     const R = this.G.race;
     return `<h2 tabindex="-1">Race the bots</h2><p class="lead">From point 1 in the street to point 4 inside a building, by way of point 2 or 3. You start without a weapon, and a parachute that is shot needs ten seconds.</p><ol class="ms">${COURSES.map((c, i) => `<li><button data-a="r:${i}"><b>${c.name}</b><span>${c.brief}</span></button></li>`).join('')}</ol>${BACK}`;
   }
+  // friendly fire: a switch for the one who opened the room, a line to read for the others
+  fire(boss) { const R = this.G.race, m = R.live ? R.cfg.m : boss ? R.pick.m : R.host?.s?.y?.[0]; if (m !== 'city' && m !== 'coop') return ''; const on = R.live ? !!R.cfg.f : boss ? R.pick.f : R.host?.s?.y?.[1] === 1; return boss ? `<h3>Friendly fire</h3><div class="who tabs" role="group" aria-label="Friendly fire">${['Off', 'On'].map((t, i) => `<button data-a="ff:${i}" aria-pressed="${+on === i}">${t}</button>`).join('')}</div><p class="note tight">${on ? 'Friends can hurt each other.' : 'Friends cannot hurt each other.'}</p>` : `<p class="note tight">Friendly fire is ${on ? 'on' : 'off'}.</p>`; }
   room() {
-    const R = this.G.race; if (!R.online) return this.main(false); const boss = R.boss, p = R.pick, opt = (a, L, on) => Object.entries(L).map(([k, v]) => `<button data-a="${a}:${k}" aria-pressed="${String(on) === k}">${v}</button>`).join('');
-    return `<h2 tabindex="-1">Room <span class="code">${R.code}</span></h2><p class="lead">Friends open this page, choose Co-Op or PvP and join with the code.${INVITE}</p><ol class="ms">${R.roll.map((q) => `<li><b>${q.name}${q.me ? ' (you)' : ''}</b>${q === R.host ? '<span>Chooses the race</span>' : ''}</li>`).join('')}</ol>${boss ? `${p.m === 'last' ? '' : `<h3>Course</h3><div class="who tabs">${opt('rc', COURSES.filter((c) => !c.last).map((c) => c.name), p.c)}</div>`}<h3>Mode</h3><div class="who tabs">${opt('rm', MODES, p.m)}</div><p class="note tight">${p.m === 'last' ? 'A race into the walled city. Then everyone hunts everyone, and the gang. Nobody comes back.' : p.m === 'coop' ? 'Three bots race against the team. You cannot hurt each other.' : 'Bots take the free places.'}</p><nav><button class="big" data-a="start">Start the race</button></nav>` : `<p class="note">Waiting for ${R.host?.name || 'the host'} to start.</p>`}<button class="lnk" data-a="exit">Leave the room</button>`;
+    const R = this.G.race; if (!R.online) return this.main(false); const boss = R.boss, p = R.pick, opt = (a, L, on) => (L.map ? L.map((v) => (v.pop ? v : [L.indexOf(v), v])) : Object.entries(L)).map(([k, v]) => `<button data-a="${a}:${k}" aria-pressed="${String(on) === String(k)}">${v}</button>`).join(''), g = R.host?.s?.y, jobs = [[-1, 'Free run'], ...this.G.missions.list.map((m, i) => [i, m.name])];
+    const what = { last: 'A race into the walled city. Then everyone hunts everyone, and the gang. Nobody comes back.', coop: 'Three bots race against the team.', pvp: 'Bots take the free places.', city: 'Run the city or take on a mission side by side. Friends who join later start next to you.' };
+    return `<h2 tabindex="-1">Room <span class="code">${R.code}</span></h2><p class="lead">Friends open this page and join with the code.${INVITE}</p><ol class="ms">${R.roll.map((q) => `<li><b>${q.name}${q.me ? ' (you)' : ''}</b>${q === R.host ? '<span>Chooses what you play</span>' : ''}</li>`).join('')}</ol>${boss ? `<h3>Mode</h3><div class="who tabs">${opt('rm', MODES, p.m)}</div><p class="note tight">${what[p.m]}</p>${p.m === 'last' ? '' : p.m === 'city' ? `<h3>What to do</h3><div class="who tabs">${opt('rq', jobs, p.q)}</div>` : `<h3>Course</h3><div class="who tabs">${opt('rc', COURSES.filter((c) => !c.last).map((c) => c.name), p.c)}</div>`}${this.fire(true)}<nav><button class="big" data-a="start">${p.m === 'city' ? 'Start' : 'Start the race'}</button></nav>` : `<p class="note">Waiting for ${R.host?.name || 'the host'} to start${Array.isArray(g) && Object.hasOwn(MODES, g[0]) ? `: ${MODES[g[0]]}` : ''}.</p>${this.fire(false)}`}<button class="lnk" data-a="exit">Leave the room</button>`;
   }
   result() {
-    const R = this.G.race, q = R.result; return `<h2 tabindex="-1">${q.win === null ? q.course : q.win ? 'Your team won' : 'The bots won'}</h2><ol class="ms rank">${q.rows.map((r) => `<li><b style="border-color:${r.color}">${r.name}${r.me ? ' (you)' : r.bot ? ' (bot)' : ''}</b><span>${r.t}</span></li>`).join('')}</ol><nav>${R.online ? '<button class="big" data-a="room">Back to the room</button>' : '<button class="big" data-a="again">Race again</button><button data-a="races">Other races</button>'}<button data-a="quit">Main menu</button></nav>`;
+    const R = this.G.race, q = R.result; return `<h2 tabindex="-1">${q.win === null ? q.course : q.win ? 'Your team won' : 'The bots won'}</h2><ol class="ms rank">${q.rows.map((r) => `<li><b style="border-color:${r.color}">${r.name}${r.me ? ' (you)' : r.bot ? ' (bot)' : ''}</b><span>${r.t}</span></li>`).join('')}</ol><nav>${R.online ? (R.boss ? '<button class="big" data-a="again">Race again</button><button data-a="room">Choose another race or mode</button>' : '<button class="big" data-a="room">Back to the room</button>') + '<button data-a="exit">Leave the room</button>' : '<button class="big" data-a="again">Race again</button><button data-a="races">Other races</button><button data-a="quit">Main menu</button>'}</nav>${R.online && !R.boss ? `<p class="note">${R.host?.name || 'The host'} can start the next race. You are taken along.</p>` : ''}`;
   }
   // from race.js: the room or the race has changed
-  roomChanged() { if (this.open && this.view === 'room') { const a = document.activeElement?.dataset?.a; this.show('room', a || ''); } }
+  roomChanged() { if (this.open && (this.view === 'room' || (this.view === 'result' && this.G.race.online))) { const a = document.activeElement?.dataset?.a; this.show(this.view, a || ''); } }
   raceOn() { this.play(); }
-  raceOver() { const G = this.G; G.input.live = false; G.input.unlock(); G.mode = 'menu'; G.stage.begin(); this.awake(false); this.show('result'); }
+  raceOver(v = 'result') { const G = this.G; G.paused = false; G.input.live = false; G.input.unlock(); G.mode = 'menu'; G.stage.begin(); this.awake(false); this.show(v); }
   lost(why) { const G = this.G; if (G.mode === 'play') G.toMenu(); this.show('main'); this.note(why); }
   async enter(code) { const G = this.G; if (this.busy) return; this.busy = true; this.note(code === undefined ? 'Opening a room' : 'Looking for the room', 6e4); try { if (await G.race.enter(code)) { $('note').hidden = true; this.show('room'); } } catch (e) { this.note(e.message, 2e4); } this.busy = false; }
   controls() {
@@ -161,7 +166,7 @@ export class UI {
   pauseKey(k) {
     const G = this.G; if (G.mode === 'play' && !G.paused) { this.pause(); return; }
     if (!this.open || performance.now() - (this.pausedAt || -1e9) < 250) return;
-    if (this.view === 'result') { this.G.toMenu(); this.show('main'); } else if (this.view !== 'main') this.show('main'); else if (k !== 'Escape' && G.mode === 'play') this.play();
+    if (this.view === 'result') { if (!G.race.online) G.toMenu(); this.show('main'); } else if (this.view !== 'main') this.show('main'); else if (k !== 'Escape' && G.mode === 'play') this.play();
   }
   play() {
     const G = this.G; G.dev?.close(); this.hide(); G.audio.start(); G.paused = false; G.input.live = true; G.input.release();
@@ -210,8 +215,10 @@ export class UI {
     else if (a.startsWith('r:')) { G.race.pick.c = +a.slice(2); G.race.start(); this.play(); }
     else if (a === 'again' || a === 'start') { G.race.start(); this.play(); }
     else if (a.startsWith('k:')) { this.kind = a.slice(2); this.show('main', a); }
-    else if (a === 'host') { G.race.pick.m = this.kind === 'coop' ? 'coop' : 'pvp'; this.enter(); } else if (a === 'join') this.enter($('code').value);
-    else if (a === 'exit') { G.race.leave(); this.show('main'); }
+    else if (a === 'host') { G.race.pick.m = this.kind === 'pvp' ? 'pvp' : 'city'; G.race.pick.q = -1; this.enter(); } else if (a === 'join') this.enter($('code').value);
+    else if (a === 'exit') { G.paused = false; G.mode === 'play' ? G.toMenu() : G.race.leave(); this.show('main'); }
+    else if (a === 'recall') G.race.recall();
+    else if (a.startsWith('ff:')) { G.race.fire(a === 'ff:1'); this.show(this.view, a); } else if (a.startsWith('rq:')) { G.race.pick.q = +a.slice(3); this.show('room', a); }
     else if (a.startsWith('w:')) this.wear(a.slice(2)); else if (a.startsWith('rc:')) { G.race.pick.c = +a.slice(3); this.show('room', a); } else if (a.startsWith('rm:')) { G.race.pick.m = a.slice(3); this.show('room', a); }
     else if (a === 'restart') { if (G.missions.cur) G.mission(G.missions.cur.id); this.play(); }
     else if (a === 'quit') { G.paused = false; G.toMenu(); this.view = 'main'; this.show('main'); }

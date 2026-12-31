@@ -1,4 +1,4 @@
-// The grappling hook on your forearm: find it near the start and fire it at anything within 75 metres. Above you it holds and you swing, fired again it pulls you along the line to where it holds. Pulled up, you fly on past the edge, and time slows down for a second.
+// The grappling hook on your forearm: find it near the start and fire it at anything within 75 metres. It pulls you along the line to where it holds, and from there you swing outwards. Under a bridge you hang on the rope and swing. Pulled up, you fly on past the edge, and time slows down for a second.
 import * as T from './lib/three.module.min.js';
 import { MB } from './gfx/mb.js';
 import { world as WM } from './gfx/mats.js';
@@ -32,9 +32,11 @@ export class Hook {
   wear() { const r = this.G.body.rig; if (!r) return; const n = this.have ? this.side : null; if (r.hooked !== n) { r.hooked = n; r.arms?.sleeves(); } }
   aim() { const c = this.G.cam; c.getWorldDirection(_d); return this.G.phys.ray(c.position, _d, K.hookR, { pass: (b) => b.k === 'car' || b.k === 'lift' }); }
   fire() {
-    const G = this.G, P = G.player; if (this.st === 'pull') { /* from a swing: up to the hook */ if (P.hk?.free && this.at.y > P.p.y) P.pullTo(this.at, this.hit.n); else P.letGo(); return; } if (!this.have || this.st !== 'idle' || this.cd > 0 || P.dead || !FROM.has(P.state)) return; const h = this.aim(); this.hit = h; if (h) this.at.set(h.p.x, h.p.y, h.p.z); else this.at.copy(G.cam.position).addScaledVector(_d, K.hookR);
+    const G = this.G, P = G.player; if (this.st === 'pull') { /* from the rope: up to the hook */ if (P.hk?.free && this.at.y > P.p.y) P.pullTo(this.at, this.hit.n); else P.letGo(); return; } if (!this.have || this.st !== 'idle' || this.cd > 0 || P.dead || !FROM.has(P.state)) return; const h = this.aim(); this.hit = h; if (h) this.at.set(h.p.x, h.p.y, h.p.z); else this.at.copy(G.cam.position).addScaledVector(_d, K.hookR);
     this.st = 'fly'; this.t = 0; this.len = 0; this.tip.copy(this.mz); G.audio?.click(0.45); G.shake = Math.min(1, G.shake + 0.12);
   }
+  // something to hang from: a bridge or the arm of a crane, with nothing but air beneath
+  hangs(h) { const n = h.n || { x: 0, z: 0 }, x = h.p.x - n.x * 0.4, z = h.p.z - n.z * 0.4; return ['bridge', 'jib', 'rail'].includes(h.k) && this.G.phys.free(x - 0.2, h.p.y - 7, z - 0.2, x + 0.2, h.p.y - 1.8, z + 0.2); }
   // back to the hand, whatever it was doing
   home() { if (this.st === 'idle' || this.st === 'back') return; this.st = 'back'; this.t = 0; this.cd = K.hookCd; this.at.copy(this.tip); }
   update(dt, I) {
@@ -44,8 +46,8 @@ export class Hook {
       const l = this.at.distanceTo(this.mz) || 1; this.len += OUT * dt; if (P.dead || !FROM.has(P.state)) { this.home(); return; } if (this.len < l) { this.tip.lerpVectors(this.mz, this.at, this.len / l); return; } this.tip.copy(this.at); if (!this.hit) { this.home(); return; }
       // glass does not hold: it breaks, and the rope snaps back at you
       if (GLASS.has(this.hit.k)) { const d = this.dir; G.breakPane(this.hit, { x: d.x * 5, y: d.y * 5, z: d.z * 5 }); P.stats.glass++; G.event('smash', { sp: 5 }); G.feel.yank(20); P.hurt(5, 'glass'); this.home(); return; }
-      this.st = 'pull'; this.up = false; G.audio?.rung(); G.fx?.dust?.(this.at.x, this.at.y, this.at.z, 5, 0.4); if (!P.swingFrom(this.at, this.hit.n)) P.pullTo(this.at, this.hit.n); this.tug = false; if (P.hk.free && !this.told) { this.told = true; G.hud.toast(`${G.input.name('jump')} lets go. ${G.input.name('hook')} again pulls you up to the hook`, 4); }
-    } else if (this.st === 'pull') { this.tip.copy(this.at); if (!P.hk.L) G.audio?.zip(true, 26); if (P.hk.taut && !this.tug) { this.tug = true; G.feel.yank(30); G.audio?.rung(); } if (P.state !== 'hook') { this.up = P.hookUp; P.hookUp = false; this.home(); } }
+      this.st = 'pull'; this.up = false; G.audio?.rung(); G.fx?.dust?.(this.at.x, this.at.y, this.at.z, 5, 0.4); if (!this.hangs(this.hit) || !P.swingFrom(this.at, this.hit.n)) P.pullTo(this.at, this.hit.n); this.tug = false; if (P.hk.free && !this.told) { this.told = true; G.hud.toast(`${G.input.name('jump')} lets go. ${G.input.name('hook')} again pulls you up to the hook`, 4); }
+    } else if (this.st === 'pull') { this.tip.copy(this.at); if (!P.hk.free) G.audio?.zip(true, 26); if (P.hk.free && !this.tug) { this.tug = true; G.feel.yank(30); G.audio?.rung(); } if (P.state !== 'hook') { this.up = P.hookUp; P.hookUp = false; this.home(); } }
     else if (this.st === 'back' && this.t >= HOME) { this.st = 'idle'; G.audio?.click(0.8); if (this.up && P.state === 'air' && !P.dead) G.slowdown(1, 0.3); this.up = false; }
   }
   // after the arms are where they will be drawn

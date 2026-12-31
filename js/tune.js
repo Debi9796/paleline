@@ -1,7 +1,9 @@
 // The numbers of the game that the Dev studio (dev.js) can change while it runs. A module hands over one of its own objects and says which of its numbers may change, by what name and within what range.
 // Everybody else goes on reading the number from that object, so in the hot parts it costs no more than it did
 const KEY = 'paleline.tune', BY = new Map(); export const LIST = [];
-let mine = {}, held = false; try { mine = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+// the Dev studio is only for whoever runs the game from their own computer (play.cmd). The public page comes without it and never uses changed numbers
+export const OWN = /^(localhost|127\.0\.0\.1)$/.test(globalThis.location?.hostname);
+let mine = {}, held = false; if (OWN) try { mine = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
 const fits = (e, v) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(e.max, Math.max(e.min, v)) : undefined);
 const put = (e) => { e.o[e.k] = held ? e.def : value(e); };
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch {} };

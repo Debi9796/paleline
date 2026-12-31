@@ -64,7 +64,7 @@ export class Game {
   // the time of day picked in the settings. The clock goes on from there; missions set their own
   setHour() { const h = HOURS[SET.hour]; if (h === undefined || this.missions.cur || this.stage.sky) return; this.day.h = h; this.day.apply(); this.skyDirty = true; this.pipe.reset = this.pipe.expReset = true; }
   resumeRun() { this.mode = 'play'; this.endMenu(); }
-  mission(id) { this.mode = 'play'; this.endMenu(); this.missions.start(id); }
+  mission(id) { if (this.race.city) return this.race.job(id); this.mode = 'play'; this.endMenu(); this.missions.start(id); }
   endMenu() { this.stage.end(); this.body.rig.mesh.visible = true; this.input.live = true; this.paused = false; this.pipe.cut = this.pipe.reset = true; }
   toMenu() { this.race.leave(); this.race.end(); this.missions.stop(); this.gangs.end(); this.foes.clear('gang'); this.mode = 'menu'; this.input.live = false; this.stage.begin(); }
   respawn(cp) { if (this.race.hunt) return; const c = cp || this.race.on || this.missions.st?.t === 'rings' ? this.checkpoint : this.safe; this.player.place(c.x, c.y + 0.03, c.z, c.yaw ?? this.player.yaw); this.player.flow = 0; this.interiors.update(this.player, true); this.gangs.end(); if (!this.race.hunter) this.foes.clear('gang'); this.fade = 1; this.fadeTo = 0; this.pipe.cut = this.pipe.reset = this.pipe.expReset = true; this.deadT = 0; this.camYaw = this.player.yaw; this.camPit = 0; for (const f of this.foes.list) { f.see = 0; f.st = 'post'; } this.safe = { ...c }; }
