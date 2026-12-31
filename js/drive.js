@@ -2,7 +2,8 @@
 import { BREAK } from './breaks.js';
 import * as T from './lib/three.module.min.js';
 import { MB } from './gfx/mb.js';
-import { world as WM, glass as GM, U } from './gfx/mats.js';
+import { world as WM, glass as GM, worldI, U } from './gfx/mats.js';
+import { rainPane, SWEEP, WIPE } from './gfx/walls.js';
 import { lin, COL } from './world.js';
 import { OUTLINE, TYPES, paint, taxiMarks, lowerBody, carLamps, TUM, extras, FLY, SHAPE } from './traffic.js';
 import { BIKES, Gearbox, Moto } from './bikes.js';
@@ -34,7 +35,7 @@ tune('Cars', 'car', CAR, [['pull', 'Pull', 0.2, 4, 0.05, 'x'], ['top', 'Top spee
 export const GET_IN = 0.80, GET_OUT = 0.60;
 const SWING = 1.08, DOOR = 0.75, pillar = (S) => S.eye[2] - 0.42;
 const RIM = 0.178, TUBE = 0.0145, HOME = { R: PI + 0.3, L: -0.3 }, FOLLOW = 0.3, NAMES = ['R', 'L']; // the rim, half its thickness, and where the hands lie on it: just under nine and three, nearest to you. FOLLOW: how far they go along with it, in radians
-const LK = new T.Matrix4(), UPV = new V(0, 1, 0), M0 = new V(), M3 = new V(), v1 = new V(), v2 = new V(), v3 = new V(), q1 = new Q(), q2 = new Q(), e1 = new E(), M1 = new T.Matrix4(), M2 = new T.Matrix4(), IN = { th: 0, br: 0, steer: 0, hand: 0 };
+const LK = new T.Matrix4(), UPV = new V(0, 1, 0), M0 = new V(), M3 = new V(), v1 = new V(), v4 = new V(), v2 = new V(), v3 = new V(), q1 = new Q(), q2 = new Q(), e1 = new E(), M1 = new T.Matrix4(), M2 = new T.Matrix4(), IN = { th: 0, br: 0, steer: 0, hand: 0 };
 // ---- how the tyres hold: slip angle to share of the grip, with a soft peak and less beyond it
 const tyre = (a) => 1.1 * Math.sin(1.45 * Math.atan(11 * a));
 // before you sit: to the handle, fingers under it, the door comes open, you step out of its way and round it. PULL: whoever sits there is taken by the shoulders first. In seconds
@@ -55,7 +56,7 @@ export const ledge = (ty, n) => { const [x, , z] = eyeAt(ty, n), B = shell(ty), 
 export const openness = (q, pre) => (q >= 100 ? smooth(0, 0.26, q - 100) : (pre ? smooth(0.6, 1.0, q + pre) : smooth(0, 0.26, q)) * (1 - smooth(0.60, GET_IN + 0.06, q)));
 // the way of the head from where you stand to beside the open door, in the space of the car: to the handle, back from the door as it swings, round to the opening. The same for you and for how friends see you
 export function approach(ty, d, t, pull, from, out) {
-  const W = TYPES[ty].w / 2, L = TYPES[ty].l / 2, s = sideOf(d), [a, b] = span(ty, d), y = 1.6, P = d === 'T' ? [[0.2, y, -L - 0.62], [0.35, y, -L - 1.15], [0.1, y - 0.1, -L - 0.55]] : [[s * (W + 0.6), y, a - 0.12], [s * (W + 1), y, a - 0.75], [s * (W + (pull ? 0.72 : 0.78)), y - (pull ? 0.12 : 0), pull ? a - 0.3 : a + 0.1 * (b - a)]], k = [smooth(0, 0.38, t), smooth(0.55, 0.88, t), smooth(0.85, 1.12, t)];
+  const W = TYPES[ty].w / 2, L = TYPES[ty].l / 2, s = sideOf(d), [a, b] = span(ty, d), y = 1.6, H = TYPES[ty].h, P = from.y > H + 0.9 && d !== 'T' ? /* off the roof: down on your knees at its edge, a hand on the door below, and in with a swing */ [[s * (W - 0.15), H + 0.62, a + 0.2], [s * (W + 0.2), H + 0.42, a], [s * (W + 0.62), y - 0.1, pull ? a : a + 0.3 * (b - a)]] : d === 'T' ? [[0.2, y, -L - 0.62], [0.35, y, -L - 1.15], [0.1, y - 0.1, -L - 0.55]] : [[s * (W + 0.6), y, a - 0.12], [s * (W + 1), y, a - 0.75], [s * (W + (pull ? 0.72 : 0.78)), y - (pull ? 0.12 : 0), pull ? a - 0.3 : a + 0.1 * (b - a)]], k = [smooth(0, 0.38, t), smooth(0.55, 0.88, t), smooth(0.85, 1.12, t)];
   out.copy(from); P.forEach((p, i) => { out.x = lerp(out.x, p[0], k[i]); out.y = lerp(out.y, p[1], k[i]); out.z = lerp(out.z, p[2], k[i]); }); return out;
 }
 // the middle of the way in: through the opening, clear of the pillar
@@ -71,7 +72,7 @@ export class Drive {
   // the nearest car you may take: a parked one, or one that stands still in the traffic
   near(p) {
     const t = this.G.traffic, P = this.G.player, air = P.state === 'air'; if (this.car) return null; let best = null, bd = 9; // one that moves is easier to reach, also from its own roof
-    for (const l of [t.parked, t.cars]) for (const c of l) { const go = this.busy(c), dy = p.y - (c.y || 0); /* a flying car: caught in the air from a good way off, or from its own roof */ if (c.t.fly && !c.dead && (air || dy > 0.7)) { const d = Math.hypot(c.x - p.x, dy, c.z - p.z) - (air ? this.reach(P) : 2.4); if (d < 0 && d < bd) { bd = d; best = c; } continue; } if (!c.t.drive || dy < -0.7 || dy > (go ? 2.4 : 0.7) || Math.abs(c.x - p.x) > 5 || Math.abs(c.z - p.z) > 5) continue; const s = Math.sin(c.a), k = Math.cos(c.a), dx = p.x - c.x, dz = p.z - c.z, f = dx * s + dz * k, r = dx * k - dz * s, d = Math.hypot(Math.max(0, Math.abs(f) - c.hl + 0.4), Math.max(0, Math.abs(r) - c.t.w / 2)); if (d < bd && d < (go ? 1.7 : 1.15)) { bd = d; best = c; } }
+    for (const l of [t.parked, t.cars]) for (const c of l) { const go = this.busy(c), dy = p.y - (c.y || 0); /* a flying car: caught in the air from a good way off, or from its own roof */ if (c.t.fly && !c.dead && (air || dy > 0.7)) { const d = Math.hypot(c.x - p.x, dy, c.z - p.z) - (air ? this.reach(P) : 2.4); if (d < 0 && d < bd) { bd = d; best = c; } continue; } if (!c.t.drive || dy < -0.7 || dy > 2.4 || Math.abs(c.x - p.x) > 5 || Math.abs(c.z - p.z) > 5) continue; const s = Math.sin(c.a), k = Math.cos(c.a), dx = p.x - c.x, dz = p.z - c.z, f = dx * s + dz * k, r = dx * k - dz * s, d = Math.hypot(Math.max(0, Math.abs(f) - c.hl + 0.4), Math.max(0, Math.abs(r) - c.t.w / 2)); if (d < bd && d < (go ? 1.7 : 1.15) && (go || dy < 0.7 || (Math.abs(f) < c.hl && Math.abs(r) < c.t.w / 2))) { bd = d; best = c; } }
     return best;
   }
   // ---- in a friend's car: they drive, you sit
@@ -101,7 +102,7 @@ export class Drive {
   busy(c) { return !!c.rider || Math.abs(c.v) > 0.6; }
   // ---- getting in and out
   enter(c) {
-    const G = this.G, P = G.player, t = G.traffic; if (this.car || !c || P.dead || this.broken(c)) return false; const slow = Math.abs(c.v) < 3 && P.state === 'ground' && !c.bike && (c.y || 0) > P.p.y - 0.6, driven = !c.bike && !!c.lane && c.who !== undefined, jack = this.busy(c) || driven, v0 = jack ? c.v * 0.85 : 0, side = jack && this.way(c); this.fold(c); { const s = Math.sin(c.a), k = Math.cos(c.a); this.doorS = (P.p.x - c.x) * k - (P.p.z - c.z) * s > 0 ? 'L' : 'R'; this.doorK = 0; this.slam = false; } if (!c.free) { t.stand(c); c.taken = true; } const i = this.roll.indexOf(c); if (i >= 0) this.roll.splice(i, 1);
+    const G = this.G, P = G.player, t = G.traffic; if (this.car || !c || P.dead || this.broken(c)) return false; const top = P.state === 'ground' && !c.bike && !c.t.fly && P.p.y > (c.y || 0) + 0.9 && P.p.y < (c.y || 0) + c.t.h + 0.5 /* from its own roof, by the rear door where there is one */, slow = top || (Math.abs(c.v) < 3 && P.state === 'ground' && !c.bike && (c.y || 0) > P.p.y - 0.6), driven = !c.bike && !!c.lane && c.who !== undefined, jack = this.busy(c) || driven, v0 = jack ? c.v * 0.85 : 0, side = jack && this.way(c); this.fold(c); { const s = Math.sin(c.a), k = Math.cos(c.a); this.doorS = (P.p.x - c.x) * k - (P.p.z - c.z) * s > 0 ? 'L' : 'R'; if (top && rearDoor(c.ty)) this.doorS = this.doorS.toLowerCase(); this.doorK = 0; this.slam = false; } if (!c.free) { t.stand(c); c.taken = true; } const i = this.roll.indexOf(c); if (i >= 0) this.roll.splice(i, 1);
     this.car = c; c.inside = true; c.vx = Math.sin(c.a) * v0; c.vz = Math.cos(c.a) * v0; c.w = 0; c.v = v0; c.rider = false; if (!c.t.fly) c.y = Math.max(0, t.ground(c.x, c.z)); c.st = 0; c.tilt = { y: c.y, vy: 0, p: 0, vp: 0, r: 0, vr: 0 }; c.wy = c.wy || [c.y, c.y, c.y, c.y]; c.ax = c.al = 0; this.kit = c.bike ? null : this.cabin(c); this.figures(); if (!c.bike) c.box = new Gearbox(c.ty, SPEC[c.ty].top * CAR.top);
     this.from = { p: G.cam.position.clone(), q: G.cam.quaternion.clone() }; this.in = slow ? -WALK - (jack ? PULL : 0) : 0; this.start = this.from; this.walked = slow; this.pre = -this.in; this.pull = null; this.out = null; this.head = { x: 0, z: 0 }; P.set('drive'); P.ground = null; P.riding = false; P.h = 1; P.skipRef = null; P.v.y = 0; P.flow = 0; this.gr = null; this.look = wrap(P.yaw - c.a - PI); if (Math.abs(this.look) > 2.2) this.look = Math.sign(this.look) * 2.2; this.lastYaw = null; this.quiet = 0.4; const A = G.arms; if (A?.cur && !A.busy) A.pick(A.cur);
     this.show(true); if (c.bike) { c.stood = false; c.thud = 0; this.moto.enter(c); this.moto.place(c); this.moto.sit(c); } else { this.place(); this.sit(); } G.audio?.engine?.(true, 0, 0, this.sound(c)); G.event(c.bike ? 'bikeOn' : 'carIn'); G.race.note(c, 1); if (jack && slow) this.seize(c); else if (jack) this.jacked(c, side); return true;
@@ -109,13 +110,13 @@ export class Drive {
   // ---- pulled out by the shoulders. The driver becomes a real person for it
   gang(c) { const G = this.G; return FAST.has(c.ty) && Math.random() < 0.35 && !G.race.on && G.gangs.list.length < G.gangs.max; }
   seize(c) {
-    const G = this.G, [x, y, z] = eyeAt(c.ty), at = new V(x, y, z).applyMatrix4(this.mat), k = Math.cos(c.a), s = Math.sin(c.a), sd = this.doorS === 'R' ? -1 : 1, d = { x: k * sd, z: -s * sd }; let f = null, p = null; if (this.gang(c)) { f = G.gangs.add(at.x, c.y, at.z, c.a); G.foes.list.splice(G.foes.list.indexOf(f), 1); f.owner = c; } else p = G.peds.take({ x: at.x, y: c.y, z: at.z }, d); if (!f && !p) return; if (p) p.st = 'held'; this.pull = { f, p, h: (f || p).h, d, done: false }; this.pull.h.show(true); this.haul(0);
+    const G = this.G, [x, y, z] = eyeAt(c.ty), at = new V(x, y, z).applyMatrix4(this.mat), k = Math.cos(c.a), s = Math.sin(c.a), sd = sideOf(this.doorS), d = { x: k * sd, z: -s * sd }; let f = null, p = null; if (this.gang(c)) { f = G.gangs.add(at.x, c.y, at.z, c.a); G.foes.list.splice(G.foes.list.indexOf(f), 1); f.owner = c; } else p = G.peds.take({ x: at.x, y: c.y, z: at.z }, d); if (!f && !p) return; if (p) p.st = 'held'; this.pull = { f, p, h: (f || p).h, d, done: false }; this.pull.h.show(true); this.haul(0);
   }
   // u: how far, 0 sitting, 1 let go
   haul(dt) {
-    const q = this.pull; if (!q || q.done) return; const c = this.car, h = q.h, u = clamp((this.in + PULL + 0.12) / (PULL * 0.7)), E = eyeAt(c.ty), s = this.doorS === 'R' ? -1 : 1, v = smooth(0.38, 0.86, u);
+    const q = this.pull; if (!q || q.done) return; const c = this.car, h = q.h, u = clamp((this.in + PULL + 0.12) / (PULL * 0.7)), E = eyeAt(c.ty), s = sideOf(this.doorS), back = this.doorS === 'r' || this.doorS === 'l' ? gate(c.ty, this.doorS)[2] : -0.05, v = smooth(0.38, 0.86, u);
     if (v < 0.25) { h.pos.set(...E).applyMatrix4(this.mat); h.yaw = c.a; h.animate(dt, { idle: 'sit', speed: 0, face: c.a, dir: c.a, seat: { eye: h.pos, side: 'L', at: h.pos, w: 0 } }); }
-    else { const a = v1.set(E[0], 0.05, E[2] - 0.1).applyMatrix4(this.mat), b = v2.set(s * (c.t.w / 2 + 0.75), 0, -0.05).applyMatrix4(this.mat); h.pos.lerpVectors(a, b, v); h.pos.y = lerp(a.y, b.y, v); h.yaw = Math.atan2(-q.d.x, -q.d.z) + PI * (1 - v) * 0.4; h.tilt = -0.25 * (1 - v); h.animate(dt, { idle: 'cower', speed: 0, face: h.yaw, dir: h.yaw }); }
+    else { const a = v1.set(E[0], 0.05, E[2] - 0.1).applyMatrix4(this.mat), b = v2.set(s * (c.t.w / 2 + 0.75), 0, back).applyMatrix4(this.mat); h.pos.lerpVectors(a, b, v); if (back < -0.1) { /* over the seat first, then out by the rear door */ const o = v3.set(0, 0.2, back).applyMatrix4(this.mat); h.pos.set(a.x * (1 - v) ** 2 + 2 * o.x * v * (1 - v) + b.x * v * v, 0, a.z * (1 - v) ** 2 + 2 * o.z * v * (1 - v) + b.z * v * v); } h.pos.y = lerp(a.y, b.y, v); h.yaw = Math.atan2(-q.d.x, -q.d.z) + PI * (1 - v) * 0.4; h.tilt = -0.25 * (1 - v); h.animate(dt, { idle: 'cower', speed: 0, face: h.yaw, dir: h.yaw }); }
     if (u >= 1) this.letGo();
   }
   letGo() { const q = this.pull, G = this.G; if (!q || q.done) return; q.done = true; q.h.tilt = 0; q.h.pos.y = Math.max(0, G.traffic.ground(q.h.pos.x, q.h.pos.z)); G.race.tell('x', '', [q.h.pos.x, q.h.pos.y, q.h.pos.z, q.d.x, q.d.z]); if (q.p) G.peds.shoved(q.p, q.d); else { const f = q.f; f.home = { x: q.h.pos.x, y: q.h.pos.y, z: q.h.pos.z }; G.foes.list.push(f); f.h.play('getup', { in: 0.1 }); f.cd = 1.8; f.see = 1; } G.audio?.thud?.(q.h.pos); G.shake = Math.min(1, (G.shake || 0) + 0.2); }
@@ -153,7 +154,7 @@ export class Drive {
     if (this.car) this.ride(dt, I || IN); this.owner(dt);
     for (let i = this.roll.length - 1; i >= 0; i--) { const q = this.roll[i]; let still = false; this.kn.v = 0; if (q.bike) still = this.moto.alone(q, dt); else { IN.th = 0; IN.br = 1; IN.steer = 0; IN.hand = 0; if (q.t.fly) { fly(this, q, dt, IN, SPEC[q.ty], false); still = !q.vy && q.y <= this.gap.floor + 0.02; } else { this.move(q, dt, IN); still = true; } } if (this.blow(q)) continue; this.people(q, dt); t.fit(q); this.bump(q); if (still && (q.bike || Math.hypot(q.vx, q.vz) < 0.15)) { this.roll.splice(i, 1); this.settle(q); t.fit(q); } }
     for (const q of t.parked) if (q.roll) { q.roll = false; if (!q.inside && !this.roll.includes(q)) { q.w = q.w || 0; this.roll.push(q); } }
-    this.others(dt);
+    this.others(dt); this.wipers(dt);
     // cars the traffic has to watch for
     const o = t.obst; o.length = 0; for (const q of t.parked) if ((q.y || 0) < 2 && (q.inside || !q.home || Math.abs(q.x - q.home.x) + Math.abs(q.z - q.home.z) > 0.4)) o.push(q); if ((this.tidyT = (this.tidyT || 0) + dt) > 2) { this.tidyT = 0; this.tidy(o); } t.wreck.blocks(o); if (this.car && this.kit && !this.car.dead) t.wreck.cabin(this.kit, this.car); if (this.car?.wk) t.wreck.draw();
   }
@@ -168,7 +169,7 @@ export class Drive {
     if (this.broken(c) && !c.dead) { IN.th = 0; IN.up = c.t.fly ? -1 : 0; if (!c.told) { c.told = true; G.hud.toast('The motor is finished. Find another car', 3); } }
     const safe = this.people(c, dt); if (safe > IN.br) { IN.br = safe; IN.th = 0; }
     this.kn.v = 0; const hit = c.dead ? 0 : c.t.fly ? fly(this, c, dt, IN, SPEC[c.ty], true) : this.move(c, dt, IN); G.traffic.fit(c); const broke = !c.dead && this.blow(c); this.kitT = (this.kitT || 0) + dt;
-    if (broke || (hit > 1.6 && this.hitT <= 0)) { this.hitT = 0.3; G.event('carHit', { n: hit }); G.audio?.crash?.(clamp(hit / 18)); G.shake = Math.min(1, (G.shake || 0) + clamp(hit / 12) * 0.9); if (hit > 6) P.hurt(Math.min(34, (hit - 6) * 1.3), 'car'); if (!this.car || P.dead) return; if (hit > 12.5 && this.thrown(c)) return; }
+    if (broke || (hit > 1.6 && (this.hitT <= 0 || hit > 8))) { this.hitT = 0.3; G.event('carHit', { n: hit }); G.audio?.crash?.(clamp(hit / 18)); G.shake = Math.min(1, (G.shake || 0) + clamp(hit / 12) * 0.9); if (hit > 6) P.hurt(Math.min(34, (hit - 6) * 1.3), 'car'); if (!this.car || P.dead) return; if (hit > 11 && this.thrown(c)) return; }
     { const b = c.box; b.step(dt, c.v, IN.th, IN.br, on); if (b.nod) { c.tilt.vp += b.nod * (b.nod > 0 ? 0.075 * IN.th : 0.03); G.audio?.gear?.(b.nod, this.sound(c)); G.event('gear', { g: b.g, up: b.nod > 0 }); } }
     if (!c.t.fly) this.suspend(c, dt); this.place(); this.hands(dt); this.sit(); this.gaze(dt, I); this.lights(); const load = Math.abs(IN.th); G.audio?.engine?.(true, Math.abs(c.v), load, this.sound(c), c.box); const sk = clamp((c.slip - 0.12) * 3) * smooth(2, 6, Math.hypot(c.vx, c.vz)); if (sk > 0.02 || this.skd) G.audio?.skid?.(sk); this.skd = sk > 0.02; this.readout(c);
   }
@@ -253,6 +254,13 @@ export class Drive {
     }
     for (const c of this.had || []) if (!use.has(c) && !this.loose.includes(c)) { if (Object.values(c.dk || {}).some((v) => v > 0) && (T0.parked.includes(c) || T0.friends?.includes(c))) this.loose.push(c); else this.fold(c); } this.had = [...use.keys()];
   }
+  // ---- wipers: two arms on the windscreen of every car near you. They rest at its foot and sweep in the rain, and what they swept stays clear for a moment (rainPane in walls.js)
+  wipers(dt) {
+    const G = this.G, P = G.player.p, rain = G.wx?.rain || 0, on = rain > 0.04; this.wipeT = (this.wipeT || 0) + dt; if (!this.arms2) { const g = new MB(80); g.mat(BLACK, 0.5, 0, 0, 'plastic').box(-0.009, 0, 0.012, 0.009, 0.62, 0.028).box(-0.006, 0.14, -0.004, 0.006, 1, 0.012).tube([0, 0, -0.01], [0, 0, 0.034], 0.02, 0.018, 8, 1); const m = (this.arms2 = new T.InstancedMesh(g.geo(), worldI, 96)); m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); G.world.add(m, { cast: false }); }
+    const M = this.arms2, A = new T.Matrix4(), C = new T.Matrix4(), Z = new T.Matrix4(); let n = 0; const put = (c, B) => { const F = screen(c.ty), ph = ((this.wipeT / WIPE + (c.inside ? 0 : (Math.abs(c.home?.x || c.off || 0) * 7.3) % 1)) % 1), go = on && (c.inside || Math.abs(c.v) > 0.05 || c.who), a = SWEEP[0] + (SWEEP[1] - SWEEP[0]) * (go ? 0.5 - 0.5 * Math.cos(ph * PI * 2) : 0); for (const s of [1, -1]) { if (n > 95) return; Z.makeRotationZ(PI / 2 - a).scale(v1.set(1, F.L, 1)); A.makeBasis(F.x, F.y, F.n).setPosition(F.o.x + s * F.p, F.o.y, F.o.z); C.multiplyMatrices(B, A).multiply(Z); M.setMatrixAt(n++, C); } return go ? ph : -1; };
+    const c = this.car, own = c && !c.bike && !c.dead && c.inside && this.mat; let ph = -1; if (own && !c.wk?.gone) ph = put(c, this.mat); const at = new T.Matrix4(); for (const l of [G.traffic.cars, G.traffic.parked, G.traffic.friends || []]) for (const q of l) { if (q === c || q.bike || q.dead || q.wk || Math.abs(q.x - P.x) > 38 || Math.abs(q.z - P.z) > 38) continue; put(q, at.makeRotationY(q.a).setPosition(q.x, q.y || 0, q.z)); } M.count = n; M.instanceMatrix.needsUpdate = true;
+    const show = !!(own && on && !c.wk && OUTLINE[c.ty]); if (show) { const K = (this.wet3 ||= {}), F = screen(c.ty); if (!K[c.ty]) { K[c.ty] = G.world.add(new T.Mesh(screenGeo(c.ty), rainPane), { cast: false }); K[c.ty].frustumCulled = false; K[c.ty].matrixAutoUpdate = K[c.ty].matrixWorldAutoUpdate = false; K[c.ty].renderOrder = 12; } const e = K[c.ty]; e.matrix.copy(this.mat); e.matrixWorld.copy(this.mat); rainPane.uniforms.uWp.value.set(ph, F.L, F.p, -smooth(6, 22, Math.abs(c.v)) * 2.2 + 0.25); this.wetNow = e; } for (const k in this.wet3 || {}) this.wet3[k].visible = show && this.wet3[k] === this.wetNow;
+  }
   fold(c) { if (c.parts) { this.show(false, this.cabin(c, c.parts)); c.parts = null; } c.shut = false; }
   turned(c) { return -(c.hw ?? c.steer ?? 0) * 3.4; } // steering wheel, clockwise when you steer right
   // the player sits in the car: feet on its floor, moving at its speed
@@ -311,7 +319,9 @@ export class Drive {
     if (n !== (s < 0 ? 'L' : 'R') || t < 0.12 || t > 1.0) return null; const H = handle(this.car.ty, this.doorS), k = this.lever(t), m = this.kit.doors[this.doorS].m[0].matrixWorld, T1 = this.doorS === 'T'; h.shape = null; h.p.set(H[0] + (T1 ? 0 : s * 0.03 * k), H[1], H[2] - (T1 ? 0.03 * k : 0)).applyMatrix4(m); h.d.set(T1 ? 0 : -s, 0.55, T1 ? 1 : 0.05).normalize().transformDirection(m); h.u.set(T1 ? -1 : 0, 0.1, T1 ? 0 : 1).normalize().transformDirection(m); h.rad = 0.012; h.amount = 0.6; return h;
   }
   // the way in and out for your head: by way of the open door, clear of its pillar
-  through(out, a, b, k) { v3.set(...gate(this.car.ty, this.doorS)).applyMatrix4(this.mat); const i = (1 - k) * (1 - k), j = 2 * k * (1 - k), l = k * k; return out.set(a.x * i + v3.x * j + b.x * l, a.y * i + v3.y * j + b.y * l, a.z * i + v3.z * j + b.z * l); }
+  through(out, a, b, k) {
+    if (!this.guest && !this.out && (this.doorS === 'r' || this.doorS === 'l')) { /* on to the back seat, and between the seats to the wheel */ const E = eyeAt(this.car.ty, this.doorS === 'r' ? 3 : 2), m = v4.set(E[0] * 0.55, E[1] - 0.03, E[2] + 0.12).applyMatrix4(this.mat); if (k > 0.6) return out.lerpVectors(m, b, smooth(0.6, 1, k)); b = m; k /= 0.6; }
+    v3.set(...gate(this.car.ty, this.doorS)).applyMatrix4(this.mat); const i = (1 - k) * (1 - k), j = 2 * k * (1 - k), l = k * k; return out.set(a.x * i + v3.x * j + b.x * l, a.y * i + v3.y * j + b.y * l, a.z * i + v3.z * j + b.z * l); }
   // ---- hands on the rim, each at the place nearest to you on its own side, and there they stay. They go along with the wheel a little way, then the rim slides through the fingers
   // off: how far both have gone along, in radians round the rim, k: 0 to 1 while a hand sets out for the wheel
   hands(dt) {
@@ -390,6 +400,9 @@ const along = (st, z, i) => { let k = 0; while (k < st.length - 2 && st[k + 1][0
 // the stretches along a car that swing open. TAIL: only the very back
 const FRONT = (ty) => SHAPE[ty].doors.slice(0, 2), rearDoor = (ty) => { const q = SHAPE[ty].doors; return q.length > 2 ? [q[2], q[0]] : null; }, TAIL = (ty) => [-9, -TYPES[ty].l / 2 + 0.035];
 function shell(ty) { const st = OUTLINE[ty], W = TYPES[ty].w / 2, roof = st.filter((q) => q[3] > 0), z0 = st[st.indexOf(roof[0]) - 1][0], z1 = st[st.indexOf(roof[roof.length - 1]) + 1][0]; const top = st.map((q) => [q[0], 0, 0, q[3] || q[2] + 0.02]), rail = (z) => { const a = W * along(st, z, 4) * 0.955, y0 = along(st, z, 2), h = along(top, z, 3) - y0; return [a * lerp(1, TUM[ty], clamp(h / 0.55)) * 0.95, y0 + h * 0.95]; }; return { st, W, z0, z1, rail, waist: (z) => along(st, z, 2), floor: (z) => along(st, z, 1), half: (z) => W * along(st, z, 4), back: roof[0][0] }; }
+// the plane of a windscreen: foot, across, up, outwards; L: length of a wiper, p: where it turns. Vans and buses have a flat front
+const SCREEN = {}, screen = (ty) => { if (SCREEN[ty]) return SCREEN[ty]; let o, y, W; if (OUTLINE[ty]) { const B = shell(ty), S = SPEC[ty] || SPEC.pod, [, ry] = B.rail(S.head), q = B.waist(B.z1); o = new V(0, q, B.z1); y = new V(0, ry - q, S.head - B.z1); W = B.half(B.z1) * 0.95; } else { const t = TYPES[ty]; o = new V(0, t.h * 0.52, t.l / 2 + 0.02); y = new V(0, t.h * 0.34, 0); W = t.w / 2 - 0.1; } const H = y.length(); y.normalize(); const x = new V(1, 0, 0), n = new V().crossVectors(x, y); return (SCREEN[ty] = { o: o.addScaledVector(n, 0.012), x, y, n, L: Math.min(H * 0.92, W * 0.86), p: W * 0.36, W, H }); };
+function screenGeo(ty) { const B = shell(ty), S = SPEC[ty], hz = S.head, zm = lerp(B.z1, hz, 0.42), P = [], N = [], T2 = [], R = [[B.half(B.z1) * 0.955, B.waist(B.z1), B.z1], [...B.rail(zm), zm], [...B.rail(hz), hz]]; let v = 0; const F = screen(ty); R.forEach(([x, y, z], i) => { if (i) v += Math.hypot(y - R[i - 1][1], z - R[i - 1][2]); for (const s of [1, -1]) { P.push(s * x, y + F.n.y * 0.004, z + F.n.z * 0.004); N.push(F.n.x, F.n.y, F.n.z); T2.push(s * x, v); } }); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(T2, 2)); g.setIndex([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4]); return g; }
 // low on the dashboard, but above the rim as you see it from the seat
 const gauge = (ty, S) => { const B = shell(ty), z = S.wheel[2] + 0.36, over = S.eye[1] + ((S.wheel[1] + RIM * Math.cos(S.tilt) - S.eye[1]) / (S.wheel[2] + RIM * Math.sin(S.tilt) - S.eye[2])) * (z - S.eye[2]) + 0.055; return [S.wheel[0], Math.max(dashTop(B, S) + 0.045, S.eye[1] - 0.2, over), z]; };
 const lever = (ty, S) => [0.092, dashTop(shell(ty), S) - 0.215, S.wheel[2] + 0.015]; // foot of the gear selector

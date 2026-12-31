@@ -4,7 +4,7 @@ import * as T from '../lib/three.module.min.js';
 import { clamp, smooth } from '../util.js';
 const v4 = () => ({ value: new T.Vector4() });
 // uMir: the picture, its alpha says how far behind the street the thing is (0 on it, 1 endlessly far). uMirM: from the world into the picture. uMirA: strength 0 to 1, looks per pixel, share of the height in use, height in pixels times zoom. uMirE: the eye under the street, one over the height in pixels
-export const MIR = { uMir: { value: null }, uMirM: { value: new T.Matrix4() }, uMirA: v4(), uMirE: v4() };
+export const MIR = { uMir: { value: null }, uMirM: { value: new T.Matrix4() }, uMirA: v4(), uMirE: v4(), uMirH: { value: 0.02 } };
 export const PLANE = 0.02; // height of the mirror: streets lie at 0, pavements at 0.155
 // Stands in for the mirror picture where there is none (phone and low): the street lamps far down the road, each drawn out into a streak on wet or polished ground. Lamps close by already shine in lampAt
 const FAR = `vec3 mirFar(Srf s,vec3 env,float d){float k=s.mir*(1.-smoothstep(120.,190.,d));if(k<=.01||uPass>.5||roomAt(s.p+vec3(0.,.05,0.))>=0)return env;
@@ -13,10 +13,10 @@ const FAR = `vec3 mirFar(Srf s,vec3 env,float d){float k=s.mir*(1.-smoothstep(12
  return env;}
 `;
 export const MIRROR = `#ifdef WIDE
-${FAR}uniform sampler2D uMir;uniform mat4 uMirM;uniform vec4 uMirA,uMirE;
+${FAR}uniform sampler2D uMir;uniform mat4 uMirM;uniform vec4 uMirA,uMirE;uniform float uMirH;
 // g: half the size of the look in picture heights, sideways and up. Its long shape is left to the graphics card
 vec4 mirTap(vec3 X,vec2 g,out float in1){vec4 c=uMirM*vec4(X,1.);vec2 u=c.xy/max(c.w,1e-3)*.5+.5;vec2 e=max(vec2(0.),max(-u,u-vec2(1.,uMirA.z)));in1=c.w>0.?1.-smoothstep(.0,.12,max(e.x,e.y)):0.;return textureGrad(uMir,clamp(u,vec2(.002),vec2(.998,uMirA.z)),vec2(g.x,0.),vec2(0.,g.y));}
-vec3 mirrorIn(Srf s,vec3 env,float d){if(uMirA.y<.5)return mirFar(s,env,d);float k=s.mir*uMirA.x;if(k<=.003||uPass>.5||roomAt(s.p+vec3(0.,.05,0.))>=0)return env;
+vec3 mirrorIn(Srf s,vec3 env,float d){if((s.p.y<-2.)!=(uMirH<-1.))return env;if(uMirA.y<.5)return mirFar(s,env,d);float k=s.mir*uMirA.x;if(k<=.003||uPass>.5||roomAt(s.p+vec3(0.,.05,0.))>=0)return env;
  // how far away the mirrored thing is: asked straight ahead first, then once more where the ripples send the look
  float w,D=max(distance(s.p,uMirE.xyz),.1),q=min(mirTap(s.p,vec2(4.*uMirE.w),w).a,.9985),a=s.r*s.r;vec3 R=reflect(s.v,MN);R.y=abs(R.y);float T1=min(D*q/(1.-q),2500.);q=min(mix(q,mirTap(s.p+R*T1,vec2(3.*uMirE.w),w).a,.7),.9985);T1=min(D*q/(1.-q),2500.);
  // rough ground spreads the look: far along the line of sight, little sideways, which draws every light out into a streak
@@ -32,9 +32,9 @@ ${FAR}vec3 mirrorIn(Srf s,vec3 env,float d){return mirFar(s,env,d);}
 #endif
 `;
 // after the mirror camera: puts the haze between the street and the mirrored thing in, and notes how far away that thing is
-const DONE_FS = `uniform sampler2D tC,uSkyL;uniform mat4 uMI;uniform vec4 uMirE,uMist,uWx;uniform vec3 uAmbZ,uAmbH,uAmbB;uniform float uTop,uFog,uPy,uLampT;
+const DONE_FS = `uniform sampler2D tC,uSkyL;uniform float uMirH;uniform mat4 uMI;uniform vec4 uMirE,uMist,uWx;uniform vec3 uAmbZ,uAmbH,uAmbB;uniform float uTop,uFog,uPy,uLampT;
 void main(){vec2 u=vec2(vUv.x,min(vUv.y,uTop-.6*uPy));vec3 c=tx(tC,u).rgb;float d=tx(tD,u).r;vec2 e=vec2(u.x,u.y/uTop)*2.-1.;vec4 P=uMI*vec4(e,d*2.-1.,1.);vec3 X=P.xyz/P.w;bool far=d>=.9999995;vec4 Q=uMI*vec4(e,-1.,1.);vec3 wd=normalize(Q.xyz/Q.w-uMirE.xyz);if(wd.y<0.)wd=vec3(-wd.x,.001,-wd.z);
- float H=max(${PLANE}-uMirE.y,.02),h=max(X.y-${PLANE},0.),q=far?.999:h/(h+H),D=H/max(wd.y,1e-3),L=far?900.:D*q/max(1.-q,1e-3),y=max(wd.y,0.)*L;
+ float H=max(uMirH-uMirE.y,.02),h=max(X.y-uMirH,0.),q=far?.999:h/(h+H),D=H/max(wd.y,1e-3),L=far?900.:D*q/max(1.-q,1e-3),y=max(wd.y,0.)*L;
  vec3 fc=tx(uSkyL,vec2(atan(wd.z,wd.x)/6.2831853+.5,sqrt(clamp(wd.y,0.,1.)*.4+.02))).rgb;
  if(!far){float hd=wd.y>1e-3?(1.-exp(-y/62.))*62./wd.y:L,f=(hd*.00075+L*.00011)*uFog+((D+L)*(D+L)-D*D)*2.2e-7;c=mix(c,fc*.92+uWx.w*vec3(.30,.37,.52),1.-exp(-f));}else c=min(c,vec3(9.));
  float k=wd.y*uMist.y,m=uMist.x*.9*(k>1e-5?(1.-exp(-min(k*L,40.)))/k:L)+uMist.w*min(L,420.);vec3 al=mix((uAmbH*.6+uAmbZ*.4)*.17+uAmbB*.10,min(fc,vec3(6.)),.5);c=mix(c,al,1.-exp(-m));
@@ -44,11 +44,14 @@ void main(){vec2 u=vec2(vUv.x,min(vUv.y,uTop-.6*uPy));vec3 c=tx(tC,u).rgb;float 
 const probe = (fs) => new T.ShaderMaterial({ glslVersion: T.GLSL3, side: T.DoubleSide, colorWrite: false, depthWrite: false, uniforms: { uFar2: { value: 300 } }, vertexShader: 'out vec3 vP;void main(){vP=position-cameraPosition;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: `precision highp float;in vec3 vP;uniform float uFar2;layout(location=0) out vec4 o0;void main(){${fs}o0=vec4(1.);}` });
 const flat = (R, y) => { const p = [], i = []; for (const [a, b, c, d] of R) { const n = p.length / 3; p.push(a, y, b, c, y, b, c, y, d, a, y, d); i.push(n, n + 1, n + 2, n, n + 2, n + 3); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setIndex(i); return g; };
 const _p = new T.Vector3(), _q = new T.Vector4(), _pl = new T.Plane(), _up = new T.Vector3(0, 1, 0);
+// one mirror serves both: the streets, or the sea when you are on it, over it, or look out from the edge of the land. (dx, dz): where you look
+const SEA = -3, LANDS = [[-395, -395, 395, 395], [395, -109, 535, 109], [-535, -80, -395, 80]];
+const shoreView = (p, dx, dz) => { const l = Math.hypot(dx, dz) || 1, on = (x, z) => LANDS.some(([a, b, c, d]) => x > a && x < c && z > b && z < d); return !on(p.x + (dx / l) * (9 + Math.max(0, p.y) * 1.2), p.z + (dz / l) * (9 + Math.max(0, p.y) * 1.2)); };
 export class Mirror {
   // p: the pipeline. U: the shared uniforms. pass and rt: its makers of screen passes and pictures
   constructor(p, U, pass, rt) {
     this.p = p; this.U = U; this.rt = rt; this.cam = new T.PerspectiveCamera(); this.cam.matrixAutoUpdate = this.cam.matrixWorldAutoUpdate = false; this.cam.layers.set(3); this.k = 0; this.seen = -99; this.eye = new T.Vector3();
-    this.done = pass(DONE_FS, { tD: null, tC: null, uMI: { value: new T.Matrix4() }, uMirE: MIR.uMirE, uSkyL: U.uSkyL, uMist: U.uMist, uWx: U.uWx, uAmbZ: U.uAmbZ, uAmbH: U.uAmbH, uAmbB: U.uAmbB, uFog: U.uFog, uLampT: U.uLampT, uTop: 1, uPy: 0.01 });
+    this.done = pass(DONE_FS, { tD: null, tC: null, uMI: { value: new T.Matrix4() }, uMirE: MIR.uMirE, uMirH: MIR.uMirH, uSkyL: U.uSkyL, uMist: U.uMist, uWx: U.uWx, uAmbZ: U.uAmbZ, uAmbH: U.uAmbH, uAmbB: U.uAmbB, uFog: U.uFog, uLampT: U.uLampT, uTop: 1, uPy: 0.01 });
     const L = [-369, -123, 123, 369], E = 374; this.probe = new T.Mesh(flat([[-E, -E, E, E]], 0.17), probe('')); this.strips = flat(L.flatMap((x) => [[x - 5, -E, x + 5, E], [-E, x - 5, E, x + 5]]), 0.03); this.plain = this.probe.geometry; this.probe.frustumCulled = false; this.probe.material.fragmentShader = this.probe.material.fragmentShader.replace('void main(){', 'void main(){if(dot(vP,vP)>uFar2*uFar2)discard;'); this.ps = new T.Scene(); this.ps.add(this.probe);
   }
   get mats() { return [this.done, this.probe.material]; }
@@ -70,15 +73,15 @@ export class Mirror {
   }
   // draws the picture when it is needed. dt in seconds; cut: the view has jumped
   draw(dt, casters, cut) {
-    const p = this.p, q = p.q.mir, U = this.U, A = MIR.uMirA.value; if (!q || !this.out) { A.x = 0; return; } const r = p.r, src = p.cam, E = src.matrixWorld.elements, P0 = src.projectionMatrix.elements, wet = Math.max(0, U.uWx.value.x), y = src.position.y;
+    const p = this.p, q = p.q.mir, U = this.U, A = MIR.uMirA.value; if (!q || !this.out) { A.x = 0; return; } const r = p.r, src = p.cam, E = src.matrixWorld.elements, P0 = src.projectionMatrix.elements, wet = Math.max(0, U.uWx.value.x), y = src.position.y, sea = shoreView(src.position, -E[8], -E[10]) && y > SEA + 0.1, PL = sea ? SEA : PLANE; if (PL !== MIR.uMirH.value) { MIR.uMirH.value = PL; cut = true; }
     // from high up the streets are only seen steeply, where they mirror least. Wet streets keep their mirror for longer
-    const high = 1 - smooth(18 + 30 * wet, 36 + 40 * wet, y); this.ask(r.getContext());
+    const high = sea ? 1 - smooth(90, 140, y) : 1 - smooth(18 + 30 * wet, 36 + 40 * wet, y); this.ask(r.getContext());
     // how high the street reaches in the picture: up to the horizon
     let top = 1; if (E[5] > 0.2) { top = -9; for (const s of [-1, 1]) top = Math.max(top, ((E[9] - (E[1] * s) / P0[0]) / E[5]) * P0[5]); top = clamp(top * 0.5 + 0.5 + 0.02); }
-    this.want = high > 0.01 && top > 0.03 && y > PLANE + 0.05; if (cut || p.warming) this.seen = p.frame; const on = this.want && p.frame - this.seen < 8 ? 1 : 0; this.k = cut ? on : clamp(this.k + (on ? dt / 0.2 : -dt / 0.25)); A.x = p.warming ? 1 : this.k * high; if (A.x <= 0) { this.fresh = true; return; }
+    this.want = high > 0.01 && top > 0.03 && y > PL + 0.05; if (cut || p.warming || sea) this.seen = p.frame; const on = this.want && p.frame - this.seen < 8 ? 1 : 0; this.k = cut ? on : clamp(this.k + (on ? dt / 0.2 : -dt / 0.25)); A.x = p.warming ? 1 : this.k * high; if (A.x <= 0) { this.fresh = true; return; }
     const every = y > 9 ? Math.max(2, q.n) : q.n; if (!this.fresh && !cut && p.frame % every) return; this.fresh = false; this.runs = (this.runs || 0) + 1;
     const c = this.cam, W = this.raw.width, H = this.raw.height, h = Math.max(4, Math.min(H, Math.ceil(top * H))), f = h / H, M = c.matrixWorld.elements;
-    for (let i = 0; i < 16; i++) M[i] = E[i]; M[0] *= -1; M[2] *= -1; M[5] *= -1; M[9] *= -1; M[13] = 2 * PLANE - E[13]; c.matrixWorldInverse.copy(c.matrixWorld).invert(); this.eye.set(M[12], M[13], M[14]); MIR.uMirE.value.set(M[12], M[13], M[14], 1 / H);
+    for (let i = 0; i < 16; i++) M[i] = E[i]; M[0] *= -1; M[2] *= -1; M[5] *= -1; M[9] *= -1; M[13] = 2 * PL - E[13]; c.matrixWorldInverse.copy(c.matrixWorld).invert(); this.eye.set(M[12], M[13], M[14]); MIR.uMirE.value.set(M[12], M[13], M[14], 1 / H);
     // moved by less than a pixel each frame, so the blending of frames smooths this picture too
     const i = (p.frame % 8) + 1, P = c.projectionMatrix.copy(src.projectionMatrix), e = P.elements, hal = (n, b) => { let f = 1, q = 0; while (n > 0) { f /= b; q += f * (n % b); n = Math.floor(n / b); } return q; }; e[8] += ((hal(i, 2) - 0.5) * 2) / W; e[9] += ((hal(i, 3) - 0.5) * 2) / H; MIR.uMirM.value.multiplyMatrices(P, c.matrixWorldInverse);
     // only the rows below the horizon are drawn
@@ -89,5 +92,5 @@ export class Mirror {
     const u = this.done.uniforms; u.tC.value = this.raw.texture; u.tD.value = this.raw.depthTexture; u.uMI.value.multiplyMatrices(P, c.matrixWorldInverse).invert(); u.uTop.value = f; u.uPy.value = 1 / H; p.go(this.done, this.out);
   }
   // tilts the near side of the view onto the street, so nothing below it is drawn
-  clip(c) { _pl.setFromNormalAndCoplanarPoint(_up, _p.set(0, PLANE, 0)).applyMatrix4(c.matrixWorldInverse); const e = c.projectionMatrix.elements, n = _pl.normal; _q.set((Math.sign(n.x) + e[8]) / e[0], (Math.sign(n.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); const k = 2 / (n.x * _q.x + n.y * _q.y + n.z * _q.z + _pl.constant * _q.w); e[2] = n.x * k; e[6] = n.y * k; e[10] = n.z * k + 1; e[14] = _pl.constant * k; }
+  clip(c) { _pl.setFromNormalAndCoplanarPoint(_up, _p.set(0, MIR.uMirH.value, 0)).applyMatrix4(c.matrixWorldInverse); const e = c.projectionMatrix.elements, n = _pl.normal; _q.set((Math.sign(n.x) + e[8]) / e[0], (Math.sign(n.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); const k = 2 / (n.x * _q.x + n.y * _q.y + n.z * _q.z + _pl.constant * _q.w); e[2] = n.x * k; e[6] = n.y * k; e[10] = n.z * k + 1; e[14] = _pl.constant * k; }
 }

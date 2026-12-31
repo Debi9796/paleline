@@ -17,6 +17,7 @@ function box() {
   return g.geo();
 }
 function claw() { const g = new MB(500); g.mat(STEEL, 0.25, 1, 0, 'plain').tube([0, 0, -0.03], [0, 0, 0.03], 0.006, 0.006, 10).tube([0, 0, 0.03], [0, 0, 0.052], 0.006, 0.0006, 10); for (let i = 0; i < 3; i++) { const a = (i / 3) * 2 * PI + PI / 2, x = Math.cos(a), y = Math.sin(a); g.tube([x * 0.004, y * 0.004, 0.026], [x * 0.023, y * 0.023, 0.012], 0.0032, 0.0028, 7).tube([x * 0.023, y * 0.023, 0.012], [x * 0.029, y * 0.029, -0.012], 0.0028, 0.0006, 7); } return g.geo(); }
+const UPN = { x: 0, y: 1, z: 0 };
 export class Hook {
   constructor(G) {
     this.G = G; this.have = false; this.cd = 0; this.st = 'idle'; this.t = 0; this.near = false; this.look = 0; this.at = new V(); this.tip = new V(); this.mz = new V(); this.dir = new V(0, 0, 1);
@@ -46,8 +47,8 @@ export class Hook {
       const l = this.at.distanceTo(this.mz) || 1; this.len += OUT * dt; if (P.dead || !FROM.has(P.state)) { this.home(); return; } if (this.len < l) { this.tip.lerpVectors(this.mz, this.at, this.len / l); return; } this.tip.copy(this.at); if (!this.hit) { this.home(); return; }
       // glass does not hold: it breaks, and the rope snaps back at you
       if (GLASS.has(this.hit.k)) { const d = this.dir; G.breakPane(this.hit, { x: d.x * 5, y: d.y * 5, z: d.z * 5 }); P.stats.glass++; G.event('smash', { sp: 5 }); G.feel.yank(20); P.hurt(5, 'glass'); this.home(); return; }
-      this.st = 'pull'; this.up = false; G.audio?.rung(); G.fx?.dust?.(this.at.x, this.at.y, this.at.z, 5, 0.4); if (!this.hangs(this.hit) || !P.swingFrom(this.at, this.hit.n)) P.pullTo(this.at, this.hit.n); this.tug = false; if (P.hk.free && !this.told) { this.told = true; G.hud.toast(`${G.input.name('jump')} lets go. ${G.input.name('hook')} again pulls you up to the hook`, 4); }
-    } else if (this.st === 'pull') { this.tip.copy(this.at); if (!P.hk.free) G.audio?.zip(true, 26); if (P.hk.free && !this.tug) { this.tug = true; G.feel.yank(30); G.audio?.rung(); } if (P.state !== 'hook') { /* thrown up from below: time to look for the next hold */ if ((P.hookUp || P.hk.up) && P.state === 'air' && !P.dead) G.slowdown(1.2, 0.3); P.hookUp = false; this.home(); } }
+      this.st = 'pull'; this.up = false; G.audio?.rung(); G.fx?.dust?.(this.at.x, this.at.y, this.at.z, 5, 0.4); const car = this.hit.ref?.car; this.tow = car && !car.dead && !car.inside ? car : null; if (this.tow) { P.pullTo(this.at, UPN); P.hk.car = car; } else if (!this.hangs(this.hit) || !P.swingFrom(this.at, this.hit.n)) P.pullTo(this.at, this.hit.n); this.tug = false; if (P.hk.free && !this.told) { this.told = true; G.hud.toast(`${G.input.name('jump')} lets go. ${G.input.name('hook')} again pulls you up to the hook`, 4); }
+    } else if (this.st === 'pull') { const w = this.tow; if (w && P.hk) { /* a car: the hook rides along, and you come down on its roof */ this.at.set(w.x, (w.y || 0) + w.t.h - 0.05, w.z); P.hk.x = w.x; P.hk.z = w.z; P.hk.y = this.at.y + 2.3; } this.tip.copy(this.at); if (!P.hk.free) G.audio?.zip(true, 26); if (P.hk.free && !this.tug) { this.tug = true; G.feel.yank(30); G.audio?.rung(); } if (P.state !== 'hook') { /* thrown up from below: time to look for the next hold */ if ((P.hookUp || P.hk.up) && P.state === 'air' && !P.dead) G.slowdown(1.2, 0.3); P.hookUp = false; this.home(); } }
     else if (this.st === 'back' && this.t >= HOME) { this.st = 'idle'; G.audio?.click(0.8); this.up = false; }
   }
   // after the arms are where they will be drawn

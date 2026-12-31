@@ -11,7 +11,12 @@ export const PAT = { plain: 0, panel: 1, roof: 2, ground: 3, ceil: 4, floor: 5, 
   steel   brushed metal, bright worn edges    chrome  mirror    rubber    plastic  moulded, fine grain    cloth, leather  seats    gunm, gunp  the metal and the plastic of small things in the hand, finer grain, worn bright edges
   wood    oiled, grain along the thing
   Worn edges need smooth normals over the bevel: use rbox, bev, poly or lathe */
-const WORLD_FS = `${DETAIL}in vec4 vC;in vec4 vM;in vec2 vUv;in vec3 vLP;
+// water on car paint and on steel. q: metres across and down. runs: threads that creep down with a fat drop in front, beads: drops that stay. xy: how the skin of the water leans, z: how much there is
+const SLIDE = `uniform vec2 uGun;
+vec3 beadsOn(vec2 p){vec2 i=floor(p),h=h22(i),f=fract(p)-.5-(h-.5)*.5;float r=.10+.26*h.x*h.x,m=smoothstep(r,r*.5,length(f))*step(.38,h.y);return vec3(f/r*m,m);}
+vec3 runsOn(vec2 p,float t){float c=floor(p.x);vec2 h=h22(vec2(c,3.7));p.x+=.16*sin(p.y*.9+h.y*30.)*(1.-abs(fract(p.x)-.5)*2.);float x=fract(p.x)-.5-(h.x-.5)*.4,y=p.y*.16+h.y*9.-t*(.12+.5*h.x),f=fract(y);vec2 g=h22(vec2(floor(y),c));float w=mix(.05,.19,smoothstep(.80,.97,f)),m=smoothstep(w,w*.45,abs(x))*smoothstep(.1,.85,f)*smoothstep(1.,.975,f)*step(.42,g.x);return vec3(x/w*m,smoothstep(.9,1.,f)*m*.7,m);}
+`;
+const WORLD_FS = `${SLIDE}${DETAIL}in vec4 vC;in vec4 vM;in vec2 vUv;in vec3 vLP;
 float ln(float d,float w,float px){return 1.-smoothstep(w,w+px*1.2+.001,abs(d));}
 vec4 nq(vec2 p,vec2 k,vec2 a,vec2 b){return textureGrad(uNoise,p*k,a*k,b*k);}
 #ifdef PHONE
@@ -77,6 +82,9 @@ ${WATER}
 #ifdef ULTRA
  if(k<4||k==5||k==8||k==12||k==14||k==16||k==0){vec2 g=grain(s,lq,gx,gy,(roomAt(vP+n*.03)>=0?.32:1.)*(k==5?.45:k==3&&s.a.r<.2?1.5:k==12?.6:1.));g*=.3;n=normalize(n+(an.y>.6?vec3(g.x,0.,g.y):an.x>.6?vec3(0.,g.y,g.x):vec3(g,0.)));}
 #endif
+ if((k==19||k==26||k>=27)&&(k>=27?uGun.x+uGun.y:max(uWx.x,0.))>.01){vec3 ln=normalize(cross(dFdx(vLP),dFdy(vLP)));bool gun=k>=27;float sc=gun?95.:26.,pw=length(fwidth(vLP))*sc,wt=(gun?uGun.x:max(uWx.x,0.)*step(.01,uWx.y+.3*uWx.x)*dryless(vP,n))*smoothstep(1.1,.35,pw);vec2 q=vec2(abs(ln.x)>abs(ln.z)?vLP.z:vLP.x,-vLP.y);float flat_=smoothstep(.55,.85,abs(ln.y));if(flat_>.5)q=vLP.xz;
+  if(wt>.01){vec3 w=beadsOn(q*sc*1.7)*.9,r=runsOn(q*sc,uT*(gun?.55:1.1))*(1.-flat_);w=mix(w,r,step(.05,r.z));vec3 D=normalize(vec3(0.,-1.,0.)+n*n.y+vec3(1e-3)),A=cross(n,D);vec3 le=(A*w.x+D*w.y)*.55*wt;n=normalize(n+le);n0=normalize(n0+le*1.6);s.r=mix(s.r,.05,w.z*wt);s.a*=1.-(gun?.28:.12)*wt*(1.-w.z)-.2*w.z*wt;if(gun){s.r=mix(s.r,max(.14,s.r*.5),wt*(1.-w.z));s.a+=vec3(.30,.33,.36)*w.z*wt*smoothstep(-.6,.8,w.y+.3*w.x);}}
+  if(gun&&uGun.y>.01){float z=textureLod(uNoise,q*5.,0.).r*.55+textureLod(uNoise,q*23.,0.).b*.45,fr=smoothstep(1.02-uGun.y*.72,1.18-uGun.y*.62,z+.24*clamp(n.y,-.3,1.)+.10*smoothstep(8.,60.,bend));vec2 ic=h22(floor(q*2600.))-.5;s.a=mix(s.a,vec3(.78,.86,.94),fr*.92);s.r=mix(s.r,.62,fr);s.m*=1.-fr;n=normalize(n+vec3(ic.x,ic.y,-ic.x)*.55*fr*smoothstep(.0012,.0003,length(fwidth(vLP))));}}
  // edge light where the shape really bends, not on flat faces seen from the side
  if(k>=19||k==0||k==12)s.rim=(k>=19?.5:.35)*smoothstep(1.5,9.,bend)*smoothstep(60.,25.,distance(vP,uCam));
  s.n=n;float ind;vec3 c=lit(s,ind);if(coat>0.){c=coatOver(c,s,normalize(mix(n0,s.n,.25)));s.r=.2;}if(k==9||k==18)ind=0.;if(k==15&&vC.a>.002)ind*=.3;put(c,s.n,s.r,ind);}`;

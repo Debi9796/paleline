@@ -31,10 +31,10 @@ export function addSeaLadders(C, phys) {
 export function swims(P) { return P.p.y < IN - 0.6 && !['swim', 'drive', 'ladder', 'hook', 'mantle'].includes(P.state) && Math.abs(P.p.x) < REACH + 90 && Math.abs(P.p.z) < REACH + 90; }
 export function shore(p, r) { for (const [x0, z0, x1, z1] of LAND) { const a = p.x - x0 + 0.6 + r, b = x1 + 0.6 + r - p.x, c = p.z - z0 + 0.6 + r, d = z1 + 0.6 + r - p.z, m = Math.min(a, b, c, d); if (m <= 0) continue; if (m === a) p.x -= a; else if (m === b) p.x += b; else if (m === c) p.z -= c; else p.z += d; } }
 export function swim(P, dt, I, r) {
-  const p = P.p, v = P.v, [wx, wz, wl] = P.wish(I), under = p.y < FLOAT - 0.35, pit = under ? Math.sin(P.pitch) * (I.my > 0 ? I.my : 0) : 0, sp = 3.6 + (I.my > 0.5 ? 0.9 : 0); P.peak = p.y; P.canopy = 0; P.suit = 0;
+  const p = P.p, v = P.v, [wx, wz, wl] = P.wish(I), under = p.y < FLOAT - 0.35, pit = under ? Math.sin(P.pitch) * (I.my > 0 ? I.my : 0) : 0, fast = !!(I.sprint ?? I.my > 0.5), sp = under ? 3.4 : 3.6 + (I.my > 0.5 ? 1.2 : 0) + (fast && I.my > 0.5 ? 0.8 : 0), near = LAND.some(([a, b, c, d]) => p.x > a - 2 && p.x < c + 2 && p.z > b - 2 && p.z < d + 2); P.peak = p.y; P.canopy = 0; P.suit = 0;
   if (P.tryLadder(I)) return;
-  const top = p.y > FLOAT - 0.25; if (P.jumpBuf > 0 && top && !P.dead) { P.jumpBuf = 0; v.y = 5.2; p.y = Math.max(p.y, IN - 0.55); P.set('air'); P.ev('jump', {}); return; }
-  v.x = damp(v.x, wx * sp * wl, 2.6, dt); v.z = damp(v.z, wz * sp * wl, 2.6, dt); const want = P.dead ? clamp((SEA - 0.5 - p.y) * 1.5, -1, 1) : I.downHeld ? -3.2 : I.jumpHeld && under ? 3.4 : pit ? pit * sp : clamp((FLOAT + 0.05 * Math.sin(P.t * 2.1) - p.y) * 2.2, -1.5, 2.4); v.y = damp(v.y, want, 2.4, dt);
+  const top = p.y > FLOAT - 0.25; if (P.jumpBuf > 0 && top && !P.dead) { P.jumpBuf = 0; v.y = near ? 10.5 : 5.2; /* at the quay: up the wall, and the hands find its edge */ p.y = Math.max(p.y, IN - 0.55); P.set('air'); P.ev('jump', {}); return; }
+  v.x = damp(v.x, wx * sp * wl, 2.6, dt); v.z = damp(v.z, wz * sp * wl, 2.6, dt); const want = P.dead ? clamp((SEA - 0.5 - p.y) * 1.5, -1, 1) : I.downHeld ? -3.2 : I.jumpHeld && under ? 3.4 : pit ? pit * sp : clamp((FLOAT + 0.06 * Math.sin(P.t * 2.1) + 0.03 * Math.sin(P.t * 3.7) - p.y) * 3, -1.5, 4.2); v.y = damp(v.y, want, v.y < -5 ? 7 : 3.2, dt);
   P.phys.move(p, r, P.h, v.x * dt, v.y * dt, v.z * dt); p.y = clamp(p.y, SEA - 22, SEA - 0.4); shore(p, r); p.x = clamp(p.x, -REACH, REACH); p.z = clamp(p.z, -REACH, REACH);
   if ((P.wash = (P.wash || 0) + Math.hypot(v.x, v.z) * dt) > 2.4 && !under) { P.wash = 0; P.ev('stroke'); }
 }

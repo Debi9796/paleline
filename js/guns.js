@@ -1,7 +1,7 @@
 // The weapons: how they are built, held, fired and reloaded, and what their shots do.
 import * as T from './lib/three.module.min.js';
 import { MB } from './gfx/mb.js';
-import { world as WM } from './gfx/mats.js';
+import { world as WM, U } from './gfx/mats.js';
 import { lin, COL } from './world.js';
 import { damp, clamp, smooth, lerp, wrap, PI } from './util.js';
 import { shellGeo } from './brass.js';
@@ -9,6 +9,7 @@ import { hold, stand, blend } from './fingers.js';
 import { FLAT } from './rig.js';
 import { FIST } from './melee.js';
 import { tune } from './tune.js';
+const _w = new T.Vector3();
 const { DARK, AMBER, STEEL } = COL, BLACK = lin([0.16, 0.18, 0.20]), HOLE = [0.006, 0.007, 0.008], GOLD = lin([0.93, 0.72, 0.34]), GREEN = [0.4, 1, 0.6], BLUED = lin([0.40, 0.43, 0.48]); const V = T.Vector3, Q = T.Quaternion, M4 = T.Matrix4;
 // hip: where the grip sits (right, up, forward), far: how far out when aiming,
 // mag: rounds in a full magazine, res: rounds in the pocket at the start, max: the most the pocket holds, back: how far the slide travels,
@@ -194,7 +195,12 @@ export class Arms {
   throwShells() { const G = this.G, n = 2 - this.ammo.sawed, c = G.cam, m = this.parts.sawed.slide.matrixWorld, f = this.carry(); for (let i = 0; i < n && i < (this.spent ?? n); i++) { const s = i === 0 ? -1 : 1; _a.set(s * 0.0135, 0.03, -0.09).applyMatrix4(m); _b.set(0.35 + i * 0.25 + Math.random() * 0.2, 2.1 + Math.random() * 0.5, 2.0 + Math.random() * 0.4).applyQuaternion(c.quaternion); _q.setFromRotationMatrix(_m.extractRotation(m)).multiply(new Q().setFromAxisAngle(new V(1, 0, 0), PI / 2)); G.brass?.eject?.('shell', _a, { x: _b.x + f.x, y: _b.y + f.y * 0.5, z: _b.z + f.z }, _q.clone()); } this.spent = 0; }
 
   // ---- every step
-  update(dt, I) { const G = this.G, pl = G.player, k = this.cur; this.dt = dt; if (this.magAt === 'hand' || this.show === 'akimbo') this.cling(); const busy = (this.busy = BUSY.has(pl.state) && !(pl.state === 'roll' && G.dodging)); if (this.sw > 0 && this.sw <= dt && k) { this.ka.add(0.55); this.kc.add(-0.7); this.kz.add(0.12); } this.sw = Math.max(0, this.sw - dt); if (this.awayT > 0 && ((this.awayT -= dt) <= 0 || busy || (I.fire && !k))) { this.awayT = 0; this.show = k; } if (this.awayT <= 0 && this.show !== k && (this.sw < this.swT * 0.55 || !this.show)) this.show = k; this.ready = Math.max(0, this.ready - dt); this.kick = damp(this.kick, 0, 13, dt); this.slT += dt; this.pull = k && !this.re && !busy ? ((I.fireHeld || I.fire) && GUNS[k].auto) || this.tap > 0.04 || this.slT < 0.055 : false; this.near = !!k && (I.aim || I.fire || I.fireHeld || this.ready > 0) && !this.re;
+  // rain runs down the gun and drips off it, snow lets it freeze over: both begin five seconds after you took it out, and are there after seven. Under a roof it dries and thaws
+  weather(dt) {
+    const G = this.G, P = G.player, w = U.uGun.value, k = this.cur; if (k !== this.wetK) { this.wetK = k; this.wetT = 0; w.set(0, 0); } if (!k) return; this.wetT += dt; const open = this.wetT > 5 && !G.indoor && P.state !== 'drive' && G.wx.open(P.p.x, P.p.y + 1.9, P.p.z), to = (v, a) => v + clamp(a - v, -dt / 14, dt / 2.2); w.x = to(w.x, open ? clamp(G.wx.rain * 1.5) : 0); w.y = to(w.y, open ? clamp(G.wx.snow * 1.2) : 0);
+    if (w.x > 0.4 && open && this.show === k && G.fx) { const m = this.gunNow(), z = GUNS[k].muz; if (m) for (let i = G.fx.rate('gun', 9 * w.x, dt); i > 0; i--) { const u = Math.random(), v = _w.set(z[0] + (Math.random() - 0.5) * 0.02, u < 0.4 ? z[1] - 0.012 : -0.03, u < 0.4 ? z[2] : z[2] * Math.random() * 0.8).applyMatrix4(m.matrixWorld), q = P.v; G.fx.drop(v.x, v.y, v.z, q.x * 0.9, q.y * 0.9 - 0.1, q.z * 0.9, 0.0022 + 0.0014 * Math.random(), 0.7, 0.8); } }
+  }
+  update(dt, I) { this.weather(dt); const G = this.G, pl = G.player, k = this.cur; this.dt = dt; if (this.magAt === 'hand' || this.show === 'akimbo') this.cling(); const busy = (this.busy = BUSY.has(pl.state) && !(pl.state === 'roll' && G.dodging)); if (this.sw > 0 && this.sw <= dt && k) { this.ka.add(0.55); this.kc.add(-0.7); this.kz.add(0.12); } this.sw = Math.max(0, this.sw - dt); if (this.awayT > 0 && ((this.awayT -= dt) <= 0 || busy || (I.fire && !k))) { this.awayT = 0; this.show = k; } if (this.awayT <= 0 && this.show !== k && (this.sw < this.swT * 0.55 || !this.show)) this.show = k; this.ready = Math.max(0, this.ready - dt); this.kick = damp(this.kick, 0, 13, dt); this.slT += dt; this.pull = k && !this.re && !busy ? ((I.fireHeld || I.fire) && GUNS[k].auto) || this.tap > 0.04 || this.slT < 0.055 : false; this.near = !!k && (I.aim || I.fire || I.fireHeld || this.ready > 0) && !this.re;
     this.kz.step(dt); this.ka.step(dt); this.kb.step(dt); this.kc.step(dt); this.ks.step(dt); this.vp.step(dt); this.vr.step(dt); if (this.slT > 0.25) this.burst = 0; this.heat = Math.max(0, this.heat - dt * (this.slT < 0.12 ? 0 : 3.2)); this.sightBack(dt); this.crackle(dt); if (this.jump > 0 && (this.jump -= dt) <= 0) this.throwShells(); this.rackT = this.rackT === undefined ? undefined : this.rackT + dt;
     if (this.show && !(G.time - this.lastPose < 0.2)) this.moveParts(this.show, dt); const g = GUNS[k], aim = !!(k && I.aim && !g.both && !busy && !this.re && this.sw <= 0.05); this.ads = damp(this.ads, aim ? 1 : 0, aim ? 19 : 15, dt); if (aim) this.ready = Math.max(this.ready, 0.25);
     if (pl.dead) { if (this.re) this.stopReload(true); return; } if (this.re && (busy || this.re.k !== k)) this.stopReload(true);

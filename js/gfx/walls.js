@@ -132,6 +132,13 @@ const GP = `in vec4 vC;
 void main(){vec3 n=normalize(vN),v=normalize(vP-uCam);if(dot(n,v)>0.)n=-n;vec3 n0=n;vec2 q=abs(n.x)>.5?vP.zy:vP.xy;float px=length(fwidth(q)),kd=vC.a*255.+.5;bool cut=kd>200.&&kd<250.;float fy=fract(vP.y*.25)*4.,fz=kd>250.?1.:kd>41.&&kd<42.?smoothstep(1.42,1.02,fy):0.;if(fz>0.&&fz<1.)fz=mix(smoothstep(.0,.12,fz*1.18-length(fract(q/.028)-.5)*1.42),fz,smoothstep(.004,.011,px));
  vec4 z=texture(uNoise,q*.06);`;
 const GEDGE = `if(cut){vec3 g=vec3(.20,.36,.31)*(r2>=0?roomLight(r2,vP,n)*.42:skyLight(vP,n)*.34)+vec3(.12,.26,.21)*uSunC*max(dot(n,uSun),0.)*.05+env*(.12+.7*pow(1.-nv,5.));o0=vec4(enc(g*.8),.66);O1(vec4(0.));return;}`;
+// rain on a windscreen, and what the wipers leave of it. uv: metres from its middle and up from its lower edge. uWp: the wipers' phase (below 0: they stand still), length of a blade, where they turn, how fast the air pushes the water up. SWEEP: from and to, radians (drive.js moves the arms by the same numbers)
+export const SWEEP = [0.10, 1.72], WIPE = 1.25;
+export const rainPane = mk('rainPane', { vdecl: 'out vec2 vUv;', vs: `${MODEL}vUv=uv;`, o: { glass: true, side: T.DoubleSide, shadow: false }, u: { uWp: new T.Vector4(-1, 0.6, 0.4, 0) },
+  fs: `in vec2 vUv;uniform vec4 uWp;
+float since(vec2 q,float x){q.x=-(q.x-x);float r=length(q),a=atan(q.y,q.x);if(r>uWp.y||r<uWp.y*.16||a<${SWEEP[0]}||a>${SWEEP[1]})return 9.;float u=acos(clamp(1.-2.*(a-${SWEEP[0]})/${(SWEEP[1] - SWEEP[0]).toFixed(3)},-1.,1.))/6.2832;return min(fract(uWp.x-u),fract(uWp.x-1.+u))*${WIPE};}
+void main(){vec3 n=normalize(vN),v=normalize(vP-uCam);if(dot(n,v)>0.)n=-n;float s=uWp.x<0.?9.:min(since(vUv,uWp.z),since(vUv,-uWp.z)),wet=clamp(s*.55,0.,1.)*clamp(uWx.y*1.6,0.,1.);if(wet<.02)discard;
+ vec2 q=vUv*1.7;q.y+=uWp.w*uT*.35;vec3 d=drops(q),d2=drops(q*2.1+5.3)*.7;d=mix(d2,d,step(.1,d.z));float h=h21(floor(vUv*31.));d.z*=smoothstep(h*.7,h*.7+.3,wet);vec3 A=normalize(cross(vec3(0.,1.,0.),n)),B=cross(n,A);vec3 e=normalize(v+(A*d.x+B*d.y)*.9);vec3 c=ENV(e,1.)*(.18+1.25*smoothstep(-.35,.75,d.y));float film_=.05*wet;o0=vec4(enc(c*d.z+ENV(reflect(v,n),3.)*film_*.4),clamp(d.z*.78+film_,0.,.9));}` });
 // a copy of the picture behind the glass would go here; nothing makes one, so the glass shows what is there
 const back = { value: null }, backK = { value: new T.Vector4() };
 export const glass = mk('glass', { vdecl: 'in vec4 aC;out vec4 vC;', vs: `${MODEL}vC=aC;`, o: { glass: true, side: T.DoubleSide }, u: { uBack: back, uBackK: backK },

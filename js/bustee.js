@@ -2,6 +2,7 @@
 // This file is the plan as plain data (city.js), quarter.js hangs everything on it. The small houses are solid blocks, so their roofs can have any height; the few large ones are ordinary buildings and can be entered.
 // You run on the roofs: gaps of a lane, steps of a metre or two, and the water main as a high road through the middle.
 import { rng } from './util.js';
+import { stalls } from './stalls.js';
 const EDGE = 395; // the same as in city.js, which needs this file first
 export const BUSTEE = { x0: -EDGE - 140, x1: -EDGE, z: 80 };
 export const WALLS = [[.35, .66, .68], [.84, .52, .56], [.86, .66, .32], [.62, .54, .75], [.45, .66, .46], [.48, .66, .84], [.90, .84, .68], [.62, .38, .28], [.60, .58, .54], [.88, .87, .82], [.80, .42, .30]];
@@ -24,6 +25,7 @@ export const ALLEYS = [...PIECES, ...LARGE].map(([a, b, c, d]) => ({ x0: X(b) - 
 const job = (u, z, yaw, act) => ({ x0: X(u) - 0.3, x1: X(u) + 0.3, z0: z - 0.3, z1: z + 0.3, s0: 0, west: true, yaw, act });
 export const JOBS = [job(66, -28, 0.6, 'crouch'), job(70.5, -20, -1.2, 'crouch'), job(79, -29, 2.4, 'crouch'), job(84.5, -14.5, -2.2, 'fold'), job(71.6, -12.5, -1.2, 'talk'), job(70.6, -12.1, 1.9, 'listen'),
   job(101, 9.6, 1.6, 'crouch'), job(107.5, 6.5, 0.4, 'fold'), job(113, 11.6, -0.8, 'crouch'), job(120, 7.2, 2.8, 'talk'), ...[-66, -53, -35, -20, -8, 10, 29, 62, 71].map((z, i) => job(12.4, z, Math.PI / 2, ['wait', 'news', 'talk', 'listen'][i % 4]))];
+const KEEPERS = JOBS.length;
 export function bustee(C, sec, box) {
   const R = rng(1884), f = X; C.west = []; C.houses = []; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) C.west.push({ i: -2 + i, j: 4 + j, ox: -EDGE - 155 + i * 82, oz: -73 + j * 82, secs: [], id: 87 + C.west.length, t: 'bustee', bustee: true });
   for (const [a, b, c, d, n, col] of LARGE) sec(C.west[((c + d) / 2 > 0 ? 2 : 0) + ((a + b) / 2 < 82 ? 1 : 0)], f(b), c, f(a), d, 0, n, 2, { seed: R.i(1, 999999), col, wal: true });
@@ -44,6 +46,7 @@ export function bustee(C, sec, box) {
     for (let s = 0; s < 4; s++) { const x = s % 2, n0 = s === 0 ? h.z0 : s === 1 ? h.x1 - T : s === 2 ? h.z1 - T : h.x0, [m0, m1] = x ? [h.z0 + T, h.z1 - T] : [h.x0, h.x1], o = x ? h.z0 : h.x0, wall = (p, q, y0, y1) => (x ? put(n0, y0, p, n0 + T, y1, q) : put(p, y0, n0, q, y1, n0 + T)); if (s !== sd) wall(m0, m1, 0, top); else { wall(m0, o + a, 0, top); wall(o + e, m1, 0, top); wall(o + a, o + e, 2.15, top); } }
     put(h.x0, top, h.z0, h.x1, h.y1, h.z1); h.room = { sd, i, u, P }; } }
   // where to be thrown high enough to leave: by the kilns, on the way along the sea and in front of the temple
+  JOBS.length = KEEPERS; stalls(C, X, (x, z, yaw, act) => JOBS.push({ x0: x - 0.05, x1: x + 0.05, z0: z - 0.05, z1: z + 0.05, s0: 0, west: true, yaw, act, keep: true }), ALLEYS);
   C.springs = [[f(89.6), 0.15, -21.4], [f(134.4), 0.15, 3], [f(25), 0.15, 57.6]];
   const { x0, z } = BUSTEE; box(x0, 0.15, -z - 0.3, -EDGE, 1.15, -z + 0.3, 'seawall'); box(x0, 0.15, z - 0.3, -EDGE, 1.15, z + 0.3, 'seawall'); box(x0 - 0.3, 0.15, -z, x0 + 0.3, 1.15, z, 'seawall');
 }
