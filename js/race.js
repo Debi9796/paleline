@@ -11,7 +11,8 @@ import { COURSES, lay, route, down } from './route.js';
 import { Hunt } from './hunt.js';
 import { join, newCode, cleanCode } from './net/link.js';
 import { hold } from './tune.js';
-import { clamp, damp, wrap, rng } from './util.js';
+import { clamp, damp, wrap, rng, smooth } from './util.js';
+import { seatsOf, eyeAt, ledge } from './drive.js';
 const V = T.Vector3, PI = Math.PI, REACH = 7, LEAN = 1.15, LIMIT = 300, AFTER = 60, RELOAD = 10, WAIT = 5, RIVALS = 3;
 export const MODES = { city: 'The city together', coop: 'Team against bots', pvp: 'Everyone for themselves', last: 'Last one standing' }, FULL = 6, LAST = COURSES.findIndex((c) => c.last);
 const COLOR = [[1, 0.35, 0.18], [0.1, 0.62, 0.95], [0.98, 0.78, 0.1], [0.3, 0.8, 0.4], [0.72, 0.42, 0.95], [0.95, 0.4, 0.65], [0.2, 0.8, 0.8], [0.6, 0.6, 0.65]], css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join()})`;
@@ -35,16 +36,23 @@ export class Runner {
   get dead() { return this.hp <= 0; }
   drop() { const G = this.R.G, c = G.world.casters; for (const m of [this.chute, this.wing]) { G.scene.remove(m); const i = c.indexOf(m); if (i >= 0) c.splice(i, 1); } this.h.dispose(); }
   // at the wheel: the traffic draws the car, with a driver in it. v: kind and colour, heading, lean
-  drive(v) { const T0 = this.R.G.traffic, k = Array.isArray(v) && typeof v[0] === 'string' ? v[0] : '', ty = k.slice(0, -1), t = Object.hasOwn(T0.types, ty) && T0.types[ty], q = this.car; if (!t || !(t.bike ? T0.fleet.body : T0.meshes)[k]) return void (this.car = null); if (q?.key !== k) this.car = { key: k, ty, c: +k.slice(-1), t, bike: t.bike, rider: !!t.bike, lane: true, who: this.color, x: 0, y: 0, z: 0, a: num(v[1], -9, 9), spin: 0, steer: 0, lean: 0, v: 0 }; this.car.to = num(v[1], -9, 9); this.car.lean = num(v[2], -1.3, 1.3); }
+  // a passenger instead: ['@', whose car, which seat]
+  drive(v) { const own = Array.isArray(v) && v[0] === '@', was = this.with; this.with = own && typeof v[1] === 'string' ? Object.assign(was?.id === v[1] ? was : {}, { id: v[1], n: Math.floor(num(v[2], 1, 3)) }) : null; if (this.with && !was && this.with.id === this.R.me) this.R.G.hud.toast(`${this.name} got in`, 1.8); const T0 = this.R.G.traffic, k = Array.isArray(v) && typeof v[0] === 'string' ? v[0] : '', ty = k.slice(0, -1), t = Object.hasOwn(T0.types, ty) && T0.types[ty], q = this.car; if (!t || !(t.bike ? T0.fleet.body : T0.meshes)[k]) return void (this.car = null); if (q?.key !== k) this.car = { key: k, ty, c: +k.slice(-1), t, bike: t.bike, rider: !!t.bike, lane: true, who: this.color, x: 0, y: 0, z: 0, a: num(v[1], -9, 9), spin: 0, steer: 0, lean: 0, v: 0 }; this.car.to = num(v[1], -9, 9); this.car.lean = num(v[2], -1.3, 1.3); }
   // the weapon others see in this hand, or none
   hold(k) { if (k === this.w) return; this.w = k; if (k) this.h.gun.geometry = geo(k); }
   // the body for this frame, from where it is and what it does
   pose(dt) {
-    const h = this.h, P = this.R.G.player.p, far = Math.hypot(this.pos.x - P.x, this.pos.y - P.y, this.pos.z - P.z), sp = Math.hypot(this.v.x, this.v.z), face = this.yaw + PI, st = this.st, fly = st !== 'run', c = st === 'drive' && this.car; this.aimT -= dt; if (c) { Object.assign(c, { x: this.pos.x, y: this.pos.y, z: this.pos.z, v: sp }); c.a += wrap(c.to - c.a) * Math.min(1, dt * 14); c.spin += (sp * dt) / c.t.wr; this.h.show(false); this.h.gun.visible = this.chute.visible = this.wing.visible = false; return; } const m = { speed: fly || this.dead ? 0 : sp, face, dir: sp > 0.4 ? Math.atan2(this.v.x, this.v.z) : face }; h.yaw = face; h.dead = this.dead;
+    const h = this.h, P = this.R.G.player.p, far = Math.hypot(this.pos.x - P.x, this.pos.y - P.y, this.pos.z - P.z), sp = Math.hypot(this.v.x, this.v.z), face = this.yaw + PI, st = this.st, fly = st !== 'run', c = st === 'drive' && this.car; this.aimT -= dt; if (st === 'drive' && this.with) { this.h.gun.visible = this.chute.visible = this.wing.visible = false; return; } if (c) { Object.assign(c, { x: this.pos.x, y: this.pos.y, z: this.pos.z, v: sp }); c.a += wrap(c.to - c.a) * Math.min(1, dt * 14); c.spin += (sp * dt) / c.t.wr; this.h.show(false); this.h.gun.visible = this.chute.visible = this.wing.visible = false; return; } const m = { speed: fly || this.dead ? 0 : sp, face, dir: sp > 0.4 ? Math.atan2(this.v.x, this.v.z) : face }; h.yaw = face; h.dead = this.dead;
     if (this.dead) { if (h.over?.clip !== 'deathC') h.play('deathC', { hold: true, in: 0.1 }); } else if (this.stun > 0) { if (h.over?.clip !== 'getup') h.play('getup', { in: 0.05 }); } else if (st === 'chute') h.play('hands', { loop: true, in: 0.25 }); else if (st === 'suit') h.play('freefall', { loop: true, in: 0.2 }); else if (st === 'up') h.play('jumpair', { loop: true, in: 0.1 }); else if (h.over && !h.over.mask) h.stop();
     h.pitch = damp(h.pitch || 0, st === 'suit' && !this.dead ? LEAN : 0, 6, dt); if (this.aimT > 0 && !this.dead && this.at) m.aim = m.look = this.at; h.show(true); h.gun.visible = far < 90 && st !== 'suit' && !!this.w; h.animate(dt, m);
     this.open = damp(this.open, st === 'chute' && !this.dead ? 1 : 0, st === 'chute' ? 5 : 14, dt); this.chute.visible = this.open > 0.04; if (this.chute.visible) { _e.set(-0.06, face, 0); this.chute.matrix.compose(this.pos, _q.setFromEuler(_e), _s.setScalar(0.3 + 0.7 * this.open)); this.chute.matrixWorld.copy(this.chute.matrix); }
     this.wing.visible = st === 'suit' && !this.dead; if (this.wing.visible) { const w = h.rig; this.wing.matrix.compose(_o.copy(w.wp[3]).addScaledVector(_d.set(0, 1.25, 0).applyQuaternion(w.wq[3]), -1), w.wq[3], _s.setScalar(1)); this.wing.matrixWorld.copy(this.wing.matrix); }
+  }
+  // on a seat in somebody's car, which has moved for this step already
+  sit(dt) {
+    const R = this.R, D = R.G.drive, w = this.with, h = this.h, c = w.id === R.me ? !D.guest && D.car : R.list.find((f) => f.id === w.id && f.st === 'drive')?.car; if (!c || c.bike || w.n >= seatsOf(c.ty) || this.dead) { h.show(false); return; }
+    const s = Math.sin(c.a), k = Math.cos(c.a), y = c.inside ? c.tilt.y : c.y || 0, at = (v, p) => v.set(c.x + p[0] * k + p[2] * s, y + p[1], c.z - p[0] * s + p[2] * k), L = ledge(c.ty, w.n); at(this.pos, eyeAt(c.ty, w.n)); h.yaw = c.a; h.pitch = 0; h.over = null; w.t = (w.t || 0) + dt; h.show(true); h.gun.visible = false;
+    h.animate(dt, { idle: 'sit', speed: 0, face: c.a, dir: c.a, seat: { eye: this.pos, side: L[3] > 0 ? 'L' : 'R', at: at(_d, L), w: smooth(0, 1, clamp((w.t - 1.2) / 0.9)) } });
   }
   // a bullet along this line: the parachute, or the body. Someone far away or fast is a little easier to hit than they look
   hit(o, d, len) {
@@ -75,7 +83,7 @@ export class Race {
   }
   name() { return cleanName(this.G.set.name) || 'Runner'; }
   say() {
-    const P = this.G.player, r = (v) => Math.round(v * 100) / 100, on = this.live, M = this.G.missions, car = P.state === 'drive' && this.G.drive.car, o = { j: this.born, n: this.name(), w: [this.G.sex, this.G.set.wear], b: ++this.beat, r: on ? this.cfg.id : 0, p: on ? [r(P.p.x), r(P.p.y), r(P.p.z), r(P.v.x), r(P.v.y), r(P.v.z), r(wrap(P.yaw)), r(P.pitch), car ? 4 : P.state === 'suit' ? 2 : P.state === 'chute' ? 3 : ['ground', 'roll', 'slide', 'wall'].includes(P.state) ? 0 : 1, Math.round(P.hp), this.k, r(this.t), ORDER.indexOf(this.G.arms.cur) + 1] : null, e: this.out.map((e) => e.d), c: null, o: null }; if (car && o.p) { o.v = [car.key, r(wrap(car.a)), r(car.lean || 0)]; [car.x, car.y || 0, car.z, car.vx || 0, 0, car.vz || 0].forEach((v, i) => (o.p[i] = r(v))); } if (this.city && this.cfg.q >= 0) o.q = [this.cfg.q, M.cur ? M.i : this.done ? 99 : 0];
+    const P = this.G.player, r = (v) => Math.round(v * 100) / 100, on = this.live, M = this.G.missions, car = P.state === 'drive' && this.G.drive.car, o = { j: this.born, n: this.name(), w: [this.G.sex, this.G.set.wear], b: ++this.beat, r: on ? this.cfg.id : 0, p: on ? [r(P.p.x), r(P.p.y), r(P.p.z), r(P.v.x), r(P.v.y), r(P.v.z), r(wrap(P.yaw)), r(P.pitch), car ? 4 : P.state === 'suit' ? 2 : P.state === 'chute' ? 3 : ['ground', 'roll', 'slide', 'wall'].includes(P.state) ? 0 : 1, Math.round(P.hp), this.k, r(this.t), ORDER.indexOf(this.G.arms.cur) + 1] : null, e: this.out.map((e) => e.d), c: null, o: null }; if (car && o.p && this.G.drive.guest) o.v = ['@', this.G.drive.guest.f.id, this.G.drive.guest.n]; else if (car && o.p) { o.v = [car.key, r(wrap(car.a)), r(car.lean || 0)]; [car.x, car.y || 0, car.z, car.vx || 0, 0, car.vz || 0].forEach((v, i) => (o.p[i] = r(v))); } if (this.city && this.cfg.q >= 0) o.q = [this.cfg.q, M.cur ? M.i : this.done ? 99 : 0];
     if (this.boss) { o.y = [this.pick.m, this.pick.f ? 1 : 0, this.pick.q, this.pick.c]; if (this.cfg) o.c = { id: this.cfg.id, c: this.cfg.c, m: this.cfg.m, n: this.cfg.n, t: on ? r(this.T) : LIMIT, h: on && this.hunt ? 1 : 0, f: this.cfg.f ? 1 : 0, z: this.cfg.z || (this.cfg.m === 'city' && !on) ? 1 : 0, q: this.cfg.q ?? -1, d: r(this.G.day.h) }; if (this.on) o.o = this.list.filter((f) => f.bot).map((f) => [f.leg, r(f.s), Math.round(f.hp), f.k, r(f.t), r(f.wait), r(f.stun || 0), f.popped ? 1 : 0, ...(f.leg > 2 ? [r(f.pos.x), r(f.pos.y), r(f.pos.z)] : [])]); } if (on && this.hunter) o.x = this.hunter.mask; return o;
   }
   // what another runner says: where they are, and what they did to whom
@@ -128,6 +136,8 @@ export class Race {
   // out of the race, so nobody can hurt them any more
   safe(f) { return !!f.t && !this.hunt; }
   table() { if (this.hunt) return this.hunter.table(); const L = [{ me: true, name: this.name(), k: this.k, t: this.t, d: this.left(this.G.player.p, this.k), color: 0, team: true }, ...this.list.map((f) => ({ f, name: f.name, k: f.k, t: f.t, d: this.left(f.pos, f.k), color: f.color, bot: f.bot, team: this.cfg.m === 'coop' && !f.bot }))]; return L.sort((a, b) => (a.t || 1e9) - (b.t || 1e9) || a.d - b.d); }
+  // after all cars have moved: whoever rides along in one
+  seats(dt) { if (this.city) for (const f of this.list) if (f.st === 'drive' && f.with) f.sit(dt); }
   // ---- one step of the world. I: what the player wants, which has to wait for the start
   update(dt, I) {
     if (this.city) { for (const f of this.list) { this.follow(f, dt); f.pose(dt); } this.G.traffic.friends = this.list.filter((f) => f.st === 'drive' && f.car).map((f) => f.car); if (!this.boss) I.timeHeld = false; }

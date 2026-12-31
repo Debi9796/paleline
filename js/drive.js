@@ -35,6 +35,12 @@ const v1 = new V(), v2 = new V(), v3 = new V(), q1 = new Q(), q2 = new Q(), e1 =
 // ---- how the tyres hold: slip angle to share of the grip, with a soft peak and less beyond it
 const tyre = (a) => 1.1 * Math.sin(1.45 * Math.atan(11 * a));
 const FAST = new Set(['hawk', 'crest', 'coupe', 'muscle', 'rally']);
+// four seats, or two in the ones with no room behind. The first number says which side: right-hand drive, so the front passenger sits on the left
+const FOUR = new Set(['taxi', 'pod', 'rally', 'crest', 'nomad']);
+export const seatsOf = (ty) => (SPEC[ty] ? (FOUR.has(ty) ? 4 : 2) : 1);
+export const eyeAt = (ty, n = 0) => { const [x, y, z] = SPEC[ty].eye; return n ? [n === 3 ? x : -x, y, z - (n > 1 ? 0.82 : 0)] : [x, y, z]; };
+// where a passenger's hand rests: on the ledge of the window beside them. In the space of the car
+export const ledge = (ty, n) => { const [x, , z] = eyeAt(ty, n), B = shell(ty), s = Math.sign(x), u = z + 0.27; return [s * (B.half(u) * 0.955 - 0.06), B.waist(u) + 0.035, u, s]; };
 export class Drive {
   constructor(G) {
     this.G = G; this.car = null; this.in = 9; this.out = null; this.roll = []; this.cabins = {}; this.swing = 0; this.quiet = 0; this.hitT = 0; this.near0 = null; this.lamp = [0, 1].map(() => ({ x: 0, y: 0, z: 0, c: [0.86, 0.94, 1], i: 0, t: 0, T: 1, r: 1 })); this.seat = new V(); this.look = 0;
@@ -46,6 +52,25 @@ export class Drive {
     const t = this.G.traffic; if (this.car) return null; let best = null, bd = 9; // one that moves is easier to reach, also from its own roof
     for (const l of [t.parked, t.cars]) for (const c of l) { const go = this.busy(c), dy = p.y - (c.y || 0); if (!c.t.drive || dy < -0.7 || dy > (go ? 2.4 : 0.7) || Math.abs(c.x - p.x) > 5 || Math.abs(c.z - p.z) > 5) continue; const s = Math.sin(c.a), k = Math.cos(c.a), dx = p.x - c.x, dz = p.z - c.z, f = dx * s + dz * k, r = dx * k - dz * s, d = Math.hypot(Math.max(0, Math.abs(f) - c.hl + 0.4), Math.max(0, Math.abs(r) - c.t.w / 2)); if (d < bd && d < (go ? 1.7 : 1.15)) { bd = d; best = c; } }
     return best;
+  }
+  // ---- in a friend's car: they drive, you sit
+  seatOf(f) { for (let n = 1; n < seatsOf(f.car.ty); n++) if (!this.G.race.list.some((q) => q.st === 'drive' && q.with?.id === f.id && q.with.n === n)) return n; return 0; }
+  lift(p) { const R = this.G.race; if (this.car || !R.city) return null; return R.list.find((f) => { const c = f.st === 'drive' && f.car; return c && !c.bike && Math.abs(c.v) < 7 && Math.abs(c.y - p.y) < 1.5 && Math.hypot(c.x - p.x, c.z - p.z) < c.t.l / 2 + 1.2 && this.seatOf(f); }) || null; }
+  board(f) {
+    const G = this.G, P = G.player, c = f.car, n = this.seatOf(f); if (this.car || P.dead || !n) return false; if (this.shut) this.closed(); Object.assign(c, { inside: true, w: 0, ax: 0, al: 0, hw: 0, slip: 0, vx: 0, vz: 0, tilt: { y: c.y, vy: 0, p: 0, vp: 0, r: 0, vr: 0 }, box: new Gearbox(c.ty, SPEC[c.ty].top) });
+    this.car = c; this.guest = { f, n }; this.kit = this.cabin(c); this.figures(); this.doorS = eyeAt(c.ty, n)[0] > 0 ? 'L' : 'R'; this.doorK = 0; this.slam = false; this.from = { p: G.cam.position.clone(), q: G.cam.quaternion.clone() }; this.in = 0; this.out = null; this.head = { x: 0, z: 0 }; P.set('drive'); P.ground = null; P.riding = false; P.h = 1; P.skipRef = null; P.v.y = 0; P.flow = 0; this.gr = null; this.look = clamp(wrap(P.yaw - c.a - PI), -2.2, 2.2); this.lastYaw = null; this.quiet = 0.4; const A = G.arms; if (A?.cur && !A.busy) A.pick(A.cur);
+    this.show(true); this.place(); this.sit(); G.audio?.engine?.(true, 0, 0, this.sound(c)); G.audio?.carDoor?.(); G.event('carIn'); G.hud.toast(`${f.name} is driving`, 2); return true;
+  }
+  along(dt, I) {
+    const G = this.G, c = this.car, { f, n } = this.guest, R = G.race, there = R.list.includes(f) && f.st === 'drive' && f.car === c; if (G.arms?.cur && !G.arms.busy) G.arms.pick(G.arms.cur);
+    if (!there) { /* they got out, so you do too */ c.v = c.vx = c.vz = 0; if (!this.out && !this.exit()) { this.out = { t: 0, ...G.safe }; } } else { c.vx = f.v.x; c.vz = f.v.z; if (!this.out && R.list.some((q) => q.st === 'drive' && q.with?.id === f.id && q.with.n === n && q.id < R.me)) { /* two took the same seat at once: the later name moves over */ const m = this.seatOf(f); if (m) this.guest.n = m; else this.exit(); } }
+    c.tilt.y = c.y; c.box.step(dt, c.v, 0.4, 0, true); this.place(); this.sit(); this.gaze(dt, I); G.audio?.engine?.(true, Math.abs(c.v), 0.4, this.sound(c), c.box); this.readout(c);
+  }
+  get eye() { return eyeAt(this.car.ty, this.guest?.n); }
+  // the hand on the window side goes up on to its ledge once you sit, and stays there
+  rest(n) {
+    const g = this.guest; if (!g || this.out || this.in < 1.5) return null; const [x, y, z, s] = ledge(this.car.ty, g.n); if ((s > 0 ? 'L' : 'R') !== n) return null; const h = (this.rh ||= { p: new V(), d: new V(), u: new V(), f: 0.25, swing: 0.5, rad: 0, rate: 5 });
+    h.p.set(x, y, z).applyMatrix4(this.mat); h.d.set(-s * 0.12, -0.05, 1).normalize().transformDirection(this.mat); h.u.set(-s, 0.25, 0).normalize().transformDirection(this.mat); return h;
   }
   // somebody is driving it
   busy(c) { return !!c.rider || Math.abs(c.v) > 0.6; }
@@ -59,7 +84,7 @@ export class Drive {
   // in through the window, and whoever drove lands in the road
   jacked(c, w) { const G = this.G, s = Math.sin(c.a), k = Math.cos(c.a), sd = this.doorS === 'L' ? 1 : -1; if (!c.bike) { const ax = Math.abs(s) < 0.7, x = c.x + k * sd * c.t.w / 2, z = c.z - s * sd * c.t.w / 2, m = ax ? z : x; G.fx.shatter({ ax, n: ax ? x : z, a: m - 0.45, b: m + 0.45, y0: c.y + 0.85, y1: c.y + 1.25 }, { x: -k * sd * 2, z: s * sd * 2 }); } G.shake = Math.min(1, (G.shake || 0) + 0.4); if (w) { const dx = w.x - c.x, dz = w.z - c.z, l = Math.hypot(dx, dz) || 1; /* a fast car sometimes belongs to a gang: he gets up and fights */ if (FAST.has(c.ty) && Math.random() < 0.35 && !G.race.on && G.gangs.list.length < G.gangs.max) { const f = G.gangs.add(w.x, w.y, w.z, Math.atan2(-dx, -dz)); f.h.play('getup', { in: 0.05 }); f.cd = 1.8; f.see = 1; } else G.peds.dragged(w, { x: dx / l, z: dz / l }); } }
   // a free place beside the car, the driver's side first
-  way(c) { const ph = this.G.phys, t = this.G.traffic, s = Math.sin(c.a), k = Math.cos(c.a), own = (b) => b.ref?.car === c; for (const out of [0.42, 0.7, 1.05, 1.6]) for (const [sd, us] of [[-1, [0, -0.7, 0.7, -1.4, 1.4]], [1, [0, -0.7, 0.7, -1.4, 1.4]], [0, [-1, 1]]]) for (const u of us) { const f = sd ? u : u * (c.hl + out), r = sd * (c.t.w / 2 + out), x = c.x + s * f + k * r, z = c.z + k * f - s * r, y = (c.t.fly ? under(this, c).floor : Math.max(0, t.ground(x, z))) + 0.01; if (!ph.free(x - 0.31, y + 0.18, z - 0.31, x + 0.31, y + 1.82, z + 0.31)) continue; const dx = x - c.x, dz = z - c.z, l = Math.hypot(dx, dz); if (ph.ray({ x: c.x, y: c.y + 0.9, z: c.z }, { x: dx / l, y: 0, z: dz / l }, l, { pass: own })) continue; return { x, y, z, sd: sd || -1 }; } return null; }
+  way(c) { const mine = this.guest && this.eye[0] > 0 ? -1 : 1, ph = this.G.phys, t = this.G.traffic, s = Math.sin(c.a), k = Math.cos(c.a), own = (b) => b.ref?.car === c; for (const out of [0.42, 0.7, 1.05, 1.6]) for (const [sd, us] of [[-1, [0, -0.7, 0.7, -1.4, 1.4]], [1, [0, -0.7, 0.7, -1.4, 1.4]], [0, [-1, 1]]]) for (const u of us) { const f = sd ? u : u * (c.hl + out), r = mine * sd * (c.t.w / 2 + out), x = c.x + s * f + k * r, z = c.z + k * f - s * r, y = (c.t.fly ? under(this, c).floor : Math.max(0, t.ground(x, z))) + 0.01; if (!ph.free(x - 0.31, y + 0.18, z - 0.31, x + 0.31, y + 1.82, z + 0.31)) continue; const dx = x - c.x, dz = z - c.z, l = Math.hypot(dx, dz); if (ph.ray({ x: c.x, y: c.y + 0.9, z: c.z }, { x: dx / l, y: 0, z: dz / l }, l, { pass: own })) continue; return { x, y, z, sd: mine * (sd || -1) }; } return null; }
   sound(c) { return c.bike ? 'bike' : c.ty === 'taxi' ? 'taxi' : 'car'; }
   exit() {
     const G = this.G, P = G.player, c = this.car; if (!c || this.out) return false; if (c.bike) return this.moto.exit(); const sp = Math.abs(c.v), up = c.t.fly && aloft(this, c), w = up ? { x: c.x - Math.cos(c.a) * 1.7, y: c.y + 0.2, z: c.z + Math.sin(c.a) * 1.7, sd: -1 } : this.way(c); // out of a flying car you jump, and the wingsuit is yours
@@ -71,7 +96,7 @@ export class Drive {
   // the dive button: head first off a moving bike, or out of the car as with the use button
   bailOut() { const c = this.car; if (!c) return false; return c.bike && Math.abs(c.v) > 4 && !this.out && this.in > 0.5 ? this.moto.leap(2) : this.exit(); }
   // the car is nobody's again. It stays where it is; if it still rolls it brakes by itself
-  release() { const c = this.car, G = this.G; if (!c) return; if (this.out3 > 0) { this.out3 = 0; G.pipe.cut = G.pipe.reset = true; } this.ch = null; c.inside = false; this.car = null; this.out = null; if (this.kit && !c.bike) G.traffic.wreck.cabin(this.kit, null); c.wy = null; c.box = null; this.glow.t = 0; if (c.bike) { c.inside = false; this.roll.push(c); } else if (c.t.fly || Math.abs(c.v) > 0.05) this.roll.push(c); else this.settle(c); if (this.doorK > 0.05 && this.kit) { this.shut = { c, K: this.kit, k: this.doorK, S: this.doorS }; c.shut = true; if (this.digits) this.digits.visible = false; } else this.show(false); if (U.uSelf) U.uSelf.value = 1.15; G.audio?.engine?.(false, 0, 0, this.sound(c)); G.audio?.skid?.(0); for (const l of this.lamp) l.t = 0; G.traffic.fit(c); }
+  release() { const c = this.car, G = this.G; if (!c) return; if (this.out3 > 0) { this.out3 = 0; G.pipe.cut = G.pipe.reset = true; } this.ch = null; c.inside = false; if (this.guest) { this.guest = this.car = this.out = null; this.show(false); if (U.uSelf) U.uSelf.value = 1.15; G.audio?.engine?.(false, 0, 0, this.sound(c)); return; } this.car = null; this.out = null; if (this.kit && !c.bike) G.traffic.wreck.cabin(this.kit, null); c.wy = null; c.box = null; this.glow.t = 0; if (c.bike) { c.inside = false; this.roll.push(c); } else if (c.t.fly || Math.abs(c.v) > 0.05) this.roll.push(c); else this.settle(c); if (this.doorK > 0.05 && this.kit) { this.shut = { c, K: this.kit, k: this.doorK, S: this.doorS }; c.shut = true; if (this.digits) this.digits.visible = false; } else this.show(false); if (U.uSelf) U.uSelf.value = 1.15; G.audio?.engine?.(false, 0, 0, this.sound(c)); G.audio?.skid?.(0); for (const l of this.lamp) l.t = 0; G.traffic.fit(c); }
   // the door falls shut behind you
   closed() { const o = this.shut; if (!o) return; this.shut = null; o.c.shut = false; this.swingDoor(o.K, o.S, 0); this.show(false, o.K); }
   settle(c) { c.ghost = 0; c.vx = c.vz = c.v = c.w = 0; if (c.t.fly) { c.vy = 0; const h = c.home; if (Math.hypot(c.x - h.x, c.z - h.z) < 0.1) c.y = h.y ?? 0.155; return; } c.y = c.home && Math.hypot(c.x - c.home.x, c.z - c.home.z) < 0.6 ? 0.155 : Math.max(0, this.G.traffic.ground(c.x, c.z)); }
@@ -91,6 +116,7 @@ export class Drive {
   tidy(o) { const G = this.G, t = G.traffic, P = G.player.p; for (const c of o) { if (c.inside || this.roll.includes(c)) continue; const d = Math.hypot(c.x - P.x, c.z - P.z), lane = t.ground(c.x, c.z) < 0.1; if (d < (lane ? 70 : 240) || (d < 300 && G.inView?.(c.x, 1, c.z))) continue; if (c.home) { const h = c.home; if (Math.hypot(h.x - P.x, h.z - P.z) < 60 || t.parked.some((q) => q !== c && Math.hypot(q.x - h.x, q.z - h.z) < 5.2)) continue; c.x = h.x; c.z = h.z; c.a = h.a; this.settle(c); t.fit(c); } else { const L = t.lanes.find((l) => l.i > 0 && l.i < 9 && !l.cars.some((q) => q.s * l.d < -t.E + 24) && Math.hypot((l.ax ? -t.E * l.d : l.c) - P.x, (l.ax ? l.c : -t.E * l.d) - P.z) > 120); if (!L) continue; t.parked.splice(t.parked.indexOf(c), 1); c.v = 8; t.join(c, L, -t.E * L.d); } break; } }
   ride(dt, I) {
     if (this.car.bike) return this.moto.ride(dt, I); const G = this.G, P = G.player, c = this.car; this.in += dt; if (this.out) { this.out.t += dt; if (this.out.t > GET_OUT) { this.leave(); return; } } this.doorK = c.dead ? 0 : this.out ? smooth(0, 0.26, this.out.t) : smooth(0, 0.26, this.in) * (1 - smooth(0.60, GET_IN + 0.06, this.in)); if (!this.out && !this.slam && this.in > GET_IN) { this.slam = true; G.audio?.carDoor?.(); }
+    if (this.guest) return this.along(dt, I);
     if (G.arms?.cur && !G.arms.busy) G.arms.pick(G.arms.cur); const on = this.in > 0.62 && !this.out && !P.dead; IN.th = IN.br = IN.steer = IN.hand = 0;
     // stick and keys: forward pulls, back brakes and then reverses
     const f = c.vx * Math.sin(c.a) + c.vz * Math.cos(c.a); if (on) { const y = Math.abs(I.my) < 0.08 ? 0 : I.my; if (y > 0) f < -0.6 ? (IN.br = y) : (IN.th = y); else if (y < 0) f > 0.6 ? (IN.br = -y) : (IN.th = y); IN.steer = clamp(I.mx, -1, 1); IN.hand = I.jumpHeld ? 1 : 0; } else IN.br = 1; IN.up = on ? (I.jumpHeld ? 1 : 0) - (I.downHeld ? 1 : 0) : 0;
@@ -163,7 +189,7 @@ export class Drive {
   swingDoor(K, side, k) { const D = K.doors[side], s = side === 'R' ? -1 : 1; M1.makeRotationY(-s * k * SWING); M2.makeTranslation(D.x, 0, DOOR).multiply(M1).multiply(M1.makeTranslation(-D.x, 0, -DOOR)).premultiply(this.mat); for (const o of D.m) if (o) { o.matrix.copy(M2); o.matrixWorld.copy(M2); } }
   turned(c) { return -(c.hw ?? c.steer ?? 0) * 3.4; } // steering wheel, clockwise when you steer right
   // the player sits in the car: feet on its floor, moving at its speed
-  sit() { const c = this.car, P = this.G.player, S = SPEC[c.ty]; v1.set(S.eye[0], 0.24, S.eye[2] - 0.08).applyMatrix4(this.mat); P.p.x = v1.x; P.p.y = v1.y; P.p.z = v1.z; P.v.x = c.vx; P.v.y = 0; P.v.z = c.vz; P.peak = P.p.y; P.h = 1; this.seat.copy(v1); }
+  sit() { const c = this.car, P = this.G.player, E = this.eye; v1.set(E[0], 0.24, E[2] - 0.08).applyMatrix4(this.mat); P.p.x = v1.x; P.p.y = v1.y; P.p.z = v1.z; P.v.x = c.vx; P.v.y = 0; P.v.z = c.vz; P.peak = P.p.y; P.h = 1; this.seat.copy(v1); }
   // looking around: the mouse turns the view inside the car, and it drifts back to the road
   gaze(dt, I) {
     const P = this.G.player, c = this.car, base = c.a + PI, seen = this.lastYaw === null ? 0 : wrap(P.yaw - this.lastYaw); this.look = this.out3 > 0 ? wrap(this.look + seen) : clamp(this.look + seen, -2.6, 2.6); const pit = P.pitch - (this.lastPit ?? P.pitch); if (Math.abs(seen) + Math.abs(pit) > 0.0004) this.quiet = 0.9; else this.quiet -= dt; void I;
@@ -190,11 +216,11 @@ export class Drive {
     const c = this.car; if (!c) return false; const keep = this.look; if (this.out3 > 0.12) this.look = 0; const r = c.bike ? this.moto.cam(cam, dt) : this.eyes(cam, dt); this.look = keep; return r;
   }
   eyes(cam, dt) {
-    const c = this.car, G = this.G, P = G.player, S = SPEC[c.ty], m = G.set?.motion ?? 1, h = this.head, t = c.tilt, at = Math.abs(c.v);
+    const c = this.car, G = this.G, P = G.player, E = this.eye, m = G.set?.motion ?? 1, h = this.head, t = c.tilt, at = Math.abs(c.v);
     // your head hangs on your neck like a weight on a spring: thrown outwards in a bend, forward when you brake, up and down with the road. You look into the bend before the car gets there
     sway(h, 'x', clamp(-c.al * 0.0085, -0.085, 0.085) * m, 8, 0.5, dt); sway(h, 'z', clamp(-c.ax * 0.009, -0.07, 0.10) * m, 7, 0.5, dt); sway(h, 'y', clamp(-t.vy * 0.05, -0.05, 0.05) * m, 11, 0.4, dt); sway(h, 'nod', clamp(c.ax * 0.0055, -0.055, 0.03) * m, 7, 0.45, dt); sway(h, 'tip', clamp(-c.al * 0.006, -0.05, 0.05) * m, 6, 0.6, dt); sway(h, 'bend', clamp((c.w || 0) * 0.3, -0.34, 0.34) * smooth(2, 9, at) * m, 5.5, 1, dt);
     if (U.uSelf) U.uSelf.value = this.in < 0.6 || this.out ? 1.15 : c.t.l * 0.5 + 0.55; const T0 = G.time, v = Math.abs(c.v), buzz = (0.0007 + 0.0016 * smooth(8, 38, v) + 0.0012 * Math.min(1, c.slip || 0)) * m * smooth(1, 5, v), sk = (G.shake || 0) ** 2 * m, n = (k) => Math.sin(T0 * (31 + k * 7) + k * 2) * Math.sin(T0 * (17 + k * 5) + k);
-    const ahead = h.bend * (1 - Math.min(1, Math.abs(this.look) * 2)), road = Math.sin(T0 * 41) * 0.5 + Math.sin(T0 * 67 + 1.3) * Math.sin(T0 * 9.1); v1.set(S.eye[0] + h.x + Math.sin(this.look) * 0.05, S.eye[1] + h.y + road * buzz + n(1) * 0.03 * sk, S.eye[2] + h.z + n(2) * 0.03 * sk).applyMatrix4(this.mat);
+    const ahead = h.bend * (1 - Math.min(1, Math.abs(this.look) * 2)), road = Math.sin(T0 * 41) * 0.5 + Math.sin(T0 * 67 + 1.3) * Math.sin(T0 * 9.1); v1.set(E[0] + h.x + Math.sin(this.look) * 0.05, E[1] + h.y + road * buzz + n(1) * 0.03 * sk, E[2] + h.z + n(2) * 0.03 * sk).applyMatrix4(this.mat);
     q2.setFromEuler(e1.set(P.pitch + h.nod - t.p * 0.5 * m + road * buzz * 0.6 + n(3) * 0.03 * sk, PI + this.look + ahead + n(1) * 0.025 * sk, n(2) * 0.035 * sk - t.r * (0.3 + 0.3 * m) + h.tip, 'YXZ')); q1.copy(this.q).multiply(q2);
     if (this.in < GET_IN) { const k = smooth(0.10, GET_IN, this.in); this.through(cam.position, this.from.p, v1, k); cam.quaternion.slerpQuaternions(this.from.q, q1, k); }
     else if (this.out) { const o = this.out, k = smooth(0.12, GET_OUT, o.t); v2.set(o.x, o.y + 1.66, o.z); this.through(cam.position, v1, v2, k); q2.setFromEuler(e1.set(P.pitch, P.yaw, 0, 'YXZ')); cam.quaternion.slerpQuaternions(q1, q2, k); } else { cam.position.copy(v1); cam.quaternion.copy(q1); }
@@ -212,7 +238,7 @@ export class Drive {
   grab() { return this.car?.bike ? this.moto.reach() : this.wheel(); }
   // Hands on the rim. p: middle of the grip on the rim, d: where the fingers point before they close (away from you), u: where the thumb points (up along the rim), shape: the piece of the rim they close on
   wheel() {
-    const c = this.car; if (c?.bike) return this.moto.wheel(); if (!c || this.in < 0.5 || this.out || !this.gr) return null; const K = this.kit, H = this.hold, W = (this.two ||= {}), out = this.doorS, M = M1.multiplyMatrices(this.mat, K.base), v = (x, y, z) => new V(x, y, z).applyMatrix4(M);
+    const c = this.car; if (c?.bike) return this.moto.wheel(); if (!c || this.guest || this.in < 0.5 || this.out || !this.gr) return null; const K = this.kit, H = this.hold, W = (this.two ||= {}), out = this.doorS, M = M1.multiplyMatrices(this.mat, K.base), v = (x, y, z) => new V(x, y, z).applyMatrix4(M);
     for (const n of NAMES) {
       const g = this.gr, h = H[n], s = n === 'R' ? -1 : 1; if (n === out && this.in < 0.84) { W[n] = null; continue; } W[n] = h;
       // the palm keeps the turn it has at home, whatever the wheel does

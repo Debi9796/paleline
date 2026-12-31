@@ -224,7 +224,7 @@ export class Body {
     else if (s === 'suit') { this.wing.reach(g, sg, P); const w = clamp((g.pole[1] + 0.9) / 0.35); g.pole[1] = lerp(-0.4, 0.2, w); g.pole[2] = -0.95; /* the elbows point at your feet, not at the ground */ }
     else if (s === 'chute') this.toggle(g, sg, P);
     else if (s === 'drive') {
-      const D = G.drive, n = sg > 0 ? 'R' : 'L', w = D?.car && D.grab(), h = w && w[n], o = !h && D?.car && D.door?.(n); if (h) this.wheel(g, h); else if (o) this.wheel(g, o, 'door'); else if (w) { g.at('lap', 0.13, -0.6, 0.24, -0.25, -0.3, 0.92, -0.9, 0.25, -0.1, 0.32); g.look = 0; } else g.at('rest', ...REST); }
+      const D = G.drive, n = sg > 0 ? 'R' : 'L', w = D?.car && D.grab(), h = w && w[n], o = !h && D?.car && D.door?.(n), e = !h && !o && D?.rest?.(n); if (h) this.wheel(g, h); else if (e) { this.wheel(g, e, 'door'); g.pole[0] = 1.1; g.pole[1] = -0.15; } else if (o) this.wheel(g, o, 'door'); else if (w || (D?.guest && D.in > 0.84)) { g.at('lap', 0.13, -0.6, 0.24, -0.25, -0.3, 0.92, -0.9, 0.25, -0.1, 0.32); g.look = 0; } else g.at('rest', ...REST); }
     else g.at('rest', ...REST); g.y = EASE[g.key] ?? 19;
   }
   // hanging from the handle: both hands around the bar, or the left one alone while the right holds a gun

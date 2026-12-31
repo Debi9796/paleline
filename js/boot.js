@@ -8,7 +8,7 @@ const inName = () => { try { const o = JSON.parse(globalThis.name || '{}'); retu
 // a full storage can still be read but no longer written, so what stands in the name is the newer answer. It goes as soon as the storage takes the key again
 const keep = { get(k) { const n = inName()[k]; if (n !== undefined) return n; try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); if (inName()[k] !== undefined) toName(k, null); } catch { toName(k, v); } } };
 // a note that a start is under way. If it is still there next time, this device could not finish it
-const NOTE = 'paleline.start', FINE = 'paleline.fine', AT = 'paleline.at', NO = 'paleline.no', AGAIN = 'paleline.again', SLOW = 'paleline.slow', FAST = 'paleline.fast', LONG = 'paleline.long', CARD = 'paleline.card', MEND = 'paleline.mend', REFUSED = 'paleline.refused', BUILD = '31 December, eighteenth'; let starting = false, stepAt = performance.now();
+const NOTE = 'paleline.start', FINE = 'paleline.fine', AT = 'paleline.at', NO = 'paleline.no', AGAIN = 'paleline.again', SLOW = 'paleline.slow', FAST = 'paleline.fast', LONG = 'paleline.long', CARD = 'paleline.card', MEND = 'paleline.mend', REFUSED = 'paleline.refused', BUILD = '31 December, nineteenth'; let starting = false, stepAt = performance.now();
 // GEN: goes up when the drawing changes enough that a stop under an earlier version says nothing about this one
 const GEN = 7;
 // tier: how much of the picture is being drawn or made ready right now. card: the graphics chip. said: what the browser said about the last stop
