@@ -48,5 +48,7 @@ export function bustee(C, sec, box) {
   // where to be thrown high enough to leave: by the kilns, on the way along the sea and in front of the temple
   JOBS.length = KEEPERS; stalls(C, X, (x, z, yaw, act) => JOBS.push({ x0: x - 0.05, x1: x + 0.05, z0: z - 0.05, z1: z + 0.05, s0: 0, west: true, yaw, act, keep: true }), ALLEYS);
   C.springs = [[f(89.6), 0.15, -21.4], [f(134.4), 0.15, 3], [f(25), 0.15, 57.6]];
+  // trees where there is a little room: along the main road, by the sea, in the yards
+  for (const [u, z, k] of [...[0, 1, 2, 3, 4, 5].flatMap((i) => [[2.1, -68 + i * 25, 1.1], [137.4, -62 + i * 24, 0.85]]), [59.4, -11, 1], [91.6, -24, 0.9], [26.4, 46.4, 1.15]]) { const x = f(u); C.props.push({ k: 'tree', x, z, y: 0.15, s: k, r: u + z }); box(x - 0.18, 0.15, z - 0.18, x + 0.18, 3, z + 0.18, 'trunk'); }
   const { x0, z } = BUSTEE; box(x0, 0.15, -z - 0.3, -EDGE, 1.15, -z + 0.3, 'seawall'); box(x0, 0.15, z - 0.3, -EDGE, 1.15, z + 0.3, 'seawall'); box(x0 - 0.3, 0.15, -z, x0 + 0.3, 1.15, z, 'seawall');
 }

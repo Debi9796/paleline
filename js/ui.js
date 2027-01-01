@@ -93,7 +93,7 @@ export class UI {
   // ---- pages
   show(v = 'main', focus = '') {
     const G = this.G, playing = G.mode === 'play', from = this.view; if (v === 'main' && !playing && G.race.online) v = 'room'; this.view = v; this.shownAt = performance.now();
-    this.el.innerHTML = `<div class="panel ${v}">${this[v](playing)}</div>`; this.el.classList.toggle('dim', playing || (v !== 'main' && v !== 'clothes')); this.el.classList.toggle('see', v === 'clothes'); if (G.stage) G.stage.want = v === 'clothes' ? 'dress' : this.kind; if (G.stage && v !== 'clothes') G.stage.part = -1; this.el.hidden = false; this.el.scrollTop = 0;
+    this.el.innerHTML = `<div class="panel ${v}">${this[v](playing)}</div>`; this.el.classList.toggle('dim', playing || (v !== 'main' && v !== 'clothes')); this.el.classList.toggle('see', v === 'clothes'); this.el.classList.toggle('split', v === 'main' && !playing); if (v === 'main' && !playing) { this.was = this.kind; const m = this.el.querySelector('.modes'); m?.offsetWidth; /* from the door that was open to the one that opens */ if (m) m.dataset.on = this.kind; } if (G.stage) G.stage.want = v === 'clothes' ? 'dress' : this.kind; if (G.stage && v !== 'clothes') G.stage.part = -1; this.el.hidden = false; this.el.scrollTop = 0;
     const back = focus || (v === 'main' && from !== 'main' ? from : ''), t = (back && this.el.querySelector(`[data-a="${back}"]`)) || this.el.querySelector('.big') || this.el.querySelector('h2'); t?.focus?.({ preventScroll: true });
   }
   hide() { this.el.hidden = true; }
@@ -109,7 +109,7 @@ export class UI {
     const who = (k, n) => `<button data-a="${k}" aria-pressed="${G.sex === k}">${n}</button>`;
     const k = KINDS[this.kind], links = (q) => q.map(([a, t], i) => `<button${i ? '' : ' class="big"'} data-a="${a}">${t}</button>`).join('');
     if (G.race.online) return this.room();
-    return `<h1>Paleline</h1><div class="modes" role="group" aria-label="Mode">${Object.entries(KINDS).map(([id, q]) => `<button data-a="k:${id}" aria-pressed="${id === this.kind}">${q.name}</button>`).join('')}</div><p class="lead">${k.text}</p><nav class="acts">${links(k.acts)}</nav>${k.friends ? `<div class="who join"><input type="text" id="code" maxlength="5" size="6" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="Code" aria-label="Code of the room"><button data-a="join">Join</button><input type="text" data-n="name" maxlength="12" size="9" autocomplete="off" placeholder="Your name" aria-label="Your name" value="${cleanName(SET.name)}"></div>` : ''}<div class="who" role="group" aria-label="Runner">${who('isa', 'Isa')}${who('ren', 'Ren')}${b('clothes', 'Clothes')}</div><nav class="foot">${b('settings', 'Settings')}${b('controls', 'Controls')}${full}</nav>${this.G.gpuTip ? `<p class="note tip">${this.G.gpuTip}</p>` : ''}`;
+    return `<h1 data-m="${k.name}">Paleline</h1><div class="modes" data-on="${this.was || this.kind}" role="group" aria-label="Mode">${Object.entries(KINDS).map(([id, q]) => `<button class="${id}" data-a="k:${id}" aria-pressed="${id === this.kind}"><i></i><span>${q.name}</span></button>`).join('')}</div><p class="lead">${k.text}</p><nav class="acts">${links(k.acts)}</nav>${k.friends ? `<div class="who join"><input type="text" id="code" maxlength="5" size="6" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="Code" aria-label="Code of the room"><button data-a="join">Join</button><input type="text" data-n="name" maxlength="12" size="9" autocomplete="off" placeholder="Your name" aria-label="Your name" value="${cleanName(SET.name)}"></div>` : ''}<div class="who" role="group" aria-label="Runner">${who('isa', 'Isa')}${who('ren', 'Ren')}${b('clothes', 'Clothes')}</div><nav class="foot">${b('settings', 'Settings')}${b('controls', 'Controls')}${full}</nav>${this.G.gpuTip ? `<p class="note tip">${this.G.gpuTip}</p>` : ''}`;
   }
   // the runner, then one line for each part of the body: a step back or on through the things for it
   clothes() {
@@ -171,11 +171,11 @@ export class UI {
     const G = this.G; if (G.mode !== 'play' || G.paused || G.dev) return;
     G.paused = true; G.input.live = false; G.input.unlock(); G.hud.map = false; this.awake(false); this.pausedAt = performance.now(); this.view = 'main'; this.show('main');
   }
-  // Esc only ever steps back. It cannot resume, because the browser will not give the mouse back on that key
+  // Esc steps back, and from the first page of a pause into the game. The browser gives the mouse back only on the next key or click (input.js, keyDown), until then it steers without
   pauseKey(k) {
     const G = this.G; if (G.mode === 'play' && !G.paused) { this.pause(); return; }
     if (!this.open || performance.now() - (this.pausedAt || -1e9) < 250) return;
-    if (this.view === 'result') { if (!G.race.online) G.toMenu(); this.show('main'); } else if (this.view !== 'main') this.show('main'); else if (k !== 'Escape' && G.mode === 'play') this.play();
+    if (this.view === 'result') { if (!G.race.online) G.toMenu(); this.show('main'); } else if (this.view !== 'main') this.show('main'); else if (G.mode === 'play') this.play();
   }
   play() {
     const G = this.G; G.dev?.close(); this.hide(); G.audio.start(); G.paused = false; G.input.live = true; G.input.release();
@@ -200,7 +200,7 @@ export class UI {
   fullName() { return document.fullscreenElement ? 'Leave full screen' : 'Full screen'; }
   async full() {
     const d = document;
-    try { if (d.fullscreenElement) await d.exitFullscreen(); else { await d.documentElement.requestFullscreen({ navigationUI: 'hide' }); navigator.keyboard?.lock?.(['KeyW', 'KeyN', 'KeyT']).catch(() => {}); if (this.G.input.touch) try { await screen.orientation.lock('landscape'); } catch {} } }
+    try { if (d.fullscreenElement) await d.exitFullscreen(); else { await d.documentElement.requestFullscreen({ navigationUI: 'hide' }); navigator.keyboard?.lock?.(['KeyW', 'KeyN', 'KeyT', 'Escape']).catch(() => {}); if (this.G.input.touch) try { await screen.orientation.lock('landscape'); } catch {} } }
     catch { this.note(this.G.input.touch ? 'Full screen is blocked here. The game still works.' : 'Full screen is blocked in this frame. Press F11 instead.'); }
   }
   note(s, ms = 6000) { const n = $('note'); n.textContent = s; n.hidden = false; clearTimeout(this.nt); this.nt = setTimeout(() => { n.hidden = true; }, ms); }

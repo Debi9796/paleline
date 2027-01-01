@@ -179,3 +179,24 @@ nav.acts { min-height: 0; } nav.foot { display: flex; flex-wrap: wrap; gap: 0 22
 /* a phone on its side: the picture beside the values */
 @media (max-height: 520px) { #dev .view { inset: 0 min(100%, 520px) 0 0; } #dev.off .view { right: 0; } #dev .panel-d { top: calc(52px + env(safe-area-inset-top)); left: auto; width: min(100%, 520px); } #dev header { width: min(100%, 520px); } #dev .hole { height: 26vh; aspect-ratio: auto; } #dev .left { bottom: 0; width: calc(100% - min(100%, 520px)); } }
 @media (pointer: coarse) { #dev button { min-height: 44px; } #dev .val button { min-height: 40px; } #dev input[type=range] { height: 40px; } #dev .num input { height: 44px; font-size: 17px; } #dev .bar select, #dev summary { min-height: 44px; } }
+/* the main menu as three doors: the open one looks at the city itself (stage.js), the others show a picture of theirs */
+.modes i { display: none; }
+@media (min-width: 1000px) and (min-height: 521px) {
+  #menu.split { overflow: hidden; padding-left: 0; background: linear-gradient(90deg, rgba(8, 12, 17, .8) 0, rgba(8, 12, 17, .7) calc(var(--x) + 10vw), rgba(8, 12, 17, .36) calc(var(--x) + 21vw), rgba(8, 12, 17, 0) calc(var(--x) + 32vw)); --x: 4.5vw; }
+  #menu.split:has([data-on=coop]) { --x: 24.5vw; } #menu.split:has([data-on=pvp]) { --x: 44.5vw; }
+  .split .panel { position: relative; z-index: 1; margin-left: var(--x); width: min(var(--w), 34vw); pointer-events: none; transition: margin-left .45s cubic-bezier(.2, .8, .2, 1); } .split .panel > * { pointer-events: auto; }
+  .split .panel > .modes { position: fixed; inset: 0; z-index: -1; margin: 0; display: block; pointer-events: none; }
+  .split .modes button { --s: 3vw; position: absolute; inset: 0; padding: 0; border: 0; color: #fff; pointer-events: auto; clip-path: polygon(calc(var(--a) + var(--s)) 0, calc(var(--b) + var(--s)) 0, calc(var(--b) - var(--s)) 100%, calc(var(--a) - var(--s)) 100%); transition: clip-path .45s cubic-bezier(.2, .8, .2, 1); }
+  .split .modes i { display: block; position: absolute; top: 0; bottom: 0; left: calc(var(--a) - var(--s)); width: 26vw; background: center / cover; transition: left .45s cubic-bezier(.2, .8, .2, 1), filter .2s, scale .3s; filter: saturate(1.1); } .split .modes button:hover i { filter: saturate(1.2) brightness(1.12); scale: 1.03; }
+  .split .modes span { position: absolute; left: calc(var(--a) - var(--s)); bottom: 0; width: 26vw; padding: 90px 9vw 34px 4.5vw; text-align: left; white-space: normal; font-size: clamp(22px, 2.3vw, 42px); line-height: 1; background: linear-gradient(0deg, rgba(8, 12, 17, .85), rgba(8, 12, 17, 0)); transition: left .45s cubic-bezier(.2, .8, .2, 1); }
+  .split .single { --a: -4vw; --b: 20vw; } .split .coop { --a: 20vw; --b: 40vw; } .split .pvp { --a: 80vw; --b: 104vw; }
+  .split .single span { padding-left: 9vw; } .split .pvp i, .split .single i { width: 30vw; }
+  .split [data-on=single] .single { --b: 60vw; } .split [data-on=single] .coop { --a: 60vw; --b: 80vw; } .split [data-on=coop] .coop { --b: 80vw; } .split [data-on=pvp] .pvp { --a: 40vw; }
+  .split .modes button[aria-pressed=true] { pointer-events: none; } .split .modes button[aria-pressed=true] > * { opacity: 0; }
+  .split .single i { background-image: url(assets/menu/single.jpg); } .split .coop i { background-image: url(assets/menu/coop.jpg); } .split .pvp i { background-image: url(assets/menu/pvp.jpg); }
+  /* the edges between the doors */
+  .split .modes::before, .split .modes::after { content: ''; position: absolute; top: -2%; bottom: -2%; width: 5px; margin-left: -2px; background: var(--mark); rotate: 0deg; transition: left .45s cubic-bezier(.2, .8, .2, 1); z-index: 2; clip-path: none; transform: skewX(calc(-1 * atan2(6vw, 100vh))); }
+  .split .modes::before { left: 20vw; } .split .modes::after { left: 80vw; } .split .modes[data-on=single]::before { left: 60vw; } .split .modes[data-on=pvp]::after { left: 40vw; }
+  .split .panel > .lead { margin: 12px 0 18px; font-size: 19px; max-width: 17em; color: var(--ink); } .split h1 { font-size: 34px; } .split .panel > h1::after { content: attr(data-m); display: block; color: var(--ink); font-size: 23px; margin-top: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .split * { transition: none !important; } }

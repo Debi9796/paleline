@@ -105,7 +105,7 @@ export class Input {
       if (!e.repeat) this.G.onPause?.(e.code); return;
     }
     if (!this.live) return;
-    e.preventDefault(); this.setTouch(false); this.device = 'key';
+    e.preventDefault(); this.setTouch(false); this.device = 'key'; if (!this.locked && this.hadLock && !e.repeat) this.lock();
     if (a === 'help') { if (!e.repeat) this.G.onHelp?.(); return; }
     if (!e.repeat) this.e[a] = 1; this.held.add(e.code);
   }
