@@ -37,8 +37,9 @@ export function street(W, bl, big, g) {
 // The hills behind the harbour, green and hazy, on the two sides away from the walled city
 export function hills(g) {
   const n = 96, m = 7, a0 = 1.9, a1 = 5.6; const top = (i) => { const t = i / n, e = Math.min(1, t * 7, (1 - t) * 7); return e * (150 + 95 * Math.sin(t * 9.1 + 0.6) + 60 * Math.sin(t * 23 + 2) + 26 * Math.sin(t * 61) + 210 * Math.exp(-(((t - 0.42) / 0.09) ** 2))); };
-  const p = (i, j) => { const a = a0 + ((a1 - a0) * i) / n, t = j / m, r = 720 + t * 520 + 22 * Math.sin(i * 1.7 + j * 2.3), h = Math.max(6, top(i) * 0.72); return [Math.cos(a) * r, -6 + h * Math.pow(t, 0.8) * (1 + 0.10 * Math.sin(i * 2.1 + j * 1.3)), Math.sin(a) * r]; };
+  const back = (a) => { const s = (x) => x * x * (3 - 2 * x), c = (v) => s(Math.max(0, Math.min(1, v))); return 1 + 2.6 * c((a - 1.95) / 0.3) * c((4.35 - a) / 0.35); }; // behind Dharavi, which reaches far to the west
+  const p = (i, j) => { const a = a0 + ((a1 - a0) * i) / n, t = j / m, b = back(a), r = b * 720 + b ** 0.3 * t * 520 + 22 * Math.sin(i * 1.7 + j * 2.3), h = Math.max(6, top(i) * 0.72) * b ** 0.6; return [Math.cos(a) * r, -6 + h * Math.pow(t, 0.8) * (1 + 0.10 * Math.sin(i * 2.1 + j * 1.3)), Math.sin(a) * r]; };
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { g.mat(lin([0.22 + j * 0.018, 0.31 + j * 0.012, 0.25 + j * 0.014]), 0.9, 0, 0, 'plain'); g.quad(p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j)); g.quad(p(i + 1, j), p(i + 1, j + 1), p(i, j + 1), p(i, j)); }
   // flats at the foot of them, along the water
-  for (let k = 0; k < 90; k++) { const a = a0 + 0.35 + (a1 - a0 - 0.7) * hash(k, 3, 9), r = 742 + 60 * hash(k, 5, 2), x = Math.cos(a) * r, z = Math.sin(a) * r, w = 7 + 5 * hash(k, 1, 1), q = 7 + 5 * hash(k, 2, 7), h = 45 + 95 * hash(k, 8, 4); g.mat(RIB[k % 6].map((v) => 0.5 * v + 0.3), 0.7, 0, 0, 'skyline', (k * 7) % 256).box(x - w, -6, z - q, x + w, h, z + q, 63 - 4); }
+  for (let k = 0; k < 90; k++) { const a = a0 + 0.35 + (a1 - a0 - 0.7) * hash(k, 3, 9), r = 742 * back(a) + 60 * hash(k, 5, 2), x = Math.cos(a) * r, z = Math.sin(a) * r, w = 7 + 5 * hash(k, 1, 1), q = 7 + 5 * hash(k, 2, 7), h = 45 + 95 * hash(k, 8, 4); g.mat(RIB[k % 6].map((v) => 0.5 * v + 0.3), 0.7, 0, 0, 'skyline', (k * 7) % 256).box(x - w, -6, z - q, x + w, h, z + q, 63 - 4); }
 }

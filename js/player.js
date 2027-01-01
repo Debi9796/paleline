@@ -1,7 +1,7 @@
 // First-person movement: run, vault, mantle, ladders, wall run, slide, roll, dive, launch pads, jetpack, wingsuit, parachute, zipline.
 import { clamp, damp, lerp, wrap, smooth, PI } from './util.js';
 import { FH } from './city.js';
-import { swims, swim, REACH } from './sea.js';
+import { swims, swim, REACH, WEST } from './sea.js';
 import { HANG } from './ladders.js';
 import { tune } from './tune.js';
 import { hasGlass, glassRect } from './plan.js';
@@ -60,7 +60,7 @@ export class Player {
     { const [fx, fz] = this.fwd, ax = clamp((this.v.x - vx0) / dt, -40, 40), az = clamp((this.v.z - vz0) / dt, -40, 40); this.ax = damp(this.ax, ax * fx + az * fz, 7, dt); this.az = damp(this.az, -ax * fz + az * fx, 7, dt); } // how you are being pushed about, for leaning
     const d = Math.hypot(this.p.x - ox, this.p.z - oz); if (d < 1 && (st === 'ground' || st === 'slide' || st === 'roll' || st === 'wall' || st === 'vault' || (st === 'air' && this.peak - this.p.y < TWO_FLOORS))) { if (!this.riding || Math.hypot(I.mx, I.my) > 0.1) { this.stats.run += d; this.runD = (this.runD || 0) + d; } } if (st === 'suit' || st === 'chute') this.stats.glide += d;
     if (swims(this)) { const n = -this.v.y; this.v.y = Math.max(this.v.y * 0.5, -11); this.v.x *= 0.5; this.v.z *= 0.5; this.height(TALL); this.lad = this.ground = null; this.launch = this.diving = this.lunge = false; this.set('swim'); this.ev('splash', { v: n }); }
-    if (this.p.y < -40 || Math.abs(this.p.x) > REACH + 100 || Math.abs(this.p.z) > REACH + 100) { if (!this.wet) { this.wet = true; this.ev('sea'); } } else this.wet = false;
+    if (this.p.y < -40 || this.p.x > REACH + 100 || this.p.x < -WEST - 100 || Math.abs(this.p.z) > REACH + 100) { if (!this.wet) { this.wet = true; this.ev('sea'); } } else this.wet = false;
   }
   wish(I) { const [fx, fz] = this.fwd, l = Math.hypot(I.mx, I.my), k = l > 1 ? 1 / l : 1; return [(fx * I.my - fz * I.mx) * k, (fz * I.my + fx * I.mx) * k, Math.min(1, l)]; }
   // a chair gives way (interior.js, chairs) unless something holds it. You can still stand on one

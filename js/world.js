@@ -10,6 +10,7 @@ import { floorKind, doorBay, cut } from './plan.js';
 import { WALL } from './walled.js';
 import { BUSTEE } from './bustee.js';
 import { quarter } from './quarter.js';
+import { View, onLand } from './dharavi.js';
 import { dress } from './cages.js';
 import { street, hills } from './hk.js';
 import { rng, hash, clamp } from './util.js';
@@ -47,19 +48,21 @@ export class World {
     { const g = new MB(); this.routes(c.sea, g); this.add(new T.Mesh(g.geo(), world), { cast: false }); this.rungs(c.sea); }
     this.strips = []; yield 0.32;
     for (const bl of [...c.blocks, ...c.extra, ...c.west]) { this.block(bl); yield 0.32 + (bl.id / 91) * 0.55; }
+    for (const bl of c.dh) if (bl.secs.length) { this.block(bl); yield 0.87; }
+    this.dharavi = new View(this); { const g = this.dharavi.build(); while (!g.next().done) yield 0.88; }
     // the big things that stay a mesh and are seen from everywhere: 25 pieces of the city, two blocks wide (nine of three on phones)
     cables(this); for (const s of this.slabs) if (s.n) this.add(new T.Mesh(s.geo(), world), { cube: true }).userData.slab = true; this.pots = this.slabs = null; this.lamps(); adverts(this); lawns(this); yield 0.9; lifts(this); yield 0.93; this.pools(); this.trees(); yield 0.97; this.far(); yield 1;
   }
   slabAt(x, z) { const w = this.low ? 3 : 2, n = this.low ? 3 : 5, f = (v) => clamp(Math.floor((v + HALF) / PITCH / w), 0, n - 1); return this.slabs[f(x) + n * f(z)]; }
   block(bl) {
-    const c = this.city, rowsA = [], rowsB = [], rowsC = [], rowsD = []; const g = this.pots[0].reset(), d = this.low ? g : this.pots[1].reset(), slab = this.slabAt(bl.ox + 32, bl.oz + 32), big = slab, K = new Kit(this.lite ? 1024 : 2048); g.kit = d.kit = slab.kit = K; g.twin = !this.lite; const own = bl.walled || bl.bustee; for (const s of bl.secs) s.out = null; /* phys.jut() */ if (!own) { this.signs(bl, big); street(this, bl, big, g); } let bx = new T.Box3(); const V = new T.Vector3();
+    const c = this.city, rowsA = [], rowsB = [], rowsC = [], rowsD = []; const g = this.pots[0].reset(), d = this.low ? g : this.pots[1].reset(), slab = bl.dh ? g : this.slabAt(bl.ox + 32, bl.oz + 32), big = slab, K = new Kit(this.lite ? 1024 : 2048); g.kit = d.kit = slab.kit = K; g.twin = !this.lite; const own = bl.walled || bl.bustee || bl.dh; for (const s of bl.secs) s.out = null; /* phys.jut() */ if (!own) { this.signs(bl, big); street(this, bl, big, g); } let bx = new T.Box3(); const V = new T.Vector3();
     for (const s of bl.secs) { const col = lin(s.col); s.strip = []; bx.expandByPoint(V.set(s.x0, s.y0, s.z0)); bx.expandByPoint(V.set(s.x1, s.y1, s.z1));
       for (let f = 0; f < s.n; f++) { for (let sd = 0; sd < 4; sd++) { s.strip.push(rowsA.length / 4); const r = this.row(s, f, sd); rowsA.push(...r[0]); rowsB.push(...r[1]); rowsC.push(...r[2]); rowsD.push(...r[3]); } }
       // roof, kept out from under the towers that stand on it
       const y = s.y1, ab = s.above; const rects = [[s.x0, s.z0, s.x1, s.z1]]; const cutr = (o) => cut(rects, o); for (const a of ab) cutr([a.x0, a.z0, a.x1, a.z1]); if (s.core?.roof) cutr([s.core.x0 + 0.18, s.core.z0 + 1.5, s.core.x0 + 3.2, s.core.z1 - 0.18]);
       s.roof = rects; slab.mat(own ? lin([0.40, 0.40, 0.38]) : ROOF, 0.78, 0, 0, 'roof'); for (const r of rects) slab.box(r[0], y - 0.1, r[1], r[2], y, r[3], 8);
       if (s.core?.roof) this.hut(big, s);
-      this.trim(d, s, col); if (!own && !s.hk) grow(this, big, d, s, col); } if (bl.walled) dress(this, bl, big, g, d); if (bl.bustee) quarter(this, bl, big, g, d);
+      this.trim(d, s, col); if (!own && !s.hk) grow(this, big, d, s, col); } if (bl.walled) dress(this, bl, big, g, d); if (bl.bustee) for (const _ of quarter(this, bl, big, g, d)) void _;
     const near = []; for (const b of c.boxes) { if (b.k === 'seawall') continue; if (b.x0 < bl.ox - 9 || b.x0 >= bl.ox + 73 || b.z0 < bl.oz - 9 || b.z0 >= bl.oz + 73) { if (!(bl.i === 0 && b.x0 < bl.ox - 9 && b.x0 > -EDGE && b.z0 >= bl.oz - 9 && b.z0 < bl.oz + 73) && !(bl.j === 0 && b.z0 < bl.oz - 9 && b.x0 >= bl.ox - 9 && b.x0 < bl.ox + 73)) continue; } if (BREAK[b.k]) { this.breaks.add(b); continue; } const o = BIG.has(b.k) && (this.low || b.k !== 'wallrun') ? big : g; if (this.lite || !furnish(this, b, o, d)) this.prop(b, o, d); near.push(b); } if (!this.lite) fine(this, bl, near);
     this.routes(bl, d); this.rungs(bl);
     if (rowsA.length) { const q = new T.InstancedBufferGeometry(); q.setAttribute('position', new T.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); q.setAttribute('normal', new T.BufferAttribute(new Float32Array(12), 3)); q.setIndex([0, 1, 2, 0, 2, 3]); q.setAttribute('iA', new T.InstancedBufferAttribute(new Float32Array(rowsA), 4)); q.setAttribute('iB', new T.InstancedBufferAttribute(new Float32Array(rowsB), 4)); q.setAttribute('iC', new T.InstancedBufferAttribute(new Float32Array(rowsC), 4)); const D = new T.InstancedBufferAttribute(new Float32Array(rowsD), 4); q.setAttribute('iD', D); q.instanceCount = rowsA.length / 4; const s = new T.Sphere(); bx.getBoundingSphere(s); q.boundingSphere = s; const m = this.add(new T.Mesh(q, facade), { cube: true }); bl.stripD = D; bl.mesh = m; bl.stripB = q.attributes.iB; for (const k of ['position', 'normal', 'iA', 'iC']) q.attributes[k].onUpload(function () { this.array = new this.array.constructor(0); });
@@ -172,7 +175,7 @@ export class World {
   far() {
     const g = new MB(), R = rng(404); hills(g); const TONE = [[0.70, 0.74, 0.78], [0.80, 0.82, 0.85], [0.56, 0.62, 0.68], [0.86, 0.87, 0.89]].map(lin);
     for (let i = 0; i < 260; i++) {
-      const a = R() * 6.283, r = R.f(1150, 1750), x = Math.cos(a) * r, z = Math.sin(a) * r; let w = R.f(20, 60) / 2, d = R.f(20, 60) / 2, y = -4; const h = Math.pow(R(), 2.2) * 210 + 18, id = i % 256, c = TONE[i % 4];
+      const a = R() * 6.283, r = R.f(1150, 1750), q = Math.cos(a) < -0.3 && Math.abs(Math.sin(a)) < 0.95 ? 2.3 : 1, x = Math.cos(a) * r * q, z = Math.sin(a) * r * q; let w = R.f(20, 60) / 2, d = R.f(20, 60) / 2, y = -4; const h = Math.pow(R(), 2.2) * 210 + 18, id = i % 256, c = TONE[i % 4];
       // tall ones step in twice and carry a mast, so they read as towers and not as boxes
       const steps = h > 70 ? [0.55, 0.82, 1] : h > 40 ? [0.7, 1] : [1], kind = h > 55 ? (i * 7 + (i >> 3)) % 5 : 0;
       if (kind === 1) { const W0 = Math.min(w, d); g.mat(c, 0.7, 0, 0, 'skyline', id).tube([x, y, z], [x, h * 0.86, z], W0, W0 * 0.9, 14, 0).tube([x, h * 0.86, z], [x, h, z], W0 * 0.9, W0 * 0.45, 14, 1); y = h; }

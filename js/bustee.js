@@ -14,7 +14,7 @@ export const MAIN = { u0: 13, u1: 129, z: 20.8, y: 3.9 };
 export const TEMPLE = [20, 50.5], MOSQUE = [66.5, 31.5];
 const X = (u) => -EDGE - u;
 // an area falls apart into pieces of two rows of houses back to back. Every new lane ends on an older one, so all of them hang together
-function cut(R, [a, b, c, d]) {
+export function cut(R, [a, b, c, d]) {
   const w = b - a, l = d - c, g = R.f(1.7, 2.3); if (l > 13.5 && l > w * 0.45) { const m = c + l * R.f(0.42, 0.58); return [...cut(R, [a, b, c, m - g / 2]), ...cut(R, [a, b, m + g / 2, d])]; }
   if (w > 25) { const m = a + w * R.f(0.38, 0.62); return [...cut(R, [a, m - g / 2, c, d]), ...cut(R, [m + g / 2, b, c, d])]; } return [[a, b, c, d]];
 }

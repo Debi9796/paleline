@@ -2,6 +2,7 @@
 import { rng, hash } from './util.js';
 import { walled, WALL } from './walled.js';
 import { bustee, BUSTEE } from './bustee.js';
+import { dharavi } from './dharavi.js';
 import { estates } from './estates.js';
 export const FH = 4, N = 9, PITCH = 82, ROAD = 10, WALK = 4, ST = 18, B = 64, HALF = (N * PITCH) / 2, EDGE = HALF + 26;
 export const lineAt = (i) => -HALF + i * PITCH; // centre line of street i
@@ -38,6 +39,7 @@ export function buildCity(seed = 20261224) {
   estates(C, sec, PLAN);
   walled(C, sec, box);
   bustee(C, sec, box);
+  dharavi(C, sec);
   // stair and lift cores
   for (const s of C.secs) { if (s.W < 15 || s.D < 15) continue; const free = (x, z) => !s.above.some((a) => x < a.x1 + 1.2 && x + 7.4 > a.x0 - 1.2 && z < a.z1 + 1.2 && z + 7.4 > a.z0 - 1.2); const c = [(s.W - 7.4) / 2, (s.D - 7.4) / 2]; const cand = [c, [3.6, 3.6], [s.W - 11, 3.6], [3.6, s.D - 11], [s.W - 11, s.D - 11], [c[0], 3.6], [c[0], s.D - 11], [3.6, c[1]], [s.W - 11, c[1]]]; let p = null, open = true; for (const q of cand) if (free(s.x0 + q[0], s.z0 + q[1])) { p = q; break; } if (!p) { p = c; open = false; } s.core = { x0: s.x0 + p[0], z0: s.z0 + p[1], x1: s.x0 + p[0] + 7.4, z1: s.z0 + p[1] + 7.4, roof: open && s.n > 0 }; }
   // outside glass lifts on tall sections
@@ -67,7 +69,7 @@ export function buildCity(seed = 20261224) {
   // the green quarter: rows of trees along its pavements
   for (const bl of C.blocks) if (bl.i > 4 && bl.i < 8 && bl.j < 3) { const r = rng(bl.id * 31 + 7); for (let sd = 0; sd < 4; sd++) for (const u of [6, 25, 38, 58]) { const o = 3.25, [x, z] = sd === 0 ? [bl.ox + u, bl.oz - o] : sd === 1 ? [bl.ox + B + o, bl.oz + u] : sd === 2 ? [bl.ox + u, bl.oz + B + o] : [bl.ox - o, bl.oz + u]; if (nearLift(x, z, 3) || C.boxes.some((b) => b.y0 < 2 && x > b.x0 - 0.5 && x < b.x1 + 0.5 && z > b.z0 - 0.5 && z < b.z1 + 0.5)) continue; C.props.push({ k: 'tree', x, z, y: 0.15, s: r.f(0.75, 1.05), r: r() * 6.28 }); box(x - 0.18, 0.15, z - 0.18, x + 0.18, 3, z + 0.18, 'trunk'); } }
   // sea wall
-  for (const s of [-1, 1]) { box(-EDGE, 0.15, s * EDGE - 0.3, EDGE, 1.15, s * EDGE + 0.3, 'seawall'); box(EDGE - 0.3, 0.15, s > 0 ? WALL.z : -EDGE, EDGE + 0.3, 1.15, s > 0 ? EDGE : -WALL.z, 'seawall'); box(-EDGE - 0.3, 0.15, s > 0 ? BUSTEE.z : -EDGE, -EDGE + 0.3, 1.15, s > 0 ? EDGE : -BUSTEE.z, 'seawall'); }
+  for (const s of [-1, 1]) { box(-EDGE, 0.15, s * EDGE - 0.3, EDGE, 1.15, s * EDGE + 0.3, 'seawall'); box(EDGE - 0.3, 0.15, s > 0 ? WALL.z : -EDGE, EDGE + 0.3, 1.15, s > 0 ? EDGE : -WALL.z, 'seawall'); box(-EDGE - 0.3, 0.15, s > 0 ? BUSTEE.z : -EDGE, -EDGE + 0.3, 1.15, s > 0 ? EDGE : -110, 'seawall'); } // open to the west at the old quarter and at the road to Sion
   C.nearLift = nearLift; return C;
 }
 // Shallow water: a long basin before the pavilion of each park, a round fountain on each plaza, a flat basin on two roof terraces. The shaders read the same list (gfx/water.js), so its numbers are fixed.
