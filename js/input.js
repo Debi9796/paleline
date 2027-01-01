@@ -124,10 +124,10 @@ export class Input {
     if (e.button === 0) this.mouse.fire = this.e.fire = 1;
     if (e.button === 1) this.e.holster = 1;
     if (e.button === 2) this.mouse.aim = 1;
-    if (e.button > 2) this.e.hook = this.mouse.hook = 1;
+    if (e.button > 2) this.e.hook = 1;
   }
   // which buttons are really down, so a release outside the window is not missed
-  buttons(e) { if (!(e.buttons & 1)) this.mouse.fire = 0; if (!(e.buttons & 2)) this.mouse.aim = 0; if (!(e.buttons & 24)) this.mouse.hook = 0; }
+  buttons(e) { if (!(e.buttons & 1)) this.mouse.fire = 0; if (!(e.buttons & 2)) this.mouse.aim = 0; }
   mouseMove(e) {
     if (!this.live || now() - this.touchAt < 800) return;
     this.checkShift(e); this.buttons(e); const x = e.movementX || 0, y = e.movementY || 0; if (!x && !y) return;
@@ -195,7 +195,7 @@ export class Input {
     const act = {}; for (const c of this.held) act[KEYS[c]] = true;
     const I = { mx: (act.r ? 1 : 0) - (act.l ? 1 : 0), my: (act.f ? 1 : 0) - (act.b ? 1 : 0) };
     for (const n of TAPS) I[n] = !!this.e[n];
-    I.jumpHeld = !!act.jump; I.downHeld = !!act.down; I.useHeld = !!act.use; I.timeHeld = !!act.time; I.fireHeld = !!this.mouse.fire; I.aim = !!this.mouse.aim; I.hookHeld = !!(act.hook || this.mouse.hook);
+    I.jumpHeld = !!act.jump; I.downHeld = !!act.down; I.useHeld = !!act.use; I.timeHeld = !!act.time; I.fireHeld = !!this.mouse.fire; I.aim = !!this.mouse.aim;
     // Shift can be down before you run. On the run the key for turning has to be held for a quarter of a second
     { const go = running(P, I); this.burst = I.shift || (this.burst && act.shift); if (this.burst && go) { I.agile = true; this.burst = false; }
       if (I.turn && go && this.device === 'key') { I.turn = false; this.turning = 0; } if (!act.turn) this.turning = null; else if (this.turning != null && (this.turning += dt) >= 0.25) { I.turn = true; this.turning = null; } }
@@ -206,7 +206,7 @@ export class Input {
       const { a, b, hit } = g, curve = (v) => v * Math.abs(v);
       if (a[0] || a[1]) { I.mx = clamp1(a[0]); I.my = clamp1(-a[1]); }
       sx += curve(a[2]) * 3.4 * dt * z; sy += curve(a[3]) * 2.4 * dt * z;
-      const own = this.G.hook?.have; I.jump ||= hit(0) || (!own && hit(4)); I.jumpHeld ||= b[0] || (!own && b[4]); I.hook ||= !!own && hit(4); I.hookHeld ||= !!own && b[4]; const go = running(P, I); I.down ||= hit(1) || (hit(5) && !go); I.agile ||= hit(5) && go; I.downHeld ||= b[1] || (b[5] && !go);
+      const own = this.G.hook?.have; I.jump ||= hit(0) || (!own && hit(4)); I.jumpHeld ||= b[0] || (!own && b[4]); I.hook ||= !!own && hit(4); const go = running(P, I); I.down ||= hit(1) || (hit(5) && !go); I.agile ||= hit(5) && go; I.downHeld ||= b[1] || (b[5] && !go);
       I.useHeld ||= b[2]; I.glide ||= hit(3); I.dive ||= hit(10);
       // in the air X opens and cuts the parachute, unless a cable is close enough to catch
       if (hit(2)) { if (P.state === 'chute' || P.state === 'suit' || (P.state === 'air' && !this.cable(P, 9))) I.chute = true; else I.use = true; } I.aim ||= b[6]; I.fire ||= hit(7); I.fireHeld ||= b[7]; I.map ||= hit(8);
@@ -221,7 +221,7 @@ export class Input {
       if (t.mv) { I.mx = t.mv[0]; I.my = t.mv[1]; } else if (t.lock) I.my = 1;
       const slow = z * this.sens * (t.dx || t.dy ? this.drag(P) : 1); sx += t.dx * slow; sy += t.dy * slow; t.dx = t.dy = 0;
       for (const id in t.ids) {
-        const i = t.ids[id], n = i.b; if (n === 'hook' || n === 'turn') I.hookHeld = true; if (n === 'jump' || n === 'down' || n === 'fire' || n === 'use' || n === 'time') I[n + 'Held'] = true;
+        const i = t.ids[id], n = i.b; if (n === 'jump' || n === 'down' || n === 'fire' || n === 'use' || n === 'time') I[n + 'Held'] = true;
         if (n === 'next' && !i.done && T - i.t0 >= 450) { i.done = 1; if (gun) I.holster = true; }
       }
       // holding Jump at a ledge pulls you up, also when no thumb is on the stick
