@@ -7,7 +7,8 @@ html, body { height: 100%; overflow: hidden; touch-action: none; user-select: no
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; display: block; outline: none; touch-action: none; }
 #hud { pointer-events: none; }
 #menu { position: fixed; inset: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; display: flex; padding: calc(clamp(16px, 5vh, 64px) + env(safe-area-inset-top)) calc(var(--edge) + env(safe-area-inset-right)) calc(clamp(16px, 5vh, 64px) + env(safe-area-inset-bottom)) calc(var(--edge) + env(safe-area-inset-left)); background: linear-gradient(90deg, rgba(8, 12, 17, .86) 0, rgba(8, 12, 17, .58) calc(var(--edge) + var(--w) * .8), rgba(8, 12, 17, 0) calc(var(--edge) + var(--w) + 220px)); }
-#menu.dim { background: linear-gradient(90deg, rgba(8, 12, 17, .97) 0, rgba(8, 12, 17, .93) min(52vw, 680px), rgba(8, 12, 17, .45) 100%); }
+/* a leaf with a slanted amber edge, like the doors, and the scene beside it in full light */
+#menu.dim { --e: min(64vw, 800px); background: linear-gradient(97deg, rgba(19, 36, 52, .9) 0, rgba(24, 46, 66, .84) var(--e), var(--mark) var(--e), var(--mark) calc(var(--e) + 5px), rgba(8, 12, 17, 0) calc(var(--e) + 6px)); }
 .panel { margin: auto 0; width: min(100%, var(--w)); }
 .panel.controls, .panel.missions { width: min(100%, 560px); }
 h1, #load strong { font-family: var(--t); font-stretch: 125%; font-weight: 800; text-transform: uppercase; line-height: 1; }
@@ -85,7 +86,7 @@ dd { color: var(--soft); }
 #touch.mapped > :not(.map, .pause) { visibility: hidden; }
 @media (max-width: 640px) {
   #menu { background: linear-gradient(0deg, rgba(8, 12, 17, .95) 0, rgba(8, 12, 17, .84) 50%, rgba(8, 12, 17, 0) 74%); }
-  #menu.dim { background: rgba(8, 12, 17, .95); }
+  #menu.dim { background: rgba(19, 36, 52, .92); }
   #menu.see { background: linear-gradient(0deg, rgba(8, 12, 17, .95) 0, rgba(8, 12, 17, .88) 46%, rgba(8, 12, 17, 0) 62%); }
   .tabs { font-size: 17px; } .tabs button { padding: 7px 12px 8px; }
   .panel { margin: auto 0 0; } #menu.dim .panel { margin: 0; }
