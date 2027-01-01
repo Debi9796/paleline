@@ -25,7 +25,7 @@ export class Holes {
   blast(p, r) {
     const G = this.G, ph = G.phys, reach = 1 + r * 0.13, bays = [], cells = [], fresh = [], rooms = new Map(), feel = (key, b) => { const a = rooms.get(key) || rooms.set(key, []).get(key); if (b) a.push(b); };
     for (const s of G.city.secs) {
-      if (over(p.x, s.x0, s.x1) > reach || over(p.z, s.z0, s.z1) > reach || over(p.y, s.y0, s.y1) > reach) continue; const pf = Math.floor((p.y - s.y0) / FH); if (pf >= 0 && pf < s.n && p.x > s.x0 && p.x < s.x1 && p.z > s.z0 && p.z < s.z1) feel(s.id * 128 + pf);
+      if (s.down || over(p.x, s.x0, s.x1) > reach || over(p.z, s.z0, s.z1) > reach || over(p.y, s.y0, s.y1) > reach) continue; const pf = Math.floor((p.y - s.y0) / FH); if (pf >= 0 && pf < s.n && p.x > s.x0 && p.x < s.x1 && p.z > s.z0 && p.z < s.z1) feel(s.id * 128 + pf);
       for (let f = Math.max(0, pf - 1); f <= Math.min(s.n, pf + 1); f++) { const y = s.y0 + f * FH;
         if (f < s.n) for (let sd = 0; sd < 4; sd++) { const ax = sd % 2, w = s.bw[ax], u = ax ? p.z - s.z0 : p.x - s.x0, n = sd === 0 ? p.z - s.z0 - TH / 2 : sd === 1 ? p.x - s.x1 + TH / 2 : sd === 2 ? p.z - s.z1 + TH / 2 : p.x - s.x0 - TH / 2; if (Math.abs(n) > reach) continue;
           for (let b = Math.max(0, Math.floor(u / w) - 1); b <= Math.min(nb(s, sd) - 1, Math.floor(u / w) + 1); b++) if (Math.hypot(n, over(u, b * w + IN, (b + 1) * w - IN), over(p.y - y, IN, FH - IN)) < reach) { const k = paneKey(s.id, sd, b, f); bays.push(k); feel(s.id * 128 + f); if (!ph.gone.has(k)) fresh.push(ax ? [sd === 1 ? s.x1 : s.x0, y + FH / 2, s.z0 + (b + 0.5) * w, sd] : [s.x0 + (b + 0.5) * w, y + FH / 2, sd === 2 ? s.z1 : s.z0, sd]); } }
