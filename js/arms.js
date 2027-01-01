@@ -77,7 +77,8 @@ export class RunnerArms {
   dispose() { this.mats.forEach((q) => { q.dispose(); q.depth.dispose(); }); this.tex.dispose(); this.mesh.removeFromParent(); }
   // helper i of this side: turned by q, with the rest place `from` lying at `to`
   put(o, i, q, from, to, off) {
-    const d = this.tex.image.data, k = (o.col + i) * 12, x = q.x, y = q.y, z = q.z, w = q.w, a = 1 - 2 * (y * y + z * z), b = 2 * (x * y - z * w), c = 2 * (x * z + y * w), e = 2 * (x * y + z * w), f = 1 - 2 * (x * x + z * z), g = 2 * (y * z - x * w), h = 2 * (x * z - y * w), l = 2 * (y * z + x * w), m = 1 - 2 * (x * x + y * y);
+    const d = this.tex.image.data, k = (o.col + i) * 12, x = q.x, y = q.y, z = q.z, w = q.w; let a = 1 - 2 * (y * y + z * z), b = 2 * (x * y - z * w), c = 2 * (x * z + y * w), e = 2 * (x * y + z * w), f = 1 - 2 * (x * x + z * z), g = 2 * (y * z - x * w), h = 2 * (x * z - y * w), l = 2 * (y * z + x * w), m = 1 - 2 * (x * x + y * y);
+    const S = this.rig.S?.[i < 4 ? o.K.u : i < 8 ? o.K.f : -1]; if (S) { const A = [a, b, c, e, f, g, h, l, m]; [a, b, c, e, f, g, h, l, m] = A.map((_, j) => { const r = j - (j % 3), q = j % 3; return A[r] * S[q] + A[r + 1] * S[3 + q] + A[r + 2] * S[6 + q]; }); }
     d[k] = a; d[k + 1] = b; d[k + 2] = c; d[k + 3] = to.x + off.x - (a * from.x + b * from.y + c * from.z); d[k + 4] = e; d[k + 5] = f; d[k + 6] = g; d[k + 7] = to.y + off.y - (e * from.x + f * from.y + g * from.z); d[k + 8] = h; d[k + 9] = l; d[k + 10] = m; d[k + 11] = to.z + off.z - (h * from.x + l * from.y + m * from.z);
   }
   // after the pose is final. thump: metres per second that a landing or a footfall gives the muscles, only where there is power to spare

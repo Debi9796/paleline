@@ -5,7 +5,7 @@ import { MB } from './gfx/mb.js';
 import { world as WM, glass as GM, worldI, U } from './gfx/mats.js';
 import { rainPane, SWEEP, WIPE } from './gfx/walls.js';
 import { lin, COL } from './world.js';
-import { OUTLINE, TYPES, paint, taxiMarks, lowerBody, carLamps, TUM, extras, FLY, SHAPE } from './traffic.js';
+import { OUTLINE, STAND, UPRIGHT, TYPES, paint, taxiMarks, lowerBody, carLamps, TUM, extras, FLY, SHAPE } from './traffic.js';
 import { BIKES, Gearbox, Moto } from './bikes.js';
 import { HUE, Lights, levels } from './gfx/bloom.js';
 import { rod, box } from './fingers.js';
@@ -26,6 +26,7 @@ const SPEC = {
   rally: { A0: 7.0, top: 44.0, turn: 1.65, eye: [-0.38, 1.160, 0.0], wheel: [-0.38, 0.825, 0.53], tilt: 0.38, head: 0.20, roll: 0.0098, push: 0.74, grip: 1.03 },
   crest: { A0: 5.6, top: 38.0, turn: 1.95, eye: [-0.39, 1.345, 0.0], wheel: [-0.39, 1.005, 0.53], tilt: 0.36, head: 0.24, roll: 0.0135, push: 0.66, grip: 0.95 },
   shuttle: { A0: 5.0, top: 37.0, turn: 2.2, eye: [-0.42, 1.51, 0.0], wheel: [-0.42, 1.15, 0.53], tilt: 0.34, head: 0.36, roll: 0.0145, push: 0.66, grip: 0.95 } };
+for (const k in OUTLINE) if (SPEC[k]) SPEC[k].head += (STAND[k] || UPRIGHT)[0];
 for (const [k, A0, top] of [['dart', 13, 62], ['gale', 11, 54], ['nomad', 9, 46]]) SPEC[k] = { ...SPEC[FLY[k]], A0, top };
 for (const k in BIKES) SPEC[k] = { ...BIKES[k], turn: 0.75 };
 // what the Dev studio can change, for every car alike
@@ -234,8 +235,8 @@ export class Drive {
   // springs: the body dips, leans and rides up kerbs
   suspend(c, dt) {
     const t = this.G.traffic, z = c.tilt, S = SPEC[c.ty], s = Math.sin(c.a), k = Math.cos(c.a), wz = c.t.wz, w = c.t.tr / 2 - 0.1, y = c.wy; let bump = 0; for (let i = 0; i < 4; i++) { const u = wz[i >> 1], q = i & 1 ? -w : w, g = Math.max(0, t.ground(c.x + s * u + k * q, c.z + k * u - s * q)), d = g - y[i]; if (Math.abs(d) > 0.05) bump = Math.max(bump, Math.abs(d)); y[i] += clamp(d, -1.6 * dt, Math.max(1.2, Math.abs(c.v)) * 0.55 * dt); }
-    const L = wz[1] - wz[0], hy = (y[0] + y[1] + y[2] + y[3]) / 4, hp = Math.atan2((y[0] + y[1] - y[2] - y[3]) / 2, L), hr = Math.atan2((y[0] + y[2] - y[1] - y[3]) / 2, w * 2), n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n, tp = hp - clamp(c.ax, -11, 7) * 0.0066, tr = hr + clamp(c.al, -11, 11) * S.roll;
-    for (let i = 0; i < n; i++) { z.vy += ((hy - z.y) * 170 - z.vy * 21) * h; z.y += z.vy * h; z.vp += ((tp - z.p) * 70 - z.vp * 13) * h; z.p += z.vp * h; z.vr += ((tr - z.r) * 58 - z.vr * 12) * h; z.r += z.vr * h; } c.y = z.y; if (bump > 0.05 && Math.abs(c.v) > 2 && !(this.bumpT > this.G.time)) { this.bumpT = this.G.time + 0.25; this.G.shake = Math.max(this.G.shake || 0, clamp(Math.abs(c.v) / 26) * 0.42); this.G.audio?.thud?.(c); }
+    const L = wz[1] - wz[0], hy = (y[0] + y[1] + y[2] + y[3]) / 4, hp = Math.atan2((y[0] + y[1] - y[2] - y[3]) / 2, L), hr = Math.atan2((y[0] + y[2] - y[1] - y[3]) / 2, w * 2), n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n, tp = hp - clamp(c.ax, -11, 7) * 0.0098, tr = hr + clamp(c.al, -11, 11) * S.roll * 1.45; z.vy += Math.sin(this.G.time * 23 + c.x) * Math.sin(this.G.time * 14.3) * smooth(4, 30, Math.abs(c.v)) * 1.6 * dt; /* it dives, squats and leans on soft springs, and the road is never quite flat */
+    for (let i = 0; i < n; i++) { z.vy += ((hy - z.y) * 170 - z.vy * 21) * h; z.y += z.vy * h; z.vp += ((tp - z.p) * 52 - z.vp * 8.6) * h; z.p += z.vp * h; z.vr += ((tr - z.r) * 44 - z.vr * 7.8) * h; z.r += z.vr * h; } c.y = z.y; if (bump > 0.05 && Math.abs(c.v) > 2 && !(this.bumpT > this.G.time)) { this.bumpT = this.G.time + 0.25; this.G.shake = Math.max(this.G.shake || 0, clamp(Math.abs(c.v) / 26) * 0.42); this.G.audio?.thud?.(c); }
   }
   place(c = this.car, K = this.kit) { this.mat = this.own ||= new T.Matrix4(); this.q ||= new Q(); this.set(c, K, this.mat, this.q); if (this.digits && c.inside) { this.digits.matrix.copy(this.mat); this.digits.matrixWorld.copy(this.mat); } }
   // a car made of separate parts, with every door as far open as those who use it have it. Yours goes by your own time, the others by what they say (c.dk)
@@ -281,8 +282,8 @@ export class Drive {
     const G = this.G, c = this.car, P = G.player, B = G.body, on = G.set.chase !== false && this.in > (c.bike ? 0.5 : GET_IN) && !this.out && !P.dead, was = this.out3; this.out3 = clamp(was + (on ? dt : -dt) / 0.45); const k = smooth(0, 1, this.out3), far = this.out3 > 0.12;
     if ((was > 0.12) !== far) G.pipe.reset = true; B.whole(far); if (this.glass3) this.glass3.visible = false; if (!this.out3) { this.ch = null; return; }
     const sp = Math.hypot(c.vx, c.vz), m = G.set.motion ?? 1, nose = c.a, go = c.v > 3 ? Math.atan2(c.vx, c.vz) : nose, mid = nose + clamp(wrap(go - nose), -0.7, 0.7) * 0.55 * smooth(3, 9, sp); let q = this.ch;
-    if (!q) q = this.ch = { yaw: nose, d: 0, y: c.y, ax: 0 }; q.yaw = wrap(q.yaw + wrap(mid - q.yaw) * (1 - Math.exp(-(3.2 + sp * 0.14) * dt))); q.y = damp(q.y, c.y, 9, dt); q.ax = damp(q.ax, clamp(c.ax || 0, -9, 7), 4, dt);
-    const h = c.bike ? 1.15 : c.t.h * 0.78, want = (c.bike ? 3.5 : c.t.l * 0.5 + (c.t.fly ? 4.2 : 3.0)) + q.ax * 0.05 * m + smooth(5, 38, sp) * 0.7, yaw = q.yaw + PI + this.look, pit = clamp(P.pitch, -1, 0.35), cp = Math.cos(pit), fx = -Math.sin(yaw) * cp, fy = Math.sin(pit), fz = -Math.cos(yaw) * cp;
+    if (!q) q = this.ch = { yaw: nose, d: 0, y: c.y, ax: 0 }; q.yaw = wrap(q.yaw + wrap(mid - q.yaw) * (1 - Math.exp(-(2.6 + sp * 0.11) * dt))); q.y = damp(q.y, c.y, 9, dt); q.ax = damp(q.ax, clamp(c.ax || 0, -9, 7), 4, dt);
+    const h = c.bike ? 1.15 : c.t.h * 0.78, want = (c.bike ? 3.5 : c.t.l * 0.5 + (c.t.fly ? 4.2 : 3.0)) + q.ax * 0.11 * m + smooth(5, 38, sp) * 0.7, yaw = q.yaw + PI + this.look, pit = clamp(P.pitch, -1, 0.35), cp = Math.cos(pit), fx = -Math.sin(yaw) * cp, fy = Math.sin(pit), fz = -Math.cos(yaw) * cp;
     const o = { x: c.x, y: q.y + h + 0.35, z: c.z }, hit = G.phys.ray(o, { x: -fx, y: -fy, z: -fz }, want + 0.35, { pass: (b) => b.k === 'lamp' || b.k === 'car' || b.k === 'rail' || b.k === 'trunk' || b.ref?.car }), room = Math.max(1.2, (hit ? hit.t : want + 0.35) - 0.35); q.d = q.d === 0 || room < q.d ? Math.min(room, q.d || room) : damp(q.d, room, 3, dt);
     const T0 = G.time, sk = (G.shake || 0) ** 2 * m, n = (i) => Math.sin(T0 * (31 + i * 7) + i * 2) * Math.sin(T0 * (17 + i * 5) + i), buzz = smooth(22, 40, sp) * 0.006 * m; v1.set(o.x - fx * q.d, Math.max(o.y - fy * q.d, G.traffic.ground(c.x, c.z) + 0.4), o.z - fz * q.d); v1.y += n(1) * (0.12 * sk + buzz); v1.x += n(2) * 0.1 * sk; q2.setFromEuler(e1.set(pit - 0.02 + n(3) * 0.02 * sk, yaw, clamp((c.al || 0) * -0.0016, -0.018, 0.018) * m + n(4) * 0.02 * sk, 'YXZ'));
     v.position.lerp(v1, k); v.quaternion.slerp(q2, k); v.fov = lerp(v.fov, (G.W < G.H ? 74 : 62) + smooth(10, 40, sp) * 10 * m, k); if (far && U.uSelf) U.uSelf.value = q.d + c.t.l * 0.5 + 0.3; if (far && !c.bike) this.windows(c);

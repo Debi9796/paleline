@@ -25,7 +25,7 @@ export class Stage {
   constructor(G) { this.G = G; this.now = null; this.want = 'single'; this.part = -1; this.t = 0; }
   async load() { const G = this.G; G.cast = {}; for (const [k, fem] of [['isa', 1], ['ren', 0]]) { const av = await loadAvatar(k, G.leadTex); await dress(av, QUALITY[G.set.quality]); const h = (G.cast[k] = new Human(G, av, fem)); h.phone = new T.Mesh(phoneGeo(), WM); h.phone.matrixAutoUpdate = h.phone.frustumCulled = false; h.phone.visible = false; h.phone.layers.enable(1); G.scene.add(h.phone); } await this.dress(); }
   // both wear something new each time the menu opens. Only among the clothes does the one you play wear what you chose
-  async dress() { const G = this.G; for (const k in G.cast) await wear(G.cast[k].rig, k === G.sex && this.want === 'dress' ? G.set.wear : ((this.looks ||= {})[k] ||= anyLook())).catch(() => {}); }
+  async dress() { const G = this.G; for (const k in G.cast) G.cast[k].rig.shape(k === G.sex ? G.set.build : 0); for (const k in G.cast) await wear(G.cast[k].rig, k === G.sex && this.want === 'dress' ? G.set.wear : ((this.looks ||= {})[k] ||= anyLook())).catch(() => {}); }
   // the menu opens: remember the hour and the sky of the city, so that play finds them as they were
   begin() { const G = this.G; this.sky ||= { h: G.day.h, w: G.wx.kind }; this.now = null; for (const s of G.arsenal?.list || []) if (s.ray) s.ray.visible = false; /* no rays over weapons behind the menu */ this.looks = null; if (G.cast?.ren) this.dress(); G.fade = 1; }
   end() { const G = this.G, s = this.sky; for (const k in G.cast) G.cast[k].show(false); if (!s) return; this.sky = null; for (const q of G.arsenal?.list || []) if (q.ray && !(q.off > 0)) q.ray.visible = true; const w = G.set.weather; G.wx.set(w === 'auto' ? s.w : w, true); G.day.h = s.h; G.day.apply(); G.skyH = -9; G.pipe.expReset = true; G.fade = 1; }
@@ -45,7 +45,7 @@ export class Stage {
     const near = s.home && NEAR[this.part], k = narrow ? 1.4 : 1; this.eye ||= [...s.eye]; this.to ||= [...s.to]; for (let i = 0; i < 3; i++) { this.eye[i] = s.home ? damp(this.eye[i], (near ? near[0] : s.eye)[i], 5, dt) : s.eye[i]; this.to[i] = s.home ? damp(this.to[i], (near ? near[1] : s.to)[i], 5, dt) : s.to[i]; } const e = this.eye, to = this.to; c.position.set(x + e[0] * k + (Math.abs(e[0]) < 1 ? sway * 0.18 : 0), y + e[1] + Math.sin(this.t * 0.21) * 0.03, z + e[2] * k + (Math.abs(e[0]) < 1 ? 0 : sway * 0.18)); c.lookAt(x + to[0], y + to[1], z + to[2]); if (narrow) c.rotateX(-0.3); else c.rotateY(s.side); c.fov = narrow ? 60 : s.fov; c.updateProjectionMatrix(); c.updateMatrixWorld(true);
     // a lamp for the people, from the side of the camera
     if (!s.home) G.lights.push({ x: x + e[0] * 0.7 + 0.4, y: y + 3.1, z: z + e[2] * 0.7 + 1.2, r: 8, c: [1, 0.86, 0.7], i: LAMP, t: dt + 0.01, T: 0.01 });
-    G.traffic.update(dt); G.body.rig.mesh.visible = false; const L = [G.sex, G.sex === 'isa' ? 'ren' : 'isa'], on = new Set();
+    G.traffic.update(dt); G.traffic.attach(); G.body.rig.mesh.visible = false; const L = [G.sex, G.sex === 'isa' ? 'ren' : 'isa'], on = new Set();
     for (const a of s.cast) {
       const o = G.cast[L[a.who]], w = a.look, female = o.female; on.add(o); o.show(true); o.pos.set(x + a.x, y, z + a.z); o.yaw = o.leg = a.face;
       o.animate(dt, { speed: a.jog || 0, face: a.face, dir: a.face, look: w && _l.set(x + w[0], y + w[1], z + w[2]), phone: a.phone, clasp: s.clasp && this.clasp(s, a, x, y, z), idle: a.ready ? 'crouch' : a.phone ? (female ? 'ftext' : 'phone') : female ? 'fidle' : 'idle' });

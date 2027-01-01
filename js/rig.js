@@ -48,11 +48,18 @@ const _pl = new V(), _ud = new V(), _fd = new V(), _h = new V(), _n = new V(), _
 const basis = (d, n, out) => { const z = _c.crossVectors(d, n).normalize(), y = _b.crossVectors(z, d); return out.setFromRotationMatrix(_m.makeBasis(d, y, z)); };
 const ONE = new V(1, 1, 1);
 const _ft = new V(), _ft2 = new V(), _ft3 = new V();
+const sides = (a, b, c) => ({ 7: 1 + (a - 1) * 0.3, 11: 1 + (a - 1) * 0.3, 8: a, 12: a, 9: b, 13: b, 15: c, 19: c, 16: 1 + (c - 1) * 0.7, 20: 1 + (c - 1) * 0.7 });
+export const BUILD = [null, { 0: 1.24, 1: 1.34, 2: 1.28, 3: 1.17, 4: 1.14, ...sides(1.28, 1.20, 1.27) }, { 0: 0.87, 1: 0.82, 2: 0.83, 3: 0.87, 4: 0.90, ...sides(0.80, 0.84, 0.81) }];
 export class Rig {
   constructor(av) { this.av = av; this.row = freeRows.pop(); if (this.row === undefined) throw new Error('no free character rows'); this.pose = new Pose(); this.wq = Array.from({ length: NB }, () => new Q()); this.wp = Array.from({ length: NB }, () => new V()); this.pos = new V(); this.rot = new Q(); const c = character(av.maps, bones); this.u = c.u; this.mats = [c.a, c.b]; for (const m of this.mats) for (const n of [m, m.depth]) n.uniforms.uRow = { value: this.row }; this.u.uRow = null; this.mesh = new T.Mesh(av.arms ? av.bare : av.g, this.mats); this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.layers.set(0); this.mesh.layers.enable(1); this.mesh.userData.casc = 1; this.bd = av.bind.map((p) => new V(...p)); const bd = this.bd; this.arms = null; this.kids = []; for (let i = 0; i < NB; i++) this.kids[i] = []; for (let i = 1; i < NB; i++) { let a = av.parents[i]; while (a >= 0) { this.kids[a].push(i); a = av.parents[a]; } }
     this.ik = {}; for (const [s, u, f, h, k] of [['L', 8, 9, 10, 23], ['R', 12, 13, 14, 38]]) { const ud = bd[f].clone().sub(bd[u]).normalize(), fd = bd[h].clone().sub(bd[f]).normalize(), n = new V().crossVectors(ud, fd).normalize(), hd = bd[k + 6].clone().sub(bd[h]).normalize(), kn = bd[k + 12].clone().sub(bd[k + 3]).normalize(); const curl = bd[k + 5].clone().sub(bd[k + 3]); curl.addScaledVector(hd, -curl.dot(hd)); curl.addScaledVector(kn, -curl.dot(kn)).normalize(); // out of the palm, where a held thing sits
       this.ik[s] = { u, f, h, k, lu: bd[f].distanceTo(bd[u]), lf: bd[h].distanceTo(bd[f]), bu: basis(ud, n, new Q()).invert(), bf: basis(fd, n, new Q()).invert(), bh: basis(hd, kn, new Q()).invert(), grip: bd[k + 6].clone().sub(bd[h]).multiplyScalar(0.86).addScaledVector(curl, 0.026) }; }
     if (av.arms) { this.arms = new RunnerArms(this, av.arms); this.mesh.add(this.arms.mesh); } }
+  // the build: 0 athletic, as modelled, 1 heavier, 2 slimmer. Every bone makes what hangs on it thicker or thinner across its own length, and no longer or shorter
+  shape(k) {
+    this.build = k; const W = BUILD[k]; if (!W) { this.S = null; return; } const d = new V(), bd = this.bd, next = { 0: 1, 1: 2, 2: 3, 3: 4, 4: 5, 7: 8, 11: 12, 8: 9, 9: 10, 12: 13, 13: 14, 15: 16, 16: 17, 19: 20, 20: 21 };
+    this.S = Array.from({ length: NB }, (_, i) => { const t = W[i]; if (!t) return null; d.copy(bd[next[i]]).sub(bd[i]).normalize(); const q = 1 - t, { x, y, z } = d; return [t + q * x * x, q * x * y, q * x * z, q * x * y, t + q * y * y, q * y * z, q * x * z, q * y * z, t + q * z * z]; });
+  }
   // everything that casts this body's shadow
   get casters() { return this.arms ? [this.mesh, this.arms.mesh] : [this.mesh]; }
   uni(k, v) { for (const m of this.mats) m.uniforms[k].value = v; }
@@ -105,7 +112,7 @@ export class Rig {
   // shortcut: they cast no shadow; to give them one, put them in world.casters as well as on layer 1
   carry(list) { for (const m of this.gear || []) this.mesh.remove(m); this.gear = list.map(([bone, g]) => { const m = new T.Mesh(g, WM); m.bone = bone; m.matrixAutoUpdate = m.frustumCulled = false; m.visible = this.whole !== false; this.mesh.add(m); return m; }); this.hang(); }
   hang() { for (const m of this.gear || []) { m.matrix.compose(this.wp[m.bone], this.wq[m.bone], ONE); m.matrixWorld.copy(m.matrix); } }
-  upload() { this.hang(); const d = bones.image.data, o0 = this.row * NB * 12; for (let i = 0; i < NB; i++) { const e = _m2.makeRotationFromQuaternion(this.wq[i]).elements, b = this.bd[i], p = this.wp[i], o = o0 + i * 12; d[o] = e[0]; d[o + 1] = e[4]; d[o + 2] = e[8]; d[o + 3] = p.x - (e[0] * b.x + e[4] * b.y + e[8] * b.z); d[o + 4] = e[1]; d[o + 5] = e[5]; d[o + 6] = e[9]; d[o + 7] = p.y - (e[1] * b.x + e[5] * b.y + e[9] * b.z); d[o + 8] = e[2]; d[o + 9] = e[6]; d[o + 10] = e[10]; d[o + 11] = p.z - (e[2] * b.x + e[6] * b.y + e[10] * b.z); } bones.needsUpdate = true; }
+  upload() { this.hang(); const d = bones.image.data, o0 = this.row * NB * 12; for (let i = 0; i < NB; i++) { const e = _m2.makeRotationFromQuaternion(this.wq[i]).elements; const S = this.S?.[i]; if (S) { const o = e.slice(0, 11); for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) e[c * 4 + r] = o[r] * S[c * 3] + o[4 + r] * S[c * 3 + 1] + o[8 + r] * S[c * 3 + 2]; } const b = this.bd[i], p = this.wp[i], o = o0 + i * 12; d[o] = e[0]; d[o + 1] = e[4]; d[o + 2] = e[8]; d[o + 3] = p.x - (e[0] * b.x + e[4] * b.y + e[8] * b.z); d[o + 4] = e[1]; d[o + 5] = e[5]; d[o + 6] = e[9]; d[o + 7] = p.y - (e[1] * b.x + e[5] * b.y + e[9] * b.z); d[o + 8] = e[2]; d[o + 9] = e[6]; d[o + 10] = e[10]; d[o + 11] = p.z - (e[2] * b.x + e[6] * b.y + e[10] * b.z); } bones.needsUpdate = true; }
 }
 // open hand with the fingers nearly straight, for walls and ledges
 export const FLAT = new Pose();

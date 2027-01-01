@@ -48,6 +48,9 @@ export const OUTLINE = {
   pod: [[-2.1, 0.34, 0.72, 0, 0.90], [-1.95, 0.26, 0.84, 0, 0.97], [-1.35, 0.2, 0.90, 1.18, 1], [-0.5, 0.19, 0.89, 1.40, 1], [0.5, 0.19, 0.87, 1.38, 1], [1.25, 0.2, 0.83, 1.05, 1], [1.75, 0.24, 0.77, 0, 0.97], [2.1, 0.32, 0.62, 0, 0.86]],
   coupe: [[-2.4, 0.36, 0.74, 0, 0.88], [-2.2, 0.28, 0.82, 0, 0.96], [-1.3, 0.18, 0.86, 1.02, 1], [-0.45, 0.17, 0.84, 1.26, 1], [0.3, 0.17, 0.82, 1.22, 1], [1.15, 0.18, 0.76, 0.86, 1], [1.9, 0.22, 0.70, 0, 0.97], [2.4, 0.30, 0.55, 0, 0.84]],
   taxi: [[-2.2, 0.34, 0.80, 0, 0.90], [-2.05, 0.26, 0.92, 0, 0.97], [-1.55, 0.2, 0.98, 1.30, 1], [-0.75, 0.19, 0.97, 1.57, 1], [0.35, 0.19, 0.95, 1.55, 1], [1.2, 0.2, 0.90, 1.18, 1], [1.75, 0.24, 0.84, 0, 0.97], [2.2, 0.32, 0.68, 0, 0.86]] };
+// The windscreens stand steeper than the outlines above were drawn: the edge of the roof comes forward, the foot of the glass goes back
+export const STAND = { hawk: [0.26, 0.24], coupe: [0.34, 0.28], shuttle: [0.34, 0.26] }, UPRIGHT = [0.38, 0.30];
+for (const k in OUTLINE) { const st = OUTLINE[k], i = st.findLastIndex((r) => r[3] > 0), [f, b] = STAND[k] || UPRIGHT, R = st[i - 1], F = st[i + 1]; R[0] += f; F[0] -= b; st[i][0] = (R[0] + F[0]) / 2; st[i][3] = (R[3] + F[2]) / 2 + 0.03; }
 export const TUM = { pod: 0.8, coupe: 0.78, taxi: 0.84, hawk: 0.74, muscle: 0.80, rally: 0.84, crest: 0.84, shuttle: 0.90 };
 // ---- how vehicles are built. d: 2 close up, 1 close up on weak machines and phones, 0 far away. The outline is the same in all three, so nobody sees the change
 const PLAS = [0.020, 0.022, 0.026], MID = lin([0.42, 0.46, 0.51]), sq = (v) => v * v, bell = (v) => Math.exp(-v * v);
@@ -60,6 +63,7 @@ export const SHAPE = {
   shuttle: { nose: 0.74, tail: 0.98, lw: 0.88, arch: 0.07, fr: 0.34, ba: -2.28, doors: [-0.42, 0.75, -1.42], belt: 0.96, lamp: 'claw', clad: true },
   pod: { nose: 0.56, tail: 0.70, lw: 0.87, arch: 0.042, fr: 0.27, ba: -0.95, doors: [-0.37, 0.75, -0.91], belt: 0.955 }, coupe: { nose: 0.50, tail: 0.70, lw: 0.86, arch: 0.034, fr: 0.07, ba: -0.72, doors: [-0.52, 0.75], belt: 0.955 }, taxi: { nose: 0.60, tail: 0.76, lw: 0.87, arch: 0.04, fr: 0.24, ba: -1.05, doors: [-0.42, 0.75, -1.0], belt: 0.955 },
   van: { nose: 0.60, tail: 0.98, lw: 0.86, arch: 0.05, fr: 1.32, ba: -9, doors: [0.42, 1.31], belt: 0.985, box: true } };
+for (const k in OUTLINE) SHAPE[k].fr += (STAND[k] || UPRIGHT)[0];
 for (const k in FLY) { const b = FLY[k]; TYPES[k] = { ...TYPES[b], fly: true }; OUTLINE[k] = OUTLINE[b]; TUM[k] = TUM[b]; SHAPE[k] = SHAPE[b]; SEAT[k] = SEAT[b]; VOICE[k] = 'taxi'; }
 const VAN = [[-2.75, 0.32, 1.06, 2.10, 1], [-2.6, 0.26, 1.08, 2.13, 1], [0.6, 0.24, 1.08, 2.12, 1], [1.5, 0.24, 1.05, 1.92, 1], [2.3, 0.26, 0.98, 1.12, 0.985], [2.75, 0.34, 0.8, 0, 0.93]];
 // one value of the outline at any z, as a soft curve through the stations
@@ -234,7 +238,7 @@ function wheelGeo(d) {
 }
 const HUES = { hawk: [6, 0, 4], muscle: [3, 6, 0], rally: [5, 0, 5], crest: [7, 1, 0], shuttle: [1, 6, 2], dart: [4, 4, 4], gale: [5, 5, 5], nomad: [3, 3, 3] };
 export const laneYaw = (L) => (L.ax ? (L.d * PI) / 2 : L.d > 0 ? 0 : PI);
-const _q = new T.Quaternion(), _half = new T.Quaternion(0, 1, 0, 0), _p = new T.Vector3(), _s = new T.Vector3();
+const _q = new T.Quaternion(), _half = new T.Quaternion(0, 1, 0, 0), _p = new T.Vector3(), _s = new T.Vector3(), _e = new T.Euler();
 const NEARBY = 14; // how far from a junction a car starts to watch the crossing street
 export class Traffic {
   constructor(G, n) {
@@ -387,10 +391,17 @@ export class Traffic {
     for (const l of [this.cars, this.parked, this.friends ||= []]) for (const c of l) {
       const d = Math.hypot(c.x - px, c.z - pz, py), f = d < this.close ? 1 : 0, m = ms[c.key]?.[f]; if (l === this.parked && d > rest) continue; if (c.bike) { this.fleet?.put(c, d); continue; }
       const wk = c.wk; if (!c.inside && !c.shut && !wk) { this.M.makeRotationY(c.a).setPosition(c.x, c.y, c.z); if (m.count < m.instanceMatrix.count) m.setMatrixAt(m.count++, this.M); if (f) this.inside(c); } else if (wk && f && !c.dead) { this.M.makeRotationY(c.a).setPosition(c.x, c.y, c.z); const q = this.cabs[c.ty]?.[0]; if (q && q.count < q.instanceMatrix.count) q.setMatrixAt(q.count++, this.M); this.driver(c); } else if (c.inside && l === this.friends) { /* you sit beside them */ this.M.makeRotationY(c.a).setPosition(c.x, c.y, c.z); this.driver(c); } if (d > far) continue;
-      const t = c.t, S = Math.sin(c.a), K = Math.cos(c.a); for (let i = 0; i < (t.fly ? 0 : t.wz.length); i++) for (const s of [1, -1]) { if (wk?.wh?.[i * 2 + (s > 0 ? 0 : 1)]) continue; const u = t.wz[i], x = c.x + K * s * (t.tr / 2 + 0.004) + S * u, z = c.z - S * s * (t.tr / 2 + 0.004) + K * u; this.wheel(W[f].instanceMatrix.array, w[f]++, x, (c.wy ? c.wy[i * 2 + (s > 0 ? 0 : 1)] : c.y) + t.wr, z, c.a + (i === t.wz.length - 1 ? c.steer : 0) + (s > 0 ? 0 : PI), c.spin * s, t.wr); }
+      const t = c.t, S = Math.sin(c.a), K = Math.cos(c.a); if (c === this.G.drive?.car) { this.own = f; continue; } /* attach() */ for (let i = 0; i < (t.fly ? 0 : t.wz.length); i++) for (const s of [1, -1]) { if (wk?.wh?.[i * 2 + (s > 0 ? 0 : 1)]) continue; const u = t.wz[i], x = c.x + K * s * (t.tr / 2 + 0.004) + S * u, z = c.z - S * s * (t.tr / 2 + 0.004) + K * u; this.wheel(W[f].instanceMatrix.array, w[f]++, x, (c.wy ? c.wy[i * 2 + (s > 0 ? 0 : 1)] : c.y) + t.wr, z, c.a + (i === t.wz.length - 1 ? c.steer : 0) + (s > 0 ? 0 : PI), c.spin * s, t.wr); }
     }
-    this.jets?.update(); this.wreck.wheels((b, low) => { if (w[1] >= W[1].instanceMatrix.count) return; const q = _q.copy(b.q); if (b.sd < 0) q.multiply(_half); this.M.compose(_p.set(0.1225, 0, 0).applyQuaternion(q).add(b.p), q, _s.set(0.245, b.r, b.r)); this.M.elements[13] += low; W[1].setMatrixAt(w[1]++, this.M); }, false);
+    this.wreck.wheels((b, low) => { if (w[1] >= W[1].instanceMatrix.count) return; const q = _q.copy(b.q); if (b.sd < 0) q.multiply(_half); this.M.compose(_p.set(0.1225, 0, 0).applyQuaternion(q).add(b.p), q, _s.set(0.245, b.r, b.r)); this.M.elements[13] += low; W[1].setMatrixAt(w[1]++, this.M); }, false);
     this.fleet?.end(); for (const m of see) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; } for (const i of [0, 1]) { W[i].count = Math.min(w[i], W[i].instanceMatrix.count); W[i].visible = w[i] > 0; W[i].instanceMatrix.needsUpdate = true; for (const k in ms) { const m = ms[k][i]; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; } }
+  }
+  // Once the car you are in has moved for this frame: its wheels go where its body went, each in its own arch, up and down by no more than the springs give, and the fans of the flying ones the same
+  attach() {
+    const D = this.G.drive, c = D?.car; this.jets?.update(); if (!c || c.bike || c.t.fly || !D.mat) return; const t = c.t, W = this.wheels[this.own ?? 1]; if (!W) return;
+    for (let i = 0; i < t.wz.length; i++) for (const s of [1, -1]) { const j = i * 2 + (s > 0 ? 0 : 1); if (c.wk?.wh?.[j] || W.count >= W.instanceMatrix.count) continue; _p.set(s * (t.tr / 2 + 0.004), 0, t.wz[i]); const e = D.mat.elements, y = e[1] * _p.x + e[9] * _p.z + e[13]; _p.y = t.wr + clamp((c.wy?.[j] ?? y) - y, -0.06, 0.07);
+      _q.setFromEuler(_e.set(c.spin * s, (i === t.wz.length - 1 ? c.steer : 0) + (s > 0 ? 0 : PI), 0, 'YXZ')); W.setMatrixAt(W.count++, this.M.compose(_p, _q, _s.set(0.245, t.wr, t.wr)).premultiply(D.mat)); }
+    W.visible = W.count > 0; W.instanceMatrix.needsUpdate = true;
   }
   // what is behind the windows of a car whose place is in this.M. Nobody sits in the ones at the kerb
   inside(c) { for (const m of this.cabs[c.ty] || []) if (m.count < m.instanceMatrix.count) m.setMatrixAt(m.count++, this.M); this.driver(c); }

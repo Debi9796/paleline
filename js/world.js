@@ -52,7 +52,7 @@ export class World {
   }
   slabAt(x, z) { const w = this.low ? 3 : 2, n = this.low ? 3 : 5, f = (v) => clamp(Math.floor((v + HALF) / PITCH / w), 0, n - 1); return this.slabs[f(x) + n * f(z)]; }
   block(bl) {
-    const c = this.city, rowsA = [], rowsB = [], rowsC = [], rowsD = []; const g = this.pots[0].reset(), d = this.low ? g : this.pots[1].reset(), slab = this.slabAt(bl.ox + 32, bl.oz + 32), big = slab, K = new Kit(this.lite ? 1024 : 2048); g.kit = d.kit = slab.kit = K; g.twin = !this.lite; const own = bl.walled || bl.bustee; if (!own) { this.signs(bl, big); street(this, bl, big, g); } let bx = new T.Box3(); const V = new T.Vector3();
+    const c = this.city, rowsA = [], rowsB = [], rowsC = [], rowsD = []; const g = this.pots[0].reset(), d = this.low ? g : this.pots[1].reset(), slab = this.slabAt(bl.ox + 32, bl.oz + 32), big = slab, K = new Kit(this.lite ? 1024 : 2048); g.kit = d.kit = slab.kit = K; g.twin = !this.lite; const own = bl.walled || bl.bustee; for (const s of bl.secs) s.out = null; /* phys.jut() */ if (!own) { this.signs(bl, big); street(this, bl, big, g); } let bx = new T.Box3(); const V = new T.Vector3();
     for (const s of bl.secs) { const col = lin(s.col); s.strip = []; bx.expandByPoint(V.set(s.x0, s.y0, s.z0)); bx.expandByPoint(V.set(s.x1, s.y1, s.z1));
       for (let f = 0; f < s.n; f++) { for (let sd = 0; sd < 4; sd++) { s.strip.push(rowsA.length / 4); const r = this.row(s, f, sd); rowsA.push(...r[0]); rowsB.push(...r[1]); rowsC.push(...r[2]); rowsD.push(...r[3]); } }
       // roof, kept out from under the towers that stand on it

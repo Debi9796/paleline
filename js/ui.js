@@ -48,6 +48,14 @@ const GAMEPAD = [
 ];
 const LISTS = { key: ['Keyboard', KEYBOARD], pad: ['Gamepad', GAMEPAD], touch: ['Touch', TOUCH] };
 const pct = (v) => Math.round(v * 100) + '%';
+const BUILDS = ['Athletic', 'Heavier', 'Slimmer'], EYES = { normal: 'Normal', protan: 'Red-blind (protanopia)', deutan: 'Green-blind (deuteranopia)', tritan: 'Blue-blind (tritanopia)', mono: 'No colour (more contrast)' };
+// What a colour-blind eye would miss of a colour goes into the parts it does see. SIM: how that eye sees red, green and blue (Machado, Oliveira and Fernandes, 2009), PUT: where the lost part goes
+const SIM = { protan: [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998], deutan: [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881], tritan: [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.3039] }, PUT = { protan: [0, 0, 0, 0.7, 1, 0, 0.7, 0, 1], deutan: [0, 0, 0, 0.7, 1, 0, 0.7, 0, 1], tritan: [1, 0, 0.7, 0, 1, 0.7, 0, 0, 0] };
+export const daltonize = (k) => (k === 'mono' ? [0.36, 1.0, 0.14, 0.36, 1.0, 0.14, 0.36, 1.0, 0.14] : SIM[k] && [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => (r === c ? 1 : 0) + [0, 1, 2].reduce((s, i) => s + PUT[k][r * 3 + i] * ((i === c ? 1 : 0) - SIM[k][i * 3 + c]), 0))));
+export function eyes(k) {
+  const m = daltonize(k), h = document.documentElement; h.classList.toggle('eyes', !!m); if (!m) return; let s = document.getElementById('eyes-svg'); if (!s) { document.body.insertAdjacentHTML('beforeend', '<svg id="eyes-svg" width="0" height="0" aria-hidden="true" style="position:absolute"><filter id="eyes" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix type="matrix"/></filter></svg>'); s = document.getElementById('eyes-svg'); }
+  const o = k === 'mono' ? -0.22 : 0; s.querySelector('feColorMatrix').setAttribute('values', [0, 1, 2].map((r) => `${m.slice(r * 3, r * 3 + 3).map((v) => v.toFixed(4)).join(' ')} 0 ${o}`).join(' ') + ' 0 0 0 1 0');
+}
 const SHOW = { sens: (v) => (+v).toFixed(2), fov: (v) => v + '°', motion: pct, bob: pct, blur: pct, vol: pct, music: pct };
 const LEVELS = { base: 'Simple', phone: 'Phone', low: 'Balanced', medium: 'Medium', high: 'High', ultra: 'Ultra' }, WEATHER = { auto: 'Changing', clear: 'Clear', fog: 'Fog', rain: 'Rain', storm: 'Storm', snow: 'Snow' }, HOUR = { auto: 'As it comes', dawn: 'Dawn', day: 'Day', dusk: 'Dusk', night: 'Night' };
 const time = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -77,6 +85,7 @@ export class UI {
       if (d > 0 ? m.scrollTop <= 0 : m.scrollTop + m.clientHeight >= m.scrollHeight - 1) e.preventDefault();
     }, { passive: false });
     addEventListener('touchend', () => this.sound(), { capture: true, passive: true });
+    eyes(SET.eyes);
     document.addEventListener('fullscreenchange', () => { const b = this.el.querySelector('[data-a="full"]'); if (b) b.textContent = this.fullName(); });
   }
   get open() { return !this.el.hidden; }
@@ -104,7 +113,7 @@ export class UI {
   }
   // the runner, then one line for each part of the body: a step back or on through the things for it
   clothes() {
-    const now = lookOf(SET.wear), who = (id, n) => `<button data-a="${id}" aria-pressed="${this.G.sex === id}">${n}</button>`; return `<h2 tabindex="-1">Clothes</h2><div class="who tabs" role="group" aria-label="Runner">${who('isa', 'Isa')}${who('ren', 'Ren')}</div><div class="parts">${PARTS.map(([part, ...list], i) => `<div role="group" aria-label="${part}"><span>${part}</span><button data-a="w:${i}-" aria-label="${part}: the one before">‹</button><b aria-live="polite">${list[now[i]]}</b><button data-a="w:${i}+" aria-label="${part}: the next one">›</button></div>`).join('')}</div>${BACK}`;
+    const now = lookOf(SET.wear), who = (id, n) => `<button data-a="${id}" aria-pressed="${this.G.sex === id}">${n}</button>`; return `<h2 tabindex="-1">Clothes</h2><div class="who tabs" role="group" aria-label="Runner">${who('isa', 'Isa')}${who('ren', 'Ren')}</div><div class="who tabs" role="group" aria-label="Build">${BUILDS.map((n, i) => `<button data-a="bd:${i}" aria-pressed="${(SET.build || 0) === i}">${n}</button>`).join('')}</div><div class="parts">${PARTS.map(([part, ...list], i) => `<div role="group" aria-label="${part}"><span>${part}</span><button data-a="w:${i}-" aria-label="${part}: the one before">‹</button><b aria-live="polite">${list[now[i]]}</b><button data-a="w:${i}+" aria-label="${part}: the next one">›</button></div>`).join('')}</div>${BACK}`;
   }
   async wear(a) { const i = +a[0], w = [...lookOf(SET.wear)]; w[i] = (+w[i] + (a[1] === '+' ? 1 : 5)) % 6; this.G.stage.part = i; const go = this.G.dressUp(w.join('')); if (this.view === 'clothes') this.show('clothes', 'w:' + a); if (await go === false) this.note('These clothes could not be loaded. Check the connection and try again.'); }
   missions() {
@@ -154,7 +163,7 @@ export class UI {
     const check = (k, n) => `<label class="row"><span>${n}</span><input type="checkbox" data-s="${k}" ${SET[k] ? 'checked' : ''}></label>`;
     const pick = (k, n, L, on) => `<label class="row"><span>${n}</span><select data-s="${k}">${Object.entries(L).map(([v, s]) => `<option ${v === on ? 'selected' : ''} value="${v}">${s}</option>`).join('')}</select></label>`;
     const own = this.G.best, L = own ? { auto: `Automatic: ${LEVELS[this.G.auto?.() ?? own]}`, ...LEVELS } : LEVELS;
-    return `<h2 tabindex="-1">Settings</h2>${pick('quality', 'Graphics', L, own && SET.by === 'auto' ? 'auto' : SET.quality)}<p class="note tight">Balanced suits graphics built into the processor. Medium and above need a separate graphics card.</p>${check('auto', 'Lower resolution to stay smooth')}${pick('weather', 'Weather', WEATHER, SET.weather)}${pick('hour', 'Time of day', HOUR, SET.hour)}<p class="note tight">For free running. The clock goes on from there, and missions set their own time.</p>${range('bob', 'Head bob', 0, 1, 0.05)}<p class="note tight">Lower head bob is easier on the stomach.</p>${range('motion', 'Camera motion', 0, 1, 0.05)}<p class="note tight">At zero it also turns off the tumble when you roll.</p>${range('sens', 'Look speed', 0.2, 3, 0.05)}${check('inv', 'Invert vertical look')}${range('fov', 'Field of view', 75, 115, 1)}${range('blur', 'Motion blur', 0, 1.5, 0.05)}${range('vol', 'Volume', 0, 1, 0.05)}${range('music', 'Music', 0, 1, 0.05)}<button class="lnk" data-a="keys">Change the keys</button><br>${pick('hook', 'Arm with the grappling hook', { L: 'Left', R: 'Right' }, SET.hook)}${check('chase', 'Drive with the camera behind the vehicle')}${check('fps', 'Show frame rate')}${this.G.gpu ? `<p class="note">Drawn by ${this.G.gpu}.${this.G.gpuTip ? ' ' + this.G.gpuTip : ''}</p>` : ''}${this.G.race.online ? '' : '<p class="note">For testing: look at the city from above and change how fast, how high and how hard everything is. Key F2.</p><button class="lnk studio" data-a="studio">Dev studio</button><br>'}${BACK}`;
+    return `<h2 tabindex="-1">Settings</h2>${pick('quality', 'Graphics', L, own && SET.by === 'auto' ? 'auto' : SET.quality)}<p class="note tight">Balanced suits graphics built into the processor. Medium and above need a separate graphics card.</p>${check('auto', 'Lower resolution to stay smooth')}${pick('eyes', 'Colour vision', EYES, SET.eyes || 'normal')}<p class="note tight">For colour blindness: moves colours that look alike apart, in the game, on the map and in the menus.</p>${pick('weather', 'Weather', WEATHER, SET.weather)}${pick('hour', 'Time of day', HOUR, SET.hour)}<p class="note tight">For free running. The clock goes on from there, and missions set their own time.</p>${range('bob', 'Head bob', 0, 1, 0.05)}<p class="note tight">Lower head bob is easier on the stomach.</p>${range('motion', 'Camera motion', 0, 1, 0.05)}<p class="note tight">At zero it also turns off the tumble when you roll.</p>${range('sens', 'Look speed', 0.2, 3, 0.05)}${check('inv', 'Invert vertical look')}${range('fov', 'Field of view', 75, 115, 1)}${range('blur', 'Motion blur', 0, 1.5, 0.05)}${range('vol', 'Volume', 0, 1, 0.05)}${range('music', 'Music', 0, 1, 0.05)}<button class="lnk" data-a="keys">Change the keys</button><br>${pick('hook', 'Arm with the grappling hook', { L: 'Left', R: 'Right' }, SET.hook)}${check('chase', 'Drive with the camera behind the vehicle')}${check('fps', 'Show frame rate')}${this.G.gpu ? `<p class="note">Drawn by ${this.G.gpu}.${this.G.gpuTip ? ' ' + this.G.gpuTip : ''}</p>` : ''}${this.G.race.online ? '' : '<p class="note">For testing: look at the city from above and change how fast, how high and how hard everything is. Key F2.</p><button class="lnk studio" data-a="studio">Dev studio</button><br>'}${BACK}`;
   }
 
   // ---- in and out of the game
@@ -219,7 +228,7 @@ export class UI {
     else if (a === 'exit') { G.paused = false; G.mode === 'play' ? G.toMenu() : G.race.leave(); this.show('main'); }
     else if (a === 'recall') G.race.recall();
     else if (a.startsWith('ff:')) { G.race.fire(a === 'ff:1'); this.show(this.view, a); } else if (a.startsWith('rq:')) { G.race.pick.q = +a.slice(3); this.show('room', a); }
-    else if (a.startsWith('w:')) this.wear(a.slice(2)); else if (a.startsWith('rc:')) { G.race.pick.c = +a.slice(3); this.show('room', a); } else if (a.startsWith('rm:')) { G.race.pick.m = a.slice(3); this.show('room', a); }
+    else if (a.startsWith('w:')) this.wear(a.slice(2)); else if (a.startsWith('bd:')) { G.pickBuild(+a.slice(3)); this.show('clothes', a); } else if (a.startsWith('rc:')) { G.race.pick.c = +a.slice(3); this.show('room', a); } else if (a.startsWith('rm:')) { G.race.pick.m = a.slice(3); this.show('room', a); }
     else if (a === 'restart') { if (G.missions.cur) G.mission(G.missions.cur.id); this.play(); }
     else if (a === 'quit') { G.paused = false; G.toMenu(); this.view = 'main'; this.show('main'); }
     else if (a === 'back') this.show('main');
@@ -236,7 +245,7 @@ export class UI {
     const v = t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value, o = t.parentElement.querySelector('output');
     if (k === 'quality') { SET.by = v === 'auto' ? 'auto' : 'you'; const q = v === 'auto' ? G.auto?.() ?? G.best : v; if (q !== SET.quality || q !== G.pipe.qn) G.pick ? G.pick(q) : G.setQuality(q); SET.quality = q; G.save(); return; }
     SET[k] = v; if (o) o.textContent = SHOW[k](v);
-    if (k === 'hook') G.hook.wear();
+    if (k === 'hook') G.hook.wear(); if (k === 'eyes') eyes(v);
     if (k === 'weather') this.weather(); if (k === 'hour') G.setHour?.();
     if (k === 'sens' || k === 'inv') G.input[k] = v;
     if (k === 'vol') { G.audio.vol = v; G.audio.mute(false); }
