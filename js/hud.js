@@ -111,7 +111,7 @@ export class Hud {
     const L = (this.L = this.layout(k)), P = G.player; L.car = P.state === 'drive' ? G.drive?.car || { v: 0 } : null; L.flying = P.state === 'suit' || P.state === 'chute' || (P.state === 'air' && P.peak - P.p.y > 6);
     if (G.cam.position.y < SEA && P.state === 'swim') { c.fillStyle = 'rgba(8,46,62,.72)'; c.fillRect(0, 0, W, H); }
     if (this.off) { this.barks = []; this.corner(c, W, k, L, true); return; }
-    this.rush(c, W, H, k); this.dusk(c, W, H, k); L.hint = this.hint(L, dt, k); this.marker(c, W, H, k, L); if (!P.dead) { this.drawBarks(c, dt, k); this.cross(c, W, H, k, dt); } G.race.draw(this, c, W, H, k, L);
+    this.rush(c, W, H, k); this.dusk(c, W, H, k); L.hint = this.hint(L, dt, k); this.marker(c, W, H, k, L); if (!P.dead) { this.drawBarks(c, dt, k); this.cross(c, W, H, k, dt); } G.race.draw(this, c, W, H, k, L); G.derby.draw(this, c, W, H, k, L);
     this.power(c, k, L, dt); this.mini(c, H, k, L, dt);
     // on a phone the words in the middle come first, because they decide what else there is room for
     if (L.touch) { this.mid(c, W, H, k, L, dt); this.top(c, W, k, L); const y = this.corner(c, W, k, L); if (L.car) this.dash(W, H, k, L, y); else if (L.flying) this.fly(W, H, k, L, y); else { this.ammo(W, H, k, L, y); this.pace(W, H, k, L, y); } this.tell(L, k); return; }

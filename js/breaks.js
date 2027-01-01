@@ -10,6 +10,7 @@ const V = T.Vector3, UP = new V(0, 1, 0), PI = Math.PI;
 // what is left of the car's speed afterwards, and how fast it has to be going, m/s
 export const BREAK = { lamp: [0.86, 6], kiosk: [0.84, 5], booth: [0.86, 4], news: [0.95, 2.5], planter: [0.90, 4.5], seat: [0.93, 3] };
 const turnOf = (b) => (b.k !== 'lamp' ? (b.k === 'news' || b.k === 'seat' ? (b.x1 - b.x0 < b.z1 - b.z0 ? PI / 2 : 0) : 0) : b.diag ? (b.sd > 0 ? 0 : PI) : b.ax ? (b.sd < 0 ? 0 : PI) : b.sd < 0 ? PI / 2 : -PI / 2);
+const lampOf = (b) => b.k === 'lamp';
 const SHAPES = { planter: 4, kiosk: 5 }; // how many different ones of a kind
 export class Breaks {
   constructor(W) { this.W = W; this.list = []; this.down = []; }
@@ -35,7 +36,8 @@ export class Breaks {
   }
   update(dt, P) {
     const M = (this.M ||= new T.Matrix4()), one = new V(1, 1, 1); for (let i = this.down.length - 1; i >= 0; i--) { const o = this.down[i]; o.t += dt;
-      if (o.t > 20 && Math.hypot(o.x - P.x, o.z - P.z) > 170) { o.b.dead = false; if (o.ly !== undefined) { LAMPS[o.light + 1] = o.ly; o.ly = undefined; } o.m.setMatrixAt(o.i, M.makeRotationY(o.a).setPosition(o.x, o.y, o.z)); o.m.instanceMatrix.needsUpdate = true; this.down.splice(i, 1); continue; }
+      if (o.t > 20 && Math.hypot(o.x - P.x, o.z - P.z) > 170) { o.b.dead = false; if (o.ly !== undefined) { LAMPS[o.light + 1] = o.ly; o.ly = undefined; } this.W.G.jolt.drop(o.j); o.j = null; o.m.setMatrixAt(o.i, M.makeRotationY(o.a).setPosition(o.x, o.y, o.z)); o.m.instanceMatrix.needsUpdate = true; this.down.splice(i, 1); continue; }
+      const J = this.W.G.jolt; if (J.ok) { const b = o.b, hy = o.h / 2; if (!o.j) { const s = lampOf(b) ? [0.09, 0.09] : [(b.x1 - b.x0) / 2, (b.z1 - b.z0) / 2], t = Math.abs(Math.sin(o.a)) > 0.7; o.j = J.add({ x: o.p.x, y: o.p.y + hy + 0.05, z: o.p.z }, o.q, { x: s[t ? 1 : 0], y: hy, z: s[t ? 0 : 1] }, o.v, { x: o.ax.x * o.w, y: 0, z: o.ax.z * o.w }, lampOf(b) ? 70 : 40); } if (!o.j.on && o.t > 0.2) continue; o.q.copy(o.j.q); o.p.set(0, -hy, 0).applyQuaternion(o.q).add(o.j.p); o.m.setMatrixAt(o.i, M.compose(o.p, o.q, one)); o.m.instanceMatrix.needsUpdate = true; continue; }
       if (o.done) continue; const flat = PI / 2, lamp = o.b.k === 'lamp'; o.v.y -= 9.8 * dt; o.p.addScaledVector(o.v, dt);
       // it turns about its foot: a pole hit low falls back over the car, anything else rolls on ahead
       o.th += o.w * dt; const s = Math.abs(Math.sin(o.th)), c = Math.cos(o.th), low = -Math.min(0, c * o.h) + s * o.r; if (o.p.y < low) { o.p.y = low; if (o.v.y < 0) o.v.y *= -0.22; const f = Math.exp(-3.4 * dt); o.v.x *= f; o.v.z *= f; const n = lamp ? -flat : Math.max(1, Math.round(o.th / flat)) * flat; o.w += ((n - o.th) * 60 - o.w * 5) * dt; if (Math.abs(n - o.th) < 0.03 && Math.abs(o.w) < 0.3 && Math.hypot(o.v.x, o.v.z) < 0.15) { o.th = n; o.done = true; } }

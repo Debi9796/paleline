@@ -8,7 +8,7 @@ const inName = () => { try { const o = JSON.parse(globalThis.name || '{}'); retu
 // a full storage can still be read but no longer written, so what stands in the name is the newer answer. It goes as soon as the storage takes the key again
 const keep = { get(k) { const n = inName()[k]; if (n !== undefined) return n; try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); if (inName()[k] !== undefined) toName(k, null); } catch { toName(k, v); } } };
 // a note that a start is under way. If it is still there next time, this device could not finish it
-const NOTE = 'paleline.start', FINE = 'paleline.fine', AT = 'paleline.at', NO = 'paleline.no', AGAIN = 'paleline.again', SLOW = 'paleline.slow', FAST = 'paleline.fast', LONG = 'paleline.long', CARD = 'paleline.card', MEND = 'paleline.mend', REFUSED = 'paleline.refused', BUILD = '1 January, fourth'; let starting = false, stepAt = performance.now();
+const NOTE = 'paleline.start', FINE = 'paleline.fine', AT = 'paleline.at', NO = 'paleline.no', AGAIN = 'paleline.again', SLOW = 'paleline.slow', FAST = 'paleline.fast', LONG = 'paleline.long', CARD = 'paleline.card', MEND = 'paleline.mend', REFUSED = 'paleline.refused', BUILD = '1 January, fifth'; let starting = false, stepAt = performance.now();
 // GEN: goes up when the drawing changes enough that a stop under an earlier version says nothing about this one
 const GEN = 7;
 // tier: how much of the picture is being drawn or made ready right now. card: the graphics chip. said: what the browser said about the last stop
@@ -279,7 +279,7 @@ async function start() {
         starting = false; keep.set(NOTE, null); step = `Playing on ${tier}`; keep.set(AT, (told = step)); if (tier !== 'base') { keep.set(FINE, tier); if (rank(tier) > rank(recall(NO)?.q || 'base') - 1) keep.set(NO, null); } if (SET.by !== 'you') G.save();
         if (tier === 'base' && want !== 'base' && sum / 50 < 70) climb = true;
       }
-      if (warm === 3) { box.hidden = true; studio().then(() => { if (!dead) ui.show('main'); }); if (rests) ui.note('The fuller picture stopped the graphics card, so the city starts with a simple one. ' + (want === 'base' ? 'You can pick another in Settings.' : 'A better one follows in about two minutes.')); else if (gpu.slow) ui.note('Hardware acceleration looks switched off, so this will be slow. You can turn it on in the browser settings.'); }
+      if (warm === 3) { box.hidden = true; G.jolt.load().catch((e) => console.warn('Jolt did not start, loose parts use the simple physics', e)); studio().then(() => { if (!dead) ui.show('main'); }); if (rests) ui.note('The fuller picture stopped the graphics card, so the city starts with a simple one. ' + (want === 'base' ? 'You can pick another in Settings.' : 'A better one follows in about two minutes.')); else if (gpu.slow) ui.note('Hardware acceleration looks switched off, so this will be slow. You can turn it on in the browser settings.'); }
     } catch (e) { if (err++ < 3) console.error(e); if (err === 30) tier === 'base' ? fail('Something in the city broke: ' + e.message, `drawing: ${e.message}`) : lost(`drawing: ${e.message}`, false); }
   };
   requestAnimationFrame(loop);

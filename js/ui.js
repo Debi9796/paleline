@@ -4,6 +4,7 @@ import { SET } from './main.js';
 import { BINDS, NAMES, bind } from './input.js';
 import { MODES, FULL, cleanName } from './race.js';
 import { COURSES } from './route.js';
+import { TRACKS } from './derby.js';
 import { INVITE } from './net/link.js';
 import { OWN } from './tune.js';
 const $ = (id) => document.getElementById(id);
@@ -18,7 +19,7 @@ const KEYBOARD = [
   ['A launch pad', 'Step on it to fly up. Hold {jump} for fifteen storeys, in a race for eight'], ['{jump} with the jetpack', 'Hold it in the air to fly. The jetpack is one of three powers of a full solar cell'],
   ['{use}', 'Zipline, talk, objective, and in or out of a parked car or taxi'], ['Elevators', 'Closed cabins. {use} calls one, the doors open, and {use} inside takes you up or down'],
   ['Driving', '{f} {l} {b} {r} drives and steers, {jump} is the handbrake. {use} beside a moving car or on its roof breaks in, and pulls a rider off a motorbike. Beside a friend\'s car it takes you along as a passenger'], ['Motorbikes', 'Ride with {use}, get off with {use}. {f} {l} {b} {r} rides, brakes and steers. {jump} jumps clear and {dive} dives off, both with the speed you had'],
-  ['{hook} or a side button', 'The grappling hook. It lies near the start, in free running and in races. It holds on walls and roofs within 75 metres. Glass breaks. It pulls you to the point it holds, and from there you swing outwards, the way you look. Close under the edge of a roof it throws you over it. Under a bridge you hang on the rope: hold forwards to swing, {jump} lets go, {hook} pulls you up. In a fall it catches you at a wall below. {jump} or {hook} lets go. Choose the arm in the settings'],
+  ['{hook} or a side button', 'The grappling hook. It lies near the start, in free running and in races. It holds on walls and roofs within 75 metres. Glass breaks. It pulls you to the point it holds, and from there you swing outwards, the way you look. Close under the edge of a roof it throws you over it. In flight, at a wall or a board about as high as you, you hang on the rope and swing to and fro along the street. Under a bridge too: hold forwards to swing. {jump} lets go. Hold {hook} to slow down and climb the rope, and jump off from the top. In a fall it catches you at a wall below. {jump} or {hook} lets go. Choose the arm in the settings'],
   ['1 to 8 or wheel', 'The weapons you have found. {holster} puts them away. You start with none: take them off gang members, or find one under a ray in the sky'],
   ['Bare hands', 'Left button punches, the third in a row lands hard. Right button is your guard: raise it just before a punch arrives and it is a parry. {dive} steps aside when someone is close. Both slow down time'], ['{reload}', RELOAD], ['More ammo', EARN],
   ['{turn}', 'Turn around. While you run, hold it for a moment'], ['{cam}', 'Body camera on or off. While driving: from behind or from the seat'], ['{time}', 'Hold to speed up the day'], ['{map}', 'Map. Move the mouse and click to set a waypoint, click it again to take it away'], ['{help}', 'This list'], ['{pause} or Esc', 'Pause'],
@@ -33,7 +34,7 @@ const TOUCH = [
   ['A launch pad', 'Step on it to fly up. Hold Jump for fifteen storeys, in a race for eight'], ['Jet', 'Jump turns into Jet with the jetpack, one of three powers of a full solar cell. Hold it in the air to fly'],
   ['Use', 'Shows when it does something: zipline, talk, objective, parked car or taxi. Hold it when asked'], ['Elevators', 'Closed cabins. Use calls one, the doors open, and Use inside takes you up or down'],
   ['Driving', 'Use beside a moving car or on its roof breaks in. The stick drives and steers. Brake is the handbrake, Get out stops and leaves the car'], ['Motorbikes', 'Ride with Use. The stick rides, brakes and steers. Jump jumps clear and Dive dives off, both with the speed you had'],
-  ['Hook', 'The grappling hook takes the place of Turn once you have it. It lies near the start, in free running and in races. It holds on anything within 75 metres. It pulls you to the point it holds, and from there you swing outwards. Under a bridge you hang on the rope and swing; jump lets go. Choose the arm in the settings'],
+  ['Hook', 'The grappling hook takes the place of Turn once you have it. It lies near the start, in free running and in races. It holds on anything within 75 metres. It pulls you to the point it holds, and from there you swing outwards. Under a bridge, and in flight at something about as high as you, you hang on the rope and swing. Jump lets go. Hold the button to slow down and climb the rope, and jump off from the top. Choose the arm in the settings'],
   ['Punch or Fire', 'Punch with empty hands, fire with a gun. Hold it for the SMG'], ['Gun', 'Next gun, then empty hands. Hold it to put the gun away'], ['Aim or Guard', 'Tap to aim and again to stop, or hold it. With empty hands it is your guard: raise it just before a punch arrives and it is a parry, which slows down time. Dive steps aside when someone is close'], ['Weapons', 'You start with none: take them off gang members, or find one under a ray in the sky'],
   ['Reload', RELOAD], ['More ammo', EARN],
   ['Turn', 'Turn around'], ['Cam', 'Body camera on or off'], ['The clock', 'Hold it to speed up the day'], ['Map', 'Open and close the map. Tap it to set a waypoint, tap that again to take it away'], ['Two bars', 'Pause'],
@@ -43,7 +44,7 @@ const GAMEPAD = [
   ['Right bumper while running', 'Agile sprint: 6.5 seconds much faster, then 2 seconds to recover'], ['B', 'Slide. Tap just before landing for a clean roll'], ['A ladder', 'Walk into it and you hold on. The stick climbs, A lets go backwards, B slides down'],
   ['Press the left stick', 'Dive, at any time. Over low walls, through windows, off ladders, or head first in the air'], ['Y', 'High in the air: open the wingsuit. Then A opens the parachute'], ['X in the air', 'Open the parachute, with more than one floor of air below you. Press it again to cut it'], ['A launch pad', 'Step on it to fly up. Hold A for fifteen storeys, in a race for eight'], ['A with the jetpack', 'Hold it in the air to fly'],
   ['X', 'Zipline, talk, objective, and in or out of a car'], ['Elevators', 'Closed cabins. X calls one, the doors open, and X inside takes you up or down'], ['Driving', 'Right trigger drives, left trigger brakes, the left stick steers, A is the handbrake. X beside a moving car or on its roof breaks in'], ['Motorbikes', 'Ride with X. The triggers and the left stick work as in a car. A jumps clear, and pressing the left stick dives off'],
-  ['Left bumper', 'Jump, until you have the grappling hook. Then it fires that. It lies near the start, in free running and in races. It holds on anything within 75 metres. It pulls you to the point it holds, and from there you swing outwards. Under a bridge you hang on the rope and swing; jump lets go. Choose the arm in the settings'],
+  ['Left bumper', 'Jump, until you have the grappling hook. Then it fires that. It lies near the start, in free running and in races. It holds on anything within 75 metres. It pulls you to the point it holds, and from there you swing outwards. Under a bridge, and in flight at something about as high as you, you hang on the rope and swing. Jump lets go. Hold the button to slow down and climb the rope, and jump off from the top. Choose the arm in the settings'],
   ['Triggers', 'Right fires or punches, left aims. With empty hands left is your guard: raise it just before a punch arrives and it is a parry. Pressing the left stick steps aside when someone is close. You start without weapons: take them off gang members, or find one under a ray in the sky'], ['D-pad left and right', 'Change the gun'], ['D-pad down', RELOAD], ['More ammo', EARN], ['D-pad up', 'Body camera on or off'], ['View', 'Map'], ['Start', 'Pause'],
 ];
 const LISTS = { key: ['Keyboard', KEYBOARD], pad: ['Gamepad', GAMEPAD], touch: ['Touch', TOUCH] };
@@ -122,8 +123,7 @@ export class UI {
   }
   // ---- races, alone or in a room
   races() {
-    const R = this.G.race;
-    return `<h2 tabindex="-1">Race the bots</h2><p class="lead">From point 1 in the street to point 4 inside a building, by way of point 2 or 3. You start without a weapon, and a parachute that is shot needs ten seconds.</p><ol class="ms">${COURSES.map((c, i) => `<li><button data-a="r:${i}"><b>${c.name}</b><span>${c.brief}</span></button></li>`).join('')}</ol>${BACK}`;
+    return `<h2 tabindex="-1">Race the bots</h2><h3>On wheels</h3><ol class="ms">${Object.entries(TRACKS).map(([k, t]) => `<li><button data-a="d:${k}"><b>${t.name}</b><span>${t.brief}</span></button></li>`).join('')}</ol><h3>On foot</h3><p class="lead">From point 1 in the street to point 4 inside a building, by way of point 2 or 3. You start without a weapon, and a parachute that is shot needs ten seconds.</p><ol class="ms">${COURSES.map((c, i) => `<li><button data-a="r:${i}"><b>${c.name}</b><span>${c.brief}</span></button></li>`).join('')}</ol>${BACK}`;
   }
   // friendly fire: a switch for the one who opened the room, a line to read for the others
   fire(boss) { const R = this.G.race, m = R.live ? R.cfg.m : boss ? R.pick.m : R.host?.s?.y?.[0]; if (m !== 'city' && m !== 'coop') return ''; const on = R.live ? !!R.cfg.f : boss ? R.pick.f : R.host?.s?.y?.[1] === 1; return boss ? `<h3>Friendly fire</h3><div class="who tabs" role="group" aria-label="Friendly fire">${['Off', 'On'].map((t, i) => `<button data-a="ff:${i}" aria-pressed="${+on === i}">${t}</button>`).join('')}</div><p class="note tight">${on ? 'Friends can hurt each other.' : 'Friends cannot hurt each other.'}</p>` : `<p class="note tight">Friendly fire is ${on ? 'on' : 'off'}.</p>`; }
@@ -221,7 +221,9 @@ export class UI {
     else if (a === 'resume') this.play();
     else if (a === 'respawn') { G.respawn(); this.play(); }
     else if (a === 'restart' && G.race.on) { G.race.start(); this.play(); }
-    else if (a.startsWith('r:')) { G.race.pick.c = +a.slice(2); G.race.start(); this.play(); }
+    else if (a.startsWith('d:')) { G.derby.start(a.slice(2)); this.play(); }
+    else if (G.derby.again && !G.race.online && (a === 'again' || (a === 'restart' && G.derby.on))) { G.derby.start(G.derby.again); this.play(); }
+    else if (a.startsWith('r:')) { G.derby.again = null; G.race.pick.c = +a.slice(2); G.race.start(); this.play(); }
     else if (a === 'again' || a === 'start') { G.race.start(); this.play(); }
     else if (a.startsWith('k:')) { this.kind = a.slice(2); this.show('main', a); }
     else if (a === 'host') { G.race.pick.m = this.kind === 'pvp' ? 'pvp' : 'city'; G.race.pick.q = -1; this.enter(); } else if (a === 'join') this.enter($('code').value);
