@@ -15,7 +15,7 @@ export const SCENES = {
   single: { h: 17.5, w: 'clear', at: [355.2, 24, -27], eye: [-3.3, 1.35, 1.2], to: [0, 1.12, 0], cx: 0.47, fov: 44, train: true, cast: [{ who: 0, x: 0, z: 0, face: -EAST + 0.35 }] },
   coop: { h: 9.5, w: 'clear', at: [355, 28, 54], eye: [-3.5, 1.5, 0.3], to: [3, 1.42, 0.4], cx: 0.67, fov: 46, clasp: [0, 1.43, 0.4], cast: [{ who: 0, x: 0, z: 0, face: 0 }, { who: 1, x: 0, z: 0.8, face: PI }] },
   // the middle of a street, cars on both sides
-  pvp: { h: 18.95, w: 'clear', at: [-41, 0, 20], eye: [0, 1.15, 4.4], to: [0, 1.12, 0], cx: 0.85, fov: 50, taunt: true, cast: [{ who: 0, x: -0.6, z: 0, face: EAST, look: [0.6, 1.62, 0] }, { who: 1, x: 0.6, z: 0, face: -EAST, look: [-0.6, 1.62, 0] }] },
+  pvp: { h: 18.95, w: 'clear', at: [-41, 0, 20], eye: [0, 1.15, 4.4], to: [0, 1.12, 0], cx: 0.81, fov: 50, taunt: true, cast: [{ who: 0, x: -0.6, z: 0, face: EAST, look: [0.6, 1.62, 0] }, { who: 1, x: 0.6, z: 0, face: -EAST, look: [-0.6, 1.62, 0] }] },
   // choosing clothes: dry and bright, seen from the front
   dress: { h: 13, w: 'clear', home: true, eye: [0.3, 1.3, 3.1], to: [0, 0.98, 0], cx: 0.68, fov: 44, cast: [{ who: 0, x: 0, z: 0, face: 0.12 }] },
 };

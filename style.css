@@ -10,7 +10,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; d
 #menu.dim { background: linear-gradient(90deg, rgba(8, 12, 17, .97) 0, rgba(8, 12, 17, .93) min(52vw, 680px), rgba(8, 12, 17, .45) 100%); }
 .panel { margin: auto 0; width: min(100%, var(--w)); }
 .panel.controls, .panel.missions { width: min(100%, 560px); }
-h1, #load strong, #studio p { font-family: var(--t); font-stretch: 125%; font-weight: 800; text-transform: uppercase; line-height: 1; }
+h1, #load strong { font-family: var(--t); font-stretch: 125%; font-weight: 800; text-transform: uppercase; line-height: 1; }
 h1 { font-size: 25px; letter-spacing: .02em; color: var(--mark); }
 h2 { outline: none; font-family: var(--t); font-stretch: 125%; font-weight: 800; font-size: 32px; line-height: 1.05; margin-bottom: 18px; }
 .lead { font-size: 21px; line-height: 1.35; margin: 14px 0 30px; max-width: 24em; color: var(--soft); text-wrap: balance; }
@@ -127,12 +127,7 @@ nav.acts { min-height: 0; } nav.foot { display: flex; flex-wrap: wrap; gap: 0 22
 .join { flex-wrap: wrap; margin-top: 8px; } .panel.main .who { margin-top: 18px; } .panel.main .join { margin-top: 10px; }
 .join input { width: 7.2em; }
 /* the studio */
-#studio { position: fixed; inset: 0; background: #080c11; color: #f1f3f2; display: grid; place-content: center; justify-items: center; gap: 30px; cursor: pointer; }
-#studio svg { width: min(38vh, 52vw); fill: currentColor; animation: turn 4.2s cubic-bezier(.2, .6, .3, 1) both; }
-#studio p { font-size: clamp(22px, 4.2vw, 46px); letter-spacing: .14em; margin-right: -.14em; animation: seen 4.2s linear both; }
-@keyframes turn { from { opacity: 0; transform: rotate(-150deg) scale(.72); } 24% { opacity: 1; } 78% { opacity: 1; } to { opacity: 0; transform: rotate(24deg) scale(1.04); } }
-@keyframes seen { from, 14% { opacity: 0; } 34%, 78% { opacity: 1; } to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { #studio svg { animation-name: seen; } }
+#studio { cursor: pointer; }
 @media (max-width: 640px) { nav.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; } nav.acts .big { margin: 0; } nav.acts button { font-size: 20px; padding-right: 0; } nav.acts .big { padding: 11px 20px; } .modes { margin: 12px 0 8px; } .modes button { font-size: 29px; min-height: 44px; } .panel.main .lead { font-size: 18px; margin-bottom: 14px; } .join input { width: 5.6em; } .join #code { width: 4.6em; } .join { flex-wrap: nowrap; } .panel.main .who { margin-top: 12px; } nav.foot { margin-top: 6px; } }
 @media (max-height: 520px) and (min-width: 520px) { .modes { display: flex; gap: 0 22px; margin: 2px 0; } .modes button { font-size: 21px; } nav.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 24px; } nav.acts .big { margin: 0; } .panel.main .lead { font-size: 17px; margin: 0 0 8px; } .panel.main .who { margin-top: 8px; } nav.foot { margin-top: 2px; } }
 .parts { margin: 4px 0 14px; } .parts > div { display: grid; grid-template-columns: 62px 44px 164px 44px; align-items: center; font-size: 19px; } .parts span { color: var(--soft); } .parts b { text-align: center; font-weight: 500; } .parts button { min-height: 44px; border: 0; background: transparent; font-size: 28px; line-height: 1; cursor: pointer; }
