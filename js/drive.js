@@ -11,6 +11,7 @@ import { BIKES, Gearbox, Moto } from './bikes.js';
 import { HUE, Lights, levels } from './gfx/bloom.js';
 import { rod, box } from './fingers.js';
 import { WEIGHT } from './wreck.js';
+import { Chassis } from './chassis.js';
 import { fly, under, aloft } from './fly.js';
 import { clamp, damp, lerp, smooth, wrap, PI } from './util.js';
 import { tune } from './tune.js';
@@ -43,7 +44,7 @@ export const entry = (q) => ({ head: 0.56 * smooth(0, 0.42, q) + 0.44 * smooth(0
 // which hand takes the wheel while you still stand outside: the one away from the hinge side, if the wheel is on this side of the car
 export const firstHand = (ty, d) => (d !== 'R' && d !== 'L' ? null : sideOf(d) === Math.sign(eyeAt(ty)[0]) ? (d === 'R' ? 'L' : 'R') : null);
 const SWING = 1.08, DOOR = 0.75, pillar = (S) => S.eye[2] - 0.42;
-const RIM = 0.178, TUBE = 0.0145, HOME = { R: PI + 0.3, L: -0.3 }, FOLLOW = 0.3, NAMES = ['R', 'L']; // the rim, half its thickness, and where the hands lie on it: just under nine and three, nearest to you. FOLLOW: how far they go along with it, in radians
+const RIM = 0.178, TUBE = 0.0145, HOME = { R: PI + 0.3, L: -0.3 }, NAMES = ['R', 'L']; // the rim, half its thickness, and where the hands lie on it: just under nine and three, nearest to you. FOLLOW: how far they go along with it, in radians
 const LK = new T.Matrix4(), UPV = new V(0, 1, 0), M0 = new V(), M3 = new V(), v1 = new V(), v4 = new V(), v2 = new V(), v3 = new V(), q1 = new Q(), q2 = new Q(), e1 = new E(), M1 = new T.Matrix4(), M2 = new T.Matrix4(), IN = { th: 0, br: 0, steer: 0, hand: 0 };
 // ---- how the tyres hold: slip angle to share of the grip, with a soft peak and less beyond it
 const tyre = (a) => 1.1 * Math.sin(1.45 * Math.atan(11 * a));
@@ -75,7 +76,7 @@ export const rimAt = (ty) => SPEC[ty].wheel;
 export class Drive {
   constructor(G) {
     this.G = G; this.car = null; this.in = 9; this.out = null; this.roll = []; this.cabins = {}; this.swing = 0; this.quiet = 0; this.hitT = 0; this.near0 = null; this.lamp = [0, 1].map(() => ({ x: 0, y: 0, z: 0, c: [0.86, 0.94, 1], i: 0, t: 0, T: 1, r: 1 })); this.seat = new V(); this.look = 0;
-    this.glow = { x: 0, y: 0, z: 0, c: [1, 1, 1], i: 0, t: 0, T: 1, r: 1.5 }; this.lv = {}; this.touches = []; this.peopleT = 0; this.out3 = 0; this.ch = null; this.moto = new Moto(this); this.kn = { v: 0, x: 0, z: 0, nx: 0, nz: 0, px: 0, pz: 0 };  this.doorK = 0; this.doorS = 'R'; this.hold = { R: { p: new V(), d: new V(), u: new V() }, L: { p: new V(), d: new V(), u: new V() } };
+    this.road = new Chassis(this); this.glow = { x: 0, y: 0, z: 0, c: [1, 1, 1], i: 0, t: 0, T: 1, r: 1.5 }; this.lv = {}; this.touches = []; this.peopleT = 0; this.out3 = 0; this.ch = null; this.moto = new Moto(this); this.kn = { v: 0, x: 0, z: 0, nx: 0, nz: 0, px: 0, pz: 0 };  this.doorK = 0; this.doorS = 'R'; this.hold = { R: { p: new V(), d: new V(), u: new V() }, L: { p: new V(), d: new V(), u: new V() } };
   }
   get low() { return this.G.world.low; }
   // the nearest car you may take: a parked one, or one that stands still in the traffic
@@ -152,7 +153,7 @@ export class Drive {
   // the dive button: head first off a moving bike, or out of the car as with the use button
   bailOut() { const c = this.car; if (!c) return false; return c.bike && Math.abs(c.v) > 4 && !this.out && this.in > 0.5 ? this.moto.leap(2) : this.exit(); }
   // the car is nobody's again. It stays where it is; if it still rolls it brakes by itself
-  release() { const c = this.car, G = this.G; if (!c) return; if (this.pull && !this.pull.done) this.letGo(); this.pull = null; if (this.flap) this.flap.visible = false; if (this.out3 > 0) { this.out3 = 0; G.pipe.cut = G.pipe.reset = true; } this.ch = null; c.inside = false; if (this.doorK > 0.05 && !c.bike) { (c.dk ||= {})[this.doorS] = this.doorK; if (!(this.loose ||= []).includes(c)) this.loose.push(c); } if (this.guest) { this.guest = this.car = this.out = null; this.show(false); if (U.uSelf) U.uSelf.value = 1.15; G.audio?.engine?.(false, 0, 0, this.sound(c)); return; } this.car = null; this.out = null; if (this.kit && !c.bike) G.traffic.wreck.cabin(this.kit, null); G.race.note(c, 0); c.wy = null; c.box = null; this.glow.t = 0; if (c.bike) { c.inside = false; this.roll.push(c); } else if (c.t.fly || Math.abs(c.v) > 0.05) this.roll.push(c); else this.settle(c); this.show(false); if (U.uSelf) U.uSelf.value = 1.15; G.audio?.engine?.(false, 0, 0, this.sound(c)); G.audio?.skid?.(0); for (const l of this.lamp) l.t = 0; G.traffic.fit(c); }
+  release() { const c = this.car, G = this.G; if (!c) return; this.road.drop(); if (this.pull && !this.pull.done) this.letGo(); this.pull = null; if (this.flap) this.flap.visible = false; if (this.out3 > 0) { this.out3 = 0; G.pipe.cut = G.pipe.reset = true; } this.ch = null; c.inside = false; if (this.doorK > 0.05 && !c.bike) { (c.dk ||= {})[this.doorS] = this.doorK; if (!(this.loose ||= []).includes(c)) this.loose.push(c); } if (this.guest) { this.guest = this.car = this.out = null; this.show(false); if (U.uSelf) U.uSelf.value = 1.15; G.audio?.engine?.(false, 0, 0, this.sound(c)); return; } this.car = null; this.out = null; if (this.kit && !c.bike) G.traffic.wreck.cabin(this.kit, null); G.race.note(c, 0); c.wy = null; c.box = null; this.glow.t = 0; if (c.bike) { c.inside = false; this.roll.push(c); } else if (c.t.fly || Math.abs(c.v) > 0.05) this.roll.push(c); else this.settle(c); this.show(false); if (U.uSelf) U.uSelf.value = 1.15; G.audio?.engine?.(false, 0, 0, this.sound(c)); G.audio?.skid?.(0); for (const l of this.lamp) l.t = 0; G.traffic.fit(c); }
   settle(c) { this.lay(c); if (c.sid) this.G.race.note(c, 0); }
   lay(c) { c.ghost = 0; c.vx = c.vz = c.v = c.w = 0; if (c.t.fly) { c.vy = 0; const h = c.home; if (Math.hypot(c.x - h.x, c.z - h.z) < 0.1) c.y = h.y ?? 0.155; return; } c.y = c.home && Math.hypot(c.x - c.home.x, c.z - c.home.z) < 0.6 ? 0.155 : Math.max(0, this.G.traffic.ground(c.x, c.z)); }
   // ---- every step of the world
@@ -177,10 +178,10 @@ export class Drive {
     const f = c.vx * Math.sin(c.a) + c.vz * Math.cos(c.a); if (on) { const y = Math.abs(I.my) < 0.08 ? 0 : I.my; if (y > 0) f < -0.6 ? (IN.br = y) : (IN.th = y); else if (y < 0) f > 0.6 ? (IN.br = -y) : (IN.th = y); IN.steer = clamp(I.mx, -1, 1); IN.hand = I.jumpHeld ? 1 : 0; } else IN.br = 1; IN.up = on ? (I.jumpHeld ? 1 : 0) - (I.downHeld ? 1 : 0) : 0;
     if (this.broken(c) && !c.dead) { IN.th = 0; IN.up = c.t.fly ? -1 : 0; if (!c.told) { c.told = true; G.hud.toast('The motor is finished. Find another car', 3); } }
     const safe = this.people(c, dt); if (safe > IN.br) { IN.br = safe; IN.th = 0; }
-    this.kn.v = 0; const hit = c.dead ? 0 : c.t.fly ? fly(this, c, dt, IN, SPEC[c.ty], true) : this.move(c, dt, IN); G.traffic.fit(c); const broke = !c.dead && this.blow(c); this.kitT = (this.kitT || 0) + dt;
+    this.kn.v = 0; const hit = c.dead ? 0 : c.t.fly ? fly(this, c, dt, IN, SPEC[c.ty], true) : this.road.fits(c) ? this.road.move(c, dt, IN, SPEC[c.ty] || SPEC.pod, CAR, WEIGHT[c.ty] || 1) : this.move(c, dt, IN); G.traffic.fit(c); const broke = !c.dead && this.blow(c); this.kitT = (this.kitT || 0) + dt;
     if (broke || (hit > 1.6 && (this.hitT <= 0 || hit > 8))) { this.hitT = 0.3; G.event('carHit', { n: hit }); G.audio?.crash?.(clamp(hit / 18)); G.shake = Math.min(1, (G.shake || 0) + clamp(hit / 12) * 0.9); if (hit > 6) P.hurt(Math.min(34, (hit - 6) * 1.3), 'car'); if (!this.car || P.dead) return; if (hit > 11 && this.thrown(c)) return; }
     { const b = c.box; b.step(dt, c.v, IN.th, IN.br, on); if (b.nod) { c.tilt.vp += b.nod * (b.nod > 0 ? 0.075 * IN.th : 0.03); G.audio?.gear?.(b.nod, this.sound(c)); G.event('gear', { g: b.g, up: b.nod > 0 }); } }
-    if (!c.t.fly) this.suspend(c, dt); this.place(); this.hands(dt); this.sit(); this.gaze(dt, I); this.lights(); const load = Math.abs(IN.th); G.audio?.engine?.(true, Math.abs(c.v), load, this.sound(c), c.box); const sk = clamp((c.slip - 0.12) * 3) * smooth(2, 6, Math.hypot(c.vx, c.vz)); if (sk > 0.02 || this.skd) G.audio?.skid?.(sk); this.skd = sk > 0.02; this.readout(c);
+    if (this.road.c === c) this.kerb(c); else if (!c.t.fly) this.suspend(c, dt); this.place(); this.hands(dt); this.sit(); this.gaze(dt, I); this.lights(); const load = Math.abs(IN.th); G.audio?.engine?.(true, Math.abs(c.v), load, this.sound(c), c.box); const sk = clamp((c.slip - 0.12) * 3) * smooth(2, 6, Math.hypot(c.vx, c.vz)); if (sk > 0.02 || this.skd) G.audio?.skid?.(sk); this.skd = sk > 0.02; this.readout(c);
   }
   // what the last step knocked against goes to the wreck: dents, loose panels, or the end of the car. True when it fell apart
   blow(c) { const k = this.kn; if (k.v < 2.2) return false; const y = (c.y || 0) + 0.55; c.pv = { x: k.px, z: k.pz }; const r = this.G.traffic.wreck.crash(c, { x: k.x, y, z: k.z }, { x: k.nx, y: 0, z: k.nz }, k.v); c.pv = null; return r; }
@@ -190,7 +191,7 @@ export class Drive {
     this.show(false); t.wreck.cabin(this.kit, null); this.doorK = 0; this.slam = true; this.out = { t: 0, x: w.x, y: w.y, z: w.z }; this.doorS = w.sd > 0 ? 'L' : 'R'; this.in = Math.max(this.in, GET_IN);
   }
   leave() { const P = this.G.player, o = this.out, bike = this.car.bike; P.p.x = o.x; P.p.y = o.y; P.p.z = o.z; P.v.x = P.v.y = P.v.z = 0; P.h = 1.8; P.eye = 1.66; P.eyeLag = 0; P.dip = P.dipV = 0; P.tilt = 0; P.peak = o.y; P.flow = 0; P.set('ground'); this.release(); this.G.camYaw = P.yaw; this.G.camPit = P.pitch; this.G.event(bike ? 'bikeOff' : 'carOut', { n: 0 }); }
-  // ---- the car itself: two axles, tyres with a limit, weight that moves about. Returns the hardest knock of this step
+  // ---- the car itself, as long as Jolt (chassis.js) is not there: two axles, tyres with a limit, weight that moves about. Returns the hardest knock of this step
   move(c, dt, I) {
     if (c.bike) return this.moto.move(c, dt, I); const S = SPEC[c.ty] || SPEC.pod, wz = c.t.wz, L = wz[1] - wz[0], b = L / 2, wet = this.G.wx?.wet || 0, mu = 0.97 * CAR.grip * (S.grip || 1) * (1 - 0.38 * wet), n = Math.max(1, Math.ceil(dt * 120 - 0.01)), h = dt / n; let knock = 0; const box = this.gather(c, dt);
     const sp0 = Math.hypot(c.vx, c.vz), slow = 1 - smooth(7, 24, sp0), hold = mu * (1 + 0.6 * slow); /* tight and light in the hand at low speed, heavy at high speed */ const reach = Math.min(0.56 + 0.14 * slow, Math.atan((L * GR * hold) / Math.max(sp0 * sp0, 1)) + 0.05 + 0.02 * wet + clamp(Math.abs(c.drift || 0) - 0.08, 0, 0.34)); c.st = c.st ?? 0; /* hands off, the front wheels follow the slide by themselves, which straightens the car */ const want = clamp(-I.steer + (I.hand ? 0 : clamp((c.drift || 0) / reach, -1, 1) * 0.8 * smooth(0.06, 0.2, Math.abs(c.drift || 0)) * (1 - 0.6 * Math.abs(I.steer))), -1, 1), rate = (Math.abs(want) < Math.abs(c.st) || want * c.st < 0 ? 7 : lerp(2.6, 6.5, slow)) * (I.soft || 1); c.st += clamp(want - c.st, -rate * dt, rate * dt); c.w = c.w || 0; let axs = 0, als = 0; c.slip = 0;
@@ -223,7 +224,7 @@ export class Drive {
   }
   // a rolling car moves you aside
   bump(c) { const P = this.G.player, p = P.p; if (P.state === 'drive' || p.y > c.y + 1.2) return; const s = Math.sin(c.a), k = Math.cos(c.a), dx = p.x - c.x, dz = p.z - c.z, f = dx * s + dz * k, r = dx * k - dz * s, w = c.t.w / 2 + 0.33; if (Math.abs(f) > c.hl + 0.33 || Math.abs(r) > w) return; const m = (r < 0 ? -1 : 1) * (w - Math.abs(r)); this.G.phys.move(p, 0.3, P.h, k * m, 0, -s * m, { skip: (b) => b.k === 'car' }); }
-  // Nobody is ever run over. People see the car coming and step out of its way; the car brakes for those who cannot. Returns how hard it wants to brake, 0 to 1
+  // No passer-by is ever run over. People see the car coming and step out of its way; the car brakes for those who cannot. Returns how hard it wants to brake, 0 to 1
   people(c, dt) {
     const G = this.G, s = Math.sin(c.a), k = Math.cos(c.a), f0 = c.vx * s + c.vz * k, dir = f0 < 0 ? -1 : 1, v = Math.abs(f0), w = c.t.w / 2, mu = 1 - 0.38 * (G.wx?.wet || 0); let br = 0;
     const one = (p, h) => { const o = h.pos; if (Math.abs(o.y - c.y) > 1.6) return; const dx = o.x - c.x, dz = o.z - c.z; if (Math.abs(dx) > 40 || Math.abs(dz) > 40) return; const f = (dx * s + dz * k) * dir, r = dx * k - dz * s, gap = f - c.hl, turn = v > 1 ? ((c.w || 0) / v) * f * f * 0.5 * dir : 0, side = r - turn, clear = w + 0.42;
@@ -233,8 +234,10 @@ export class Drive {
       if (v < 0.8 || gap < -0.5 || gap > v * 1.7 + 3 || Math.abs(side) > clear) return;
       if (p && !p.far && p.st !== 'down') { const up = p.st === 'dodge' && p.jumpT > 0; if (!up) { let e = side < 0 ? -1 : 1; const need = clear + 0.35 - Math.abs(side), at = (q) => G.phys.free(o.x + k * q - 0.25, o.y + 0.4, o.z - s * q - 0.25, o.x + k * q + 0.25, o.y + 1.6, o.z - s * q + 0.25); let m = need; if (!at(e * m)) { const m2 = clear + 0.35 + Math.abs(side); if (at(-e * m2)) { e = -e; m = m2; } else m = 0.2; } p.st = 'dodge'; p.t = 0; p.jumpT = 0.5; p.ex = (k * e * m) / 0.765; p.ez = (-s * e * m) / 0.765; p.dodged = true; if (h.play) h.play('hitchest', { upper: true, speed: 0.7 }); G.peds.say?.(p, 'dodge'); G.event('pedDodge'); } else p.jumpT -= dt; }
       const room = Math.max(0.05, gap - 1.1), need = (v * v) / (2 * room * mu * GR); if (need > 0.5 || gap < 1.6) br = Math.max(br, clamp(need * 1.15)); };
-    for (const p of G.peds?.list || []) if (!p.far && p.h) one(p, p.h); for (const p of G.foes?.list || []) if (p.h && !p.dead) one(null, p.h); return br;
+    for (const p of G.peds?.list || []) if (!p.far && p.h) one(p, p.h); return br; /* gangs and wardens do not get this courtesy: foes.js, run() */
   }
+  // a kerb or a hole under a wheel
+  kerb(c) { if (c.jump < 0.035 || Math.abs(c.v) < 2 || this.bumpT > this.G.time) return; this.bumpT = this.G.time + 0.25; this.G.shake = Math.max(this.G.shake || 0, clamp(Math.abs(c.v) / 26) * 0.3); this.G.audio?.thud?.(c); }
   // springs: the body dips, leans and rides up kerbs
   suspend(c, dt) {
     const t = this.G.traffic, z = c.tilt, S = SPEC[c.ty], s = Math.sin(c.a), k = Math.cos(c.a), wz = c.t.wz, w = c.t.tr / 2 - 0.1, y = c.wy; let bump = 0; for (let i = 0; i < 4; i++) { const u = wz[i >> 1], q = i & 1 ? -w : w, g = Math.max(0, t.ground(c.x + s * u + k * q, c.z + k * u - s * q)), d = g - y[i]; if (Math.abs(d) > 0.05) bump = Math.max(bump, Math.abs(d)); y[i] += clamp(d, -1.6 * dt, Math.max(1.2, Math.abs(c.v)) * 0.55 * dt); }
@@ -271,7 +274,7 @@ export class Drive {
     const show = !!(own && on && !c.wk && OUTLINE[c.ty]); if (show) { const K = (this.wet3 ||= {}), F = screen(c.ty); if (!K[c.ty]) { K[c.ty] = G.world.add(new T.Mesh(screenGeo(c.ty), rainPane), { cast: false }); K[c.ty].frustumCulled = false; K[c.ty].matrixAutoUpdate = K[c.ty].matrixWorldAutoUpdate = false; K[c.ty].renderOrder = 12; } const e = K[c.ty]; e.matrix.copy(this.mat); e.matrixWorld.copy(this.mat); rainPane.uniforms.uWp.value.set(ph, F.L, F.p, -smooth(6, 22, Math.abs(c.v)) * 2.2 + 0.25); this.wetNow = e; } for (const k in this.wet3 || {}) this.wet3[k].visible = show && this.wet3[k] === this.wetNow;
   }
   fold(c) { if (c.parts) { this.show(false, this.cabin(c, c.parts)); c.parts = null; } c.shut = false; }
-  turned(c) { return -(c.hw ?? c.steer ?? 0) * 3.4; } // steering wheel, clockwise when you steer right
+  turned(c) { return -1.7 * Math.tanh((c.steer || 0) * 2.3); } // steering wheel, clockwise when you steer right: quick about the middle, a good quarter turn at the lock, so that both hands can stay where they hold it
   // the player sits in the car: feet on its floor, moving at its speed
   sit() { const c = this.car, P = this.G.player, E = this.eye; v1.set(E[0], 0.24, E[2] - 0.08).applyMatrix4(this.mat); P.p.x = v1.x; P.p.y = v1.y; P.p.z = v1.z; P.v.x = c.vx; P.v.y = 0; P.v.z = c.vz; P.peak = P.p.y; P.h = 1; this.seat.copy(v1); }
   // looking around: the mouse turns the view inside the car, and it drifts back to the road
@@ -334,8 +337,7 @@ export class Drive {
   // ---- hands on the rim, each at the place nearest to you on its own side, and there they stay. They go along with the wheel a little way, then the rim slides through the fingers
   // off: how far both have gone along, in radians round the rim, k: 0 to 1 while a hand sets out for the wheel
   hands(dt) {
-    const c = this.car; c.hw = (c.hw ?? c.steer ?? 0) + clamp((c.steer || 0) - (c.hw ?? c.steer ?? 0), -3 * dt, 3 * dt); const rot = this.turned(c), g = (this.gr ||= { off: 0, slip: 0, rot }), to = FOLLOW * Math.tanh(rot / 0.8), was = g.off;
-    g.off += (to - g.off) * (1 - Math.exp(-14 * dt)); const slip = clamp((Math.abs(rot - g.rot - (g.off - was)) / Math.max(dt, 1e-3) - 0.4) / 3); g.slip += (slip - g.slip) * (1 - Math.exp(-9 * dt)); g.rot = rot;
+    void dt; (this.gr ||= { off: 0 }).off = this.turned(this.car); // the hands hold the rim and go exactly where it goes
   }
   // what body.js asks for: the hands from the moment they set out
   grab() { return this.car?.bike ? this.moto.reach() : this.wheel(); }
@@ -344,9 +346,9 @@ export class Drive {
     const c = this.car; if (c?.bike) return this.moto.wheel(); const first = this.walked && firstHand(c.ty, this.doorS); if (!c || this.guest || this.in < (first ? 0.06 : 1.1) || this.out || !this.gr) return null; const K = this.kit, H = this.hold, W = (this.two ||= {}), out = this.doorS, M = M1.multiplyMatrices(this.mat, K.base), v = (x, y, z) => new V(x, y, z).applyMatrix4(M);
     for (const n of NAMES) {
       const g = this.gr, h = H[n], s = n === 'R' ? -1 : 1; if (n === out && this.in < GET_IN + 0.05) { W[n] = null; continue; } W[n] = h;
-      // the palm keeps the turn it has at home, whatever the wheel does
-      const a = HOME[n] + g.off, b = HOME[n] + g.off * 0.25, x = Math.cos(b), y = Math.sin(b); h.p.set(Math.cos(a) * RIM, Math.sin(a) * RIM, 0).applyMatrix4(M); h.u.set(-y * s, x * s, 0).transformDirection(M); h.d.set(-x * 0.3, -y * 0.3, 1).normalize().transformDirection(M);
-      const P = (q) => v(Math.cos(a + q) * RIM, Math.sin(a + q) * RIM, 0); h.shape = [rod(P(-0.36), P(-0.12), TUBE), rod(P(-0.12), P(0.12), TUBE), rod(P(0.12), P(0.36), TUBE)]; h.rad = TUBE; h.swing = 0.12; h.lean = 0.3; h.amount = 1 - 0.1 * g.slip; h.f = 0.9; h.rate = 34; h.pose = 'rim';
+      // the palm turns with the rim, less the last bit, which the elbow gives
+      const a = HOME[n] + g.off, b = HOME[n] + g.off * 0.72, x = Math.cos(b), y = Math.sin(b); h.p.set(Math.cos(a) * RIM, Math.sin(a) * RIM, 0).applyMatrix4(M); h.u.set(-y * s, x * s, 0).transformDirection(M); h.d.set(-x * 0.3, -y * 0.3, 1).normalize().transformDirection(M);
+      const P = (q) => v(Math.cos(a + q) * RIM, Math.sin(a + q) * RIM, 0); h.shape = [rod(P(-0.36), P(-0.12), TUBE), rod(P(-0.12), P(0.12), TUBE), rod(P(0.12), P(0.36), TUBE)]; h.rad = TUBE; h.swing = 0.12; h.lean = 0.3; h.amount = 1; h.f = 0.9; h.rate = 34; h.pose = 'rim';
     }
     return W;
   }

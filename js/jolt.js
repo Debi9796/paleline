@@ -1,14 +1,15 @@
 // Jolt Physics (github.com/jrouwe/JoltPhysics, MIT, lib/jolt) carries everything that is loose: what falls off cars, broken furniture, rubble, knocked over street things.
-// The moves of the player and the driving keep their own code. To Jolt you, the people and the cars are bodies that nothing stops and that push what lies in their way.
+// It also carries the car you drive on its springs and tyres (chassis.js). The moves of the player keep their own code. To Jolt you, the people and the cars are bodies that nothing stops and that push what lies in their way.
 // The city is far too large to hand over, so the ground and walls around every piece that moves come over in cubes, and go again
 import * as T from './lib/three.module.min.js';
 const C = 8, PAD = 1.2, LIFE = 4, STILL = 0, LOOSE = 1, MOVER = 2, NOT = new Set(['car', 'lift', 'rail', 'glass', 'partition']), _v = new T.Vector3(), _q = new T.Quaternion();
+export const TYRE = 3, SHELL = 4; // what feels for the road under a tyre, and the body of the car you drive: what stops that one is worked out in drive.js, with the damage it does
 export class Jolt {
   constructor(G) { this.G = G; this.ok = false; this.all = new Set(); this.cubes = new Map(); this.movers = new Map(); this.t = 0; this.stats = { bodies: 0, ms: 0 }; }
   async load() {
-    const J = (this.J = await (await import('./lib/jolt/jolt.js')).default({ locateFile: () => new URL('./lib/jolt/jolt.wasm', import.meta.url).href })), s = new J.JoltSettings(), pairs = new J.ObjectLayerPairFilterTable(3), broad = new J.BroadPhaseLayerInterfaceTable(3, 2), fixed = new J.BroadPhaseLayer(0), moving = new J.BroadPhaseLayer(1);
-    pairs.EnableCollision(STILL, LOOSE); pairs.EnableCollision(LOOSE, LOOSE); pairs.EnableCollision(LOOSE, MOVER); broad.MapObjectToBroadPhaseLayer(STILL, fixed); broad.MapObjectToBroadPhaseLayer(LOOSE, moving); broad.MapObjectToBroadPhaseLayer(MOVER, moving);
-    s.mObjectLayerPairFilter = pairs; s.mBroadPhaseLayerInterface = broad; s.mObjectVsBroadPhaseLayerFilter = new J.ObjectVsBroadPhaseLayerFilterTable(broad, 2, pairs, 3); s.mMaxBodies = 2048; s.mMaxBodyPairs = 8192; s.mMaxContactConstraints = 4096; this.jolt = new J.JoltInterface(s); J.destroy(s);
+    const J = (this.J = await (await import('./lib/jolt/jolt.js')).default({ locateFile: () => new URL('./lib/jolt/jolt.wasm', import.meta.url).href })), s = new J.JoltSettings(), pairs = new J.ObjectLayerPairFilterTable(5), broad = new J.BroadPhaseLayerInterfaceTable(5, 2), fixed = new J.BroadPhaseLayer(0), moving = new J.BroadPhaseLayer(1);
+    pairs.EnableCollision(STILL, LOOSE); pairs.EnableCollision(LOOSE, LOOSE); pairs.EnableCollision(LOOSE, MOVER); broad.MapObjectToBroadPhaseLayer(STILL, fixed); broad.MapObjectToBroadPhaseLayer(LOOSE, moving); broad.MapObjectToBroadPhaseLayer(MOVER, moving); pairs.EnableCollision(STILL, TYRE); broad.MapObjectToBroadPhaseLayer(TYRE, moving); broad.MapObjectToBroadPhaseLayer(SHELL, moving);
+    s.mObjectLayerPairFilter = pairs; s.mBroadPhaseLayerInterface = broad; s.mObjectVsBroadPhaseLayerFilter = new J.ObjectVsBroadPhaseLayerFilterTable(broad, 2, pairs, 5); s.mMaxBodies = 2048; s.mMaxBodyPairs = 8192; s.mMaxContactConstraints = 4096; this.jolt = new J.JoltInterface(s); J.destroy(s);
     this.sys = this.jolt.GetPhysicsSystem(); this.bi = this.sys.GetBodyInterface(); const g = new J.Vec3(0, -9.8, 0); this.sys.SetGravity(g); J.destroy(g); this.v = new J.Vec3(0, 0, 0); this.w = new J.Vec3(0, 0, 0); this.r = new J.RVec3(0, 0, 0); this.q = new J.Quat(0, 0, 0, 1); this.ok = true;
   }
   make(shape, p, q, kind, layer) { const J = this.J; this.r.Set(p.x, p.y, p.z); this.q.Set(q.x, q.y, q.z, q.w); return new J.BodyCreationSettings(shape, this.r, this.q, kind, layer); }
@@ -40,14 +41,15 @@ export class Jolt {
     const J = this.J; let m = this.movers.get(key); if (m && (Math.hypot(m.x - x, m.y - y, m.z - z) > 6 || Math.abs(m.hy - hy) > 0.05)) { this.bi.RemoveBody(m.id); this.bi.DestroyBody(m.id); this.movers.delete(key); m = null; } _q.set(0, Math.sin(a / 2), 0, Math.cos(a / 2));
     if (!m) { this.v.Set(hx, hy, hz); const s = this.make(man ? new J.CapsuleShape(Math.max(0.05, hy - hx), hx) : new J.BoxShape(this.v, 0.05), { x, y, z }, _q, J.EMotionType_Kinematic, MOVER); s.mFriction = 0.3; const b = this.bi.CreateBody(s); J.destroy(s); this.bi.AddBody(b.GetID(), J.EActivation_Activate); m = { id: b.GetID(), hy }; this.movers.set(key, m); } else { this.r.Set(x, y, z); this.q.Set(_q.x, _q.y, _q.z, _q.w); this.bi.MoveKinematic(m.id, this.r, this.q, dt); } m.x = x; m.y = y; m.z = z; m.t = this.t;
   }
-  update(dt) {
-    if (!this.ok || !this.all.size) { if (this.movers.size || this.cubes.size) this.clear(); return; } const t0 = performance.now(), G = this.G, P = G.player, D = G.drive?.car; this.t += dt;
+  // n, each: the car you drive asks for its share of the time in n small steps and looks after each of them; the frame then has had its turn
+  update(dt, n = 0, each) {
+    if (!n && this.had) { this.had = false; return; } if (n) this.had = true; if (!this.ok || (!this.all.size && !n)) { if (this.movers.size || this.cubes.size) this.clear(); return; } const t0 = performance.now(), G = this.G, P = G.player, D = G.drive?.car; this.t += dt;
     if (!P.dead && P.state !== 'drive') this.mover('me', P.p.x, P.p.y + P.h / 2 + 0.03, P.p.z, 0, 0.34, P.h / 2, 0.34, true, dt); const near = (x, y, z, r) => { for (const o of this.all) if (Math.abs(o.p.x - x) < r && Math.abs(o.p.z - z) < r && Math.abs(o.p.y - y) < 4) return true; return false; };
     /* what just broke off a car is still inside it */ const fresh = (c) => c.wk?.loose.some((b) => b.t < 0.5);
     for (const c of G.traffic?.cars || []) if (!c.dead && Math.abs(c.x - P.p.x) < 60 && Math.abs(c.z - P.p.z) < 60 && !fresh(c) && near(c.x, c.y || 0, c.z, c.hl + 3)) this.car(c, dt); if (D && !D.dead && !fresh(D) && !G.traffic.cars.includes(D)) this.car(D, dt);
     for (const q of G.peds?.list || []) { const p = q.h?.pos; if (p && !q.far && Math.abs(p.x - P.p.x) < 20 && Math.abs(p.z - P.p.z) < 20 && near(p.x, p.y, p.z, 1.2)) this.mover(q, p.x, p.y + 0.86, p.z, 0, 0.28, 0.84, 0.28, true, dt); }
     for (const [k, m] of this.movers) if (m.t !== this.t) { this.bi.RemoveBody(m.id); this.bi.DestroyBody(m.id); this.movers.delete(k); } for (const o of this.all) if (o.on) this.ground(o);
-    this.jolt.Step(dt, dt > 0.02 ? 2 : 1); let n = 0;
+    if (n) for (let i = 0; i < n; i++) { this.jolt.Step(dt / n, 1); each(dt / n); } else this.jolt.Step(dt, dt > 0.02 ? 2 : 1); n = 0;
     for (const o of this.all) { const on = this.bi.IsActive(o.id); o.jolt = 0; if (!on && !o.on) continue; n++; o.on = on; const p = o.body.GetPosition(), x = p.GetX(), y = p.GetY(), z = p.GetZ(), q = o.body.GetRotation(); o.p.set(x, y, z); o.q.set(q.GetX(), q.GetY(), q.GetZ(), q.GetW()); const v = o.body.GetLinearVelocity(), a = v.GetX(), b = v.GetY(), c = v.GetZ(); /* how hard it was hit in this step */ o.jolt = Math.hypot(a - o.v.x, b - o.v.y + 9.8 * dt, c - o.v.z); o.v.set(a, b, c); }
     for (const [k, c] of this.cubes) if (this.t - c.used > LIFE) this.lift(k, c); this.stats.bodies = n; this.stats.ms = this.stats.ms * 0.95 + (performance.now() - t0) * 0.05;
   }

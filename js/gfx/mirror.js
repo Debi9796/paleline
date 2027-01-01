@@ -79,7 +79,7 @@ export class Mirror {
     // how high the street reaches in the picture: up to the horizon
     let top = 1; if (E[5] > 0.2) { top = -9; for (const s of [-1, 1]) top = Math.max(top, ((E[9] - (E[1] * s) / P0[0]) / E[5]) * P0[5]); top = clamp(top * 0.5 + 0.5 + 0.02); }
     this.want = high > 0.01 && top > 0.03 && y > PL + 0.05; if (cut || p.warming || sea) this.seen = p.frame; const on = this.want && p.frame - this.seen < 8 ? 1 : 0; this.k = cut ? on : clamp(this.k + (on ? dt / 0.2 : -dt / 0.25)); A.x = p.warming ? 1 : this.k * high; if (A.x <= 0) { this.fresh = true; return; }
-    const every = y > 9 ? Math.max(2, q.n) : q.n; if (!this.fresh && !cut && p.frame % every) return; this.fresh = false; this.runs = (this.runs || 0) + 1;
+    const every = (y > 9 ? Math.max(2, q.n) : q.n) + p.thrift; if (!this.fresh && !cut && p.frame % every !== every - 1) return; /* the frames between those of the middle shadow map */ this.fresh = false; this.runs = (this.runs || 0) + 1;
     const c = this.cam, W = this.raw.width, H = this.raw.height, h = Math.max(4, Math.min(H, Math.ceil(top * H))), f = h / H, M = c.matrixWorld.elements;
     for (let i = 0; i < 16; i++) M[i] = E[i]; M[0] *= -1; M[2] *= -1; M[5] *= -1; M[9] *= -1; M[13] = 2 * PL - E[13]; c.matrixWorldInverse.copy(c.matrixWorld).invert(); this.eye.set(M[12], M[13], M[14]); MIR.uMirE.value.set(M[12], M[13], M[14], 1 / H);
     // moved by less than a pixel each frame, so the blending of frames smooths this picture too
