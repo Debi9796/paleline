@@ -11,6 +11,7 @@ export const aloft = (D, c) => (c.y || 0) - under(D, c).floor > 1.2;
 // One step. I.up: 1 rise, -1 sink. Without a driver it comes down slowly by itself and stays where it lands. Returns the hardest knock
 export function fly(D, c, dt, I, S, manned) {
   const n = Math.max(1, Math.ceil(dt * 120 - 0.01)), h = dt / n, box = D.gather(c, dt), g = under(D, c, 1.5 + Math.abs(c.vy || 0) * dt), s0 = c.vx, z0 = c.vz; let knock = 0; c.vy = c.vy || 0; c.w = c.w || 0; c.steer = damp(c.steer || 0, -I.steer * 0.4, 6, dt); c.slip = 0;
+  c.gas = manned ? I.th || 0 : 0; c.lift = manned ? I.up || 0 : 0;
   const fast = Math.hypot(c.vx, c.vz), low = c.y - g.floor, up = I.up || 0, want = manned ? (up ? up * CLIMB : clamp((HANG - low) * 3, 0, 2)) : -5;
   c.vy = damp(c.vy, clamp(want, low < 6 ? -Math.max(1.2, low * 2.2) : -CLIMB, c.y > TOP - 8 ? Math.max(0, TOP - c.y) : CLIMB), up ? 2.2 : 3, dt);
   for (let i = 0; i < n; i++) {

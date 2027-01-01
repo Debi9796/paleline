@@ -99,7 +99,7 @@ class Eye {
   }
 }
 export const eye = new Eye();
-export const finalPC = (pass, C, prevVP) => { eye.make(pass); return pass(`uniform sampler2D tC,tB,tE,uNoise;uniform mat4 uPrev;uniform vec2 uPx;uniform float uBlur,uBody,uHurt,uT,uSpeed,uPower,uFade,uNight,uAsp,uDrops,uAim,uFocus;
+export const finalPC = (pass, C, prevVP) => { eye.make(pass); return pass(`uniform sampler2D tC,tB,tE,tO,uNoise;uniform mat4 uPrev;uniform vec2 uPx;uniform float uObj,uBlur,uBody,uHurt,uT,uSpeed,uPower,uFade,uNight,uAsp,uDrops,uAim,uFocus;
 #define GRAIN 1.25
 #define BODYGLOW 2.4
 #define GLOWMIX g=g*(1.-uGlowK.x*uGlowK.y)+bl*uGlowK.x+smudge(q,bl,ex);
@@ -111,6 +111,7 @@ vec3 smudge(vec2 q,vec3 bl,float ex){vec3 o=vec3(0.);float k=uFlare.w*smoothstep
  if(sun>0.)o+=vec3(1.,.93,.82)*sun*(.050*exp(-d*3.2)+.16*m*exp(-d*3.6)+.10*exp(-abs(s.y)*90.)*exp(-abs(s.x)*5.))/max(ex,.05);return o+bl*m*k*.10;}
 void main(){vec2 u=vUv,q=u-.5;float r2=dot(q*vec2(uAsp,1.),q*vec2(uAsp,1.)),wet=0.;if(uBody>.005)u=through(q,wet);
  vec2 vel=vec2(0.);float d=tx(tD,u).r;float lz=linz(d);if(uBlur>.01&&lz>uSelf){vec4 w=uIV*vec4(vpos(u,min(d,.9999995)),1.);vec4 p=uPrev*w;vel=(u-(p.xy/p.w*.5+.5))*uBlur*(.55+.35*uBody);float l=length(vel);vel*=min(1.,.035/max(l,1e-5));}
+ if(uObj>.5&&uBlur>.01){vec4 o=tx(tO,u);if(o.b>.5)vel=(o.rg*2.-1.)*.04*min(uBlur*1.7,1.);}
  vec3 c=vec3(0.),bl=tx(tB,u).rgb,st=vec3(0.);float ex=tx(tE,vec2(.5)).r,eb=sensor(ex),ca=(.0009+.0035*uHurt+.0014*uSpeed)*(.3+r2*2.4);
  if(uBody>.005){
   // one walk along the movement and out from the middle: blur, soft edges and colour fringes in the same looks
@@ -146,7 +147,7 @@ vec3 e=c+(c-b*.25)*sh;c=clamp(e,min(c,b*.25)*.72,max(c,b*.25)*1.35);}
  // while you aim, what lies far behind the target and the very near end of the gun go slightly soft. A chest camera is sharp all the way
  if(uAim*(1.-uBody)>.02){float f=max(uFocus,3.),px=1./(uPx.y*1080.),co=uAim*(1.-uBody)*px*clamp(abs(1./max(lz,.1)-1./f)*38.-.5,0.,lz<uSelf?1.7:3.4);if(co>.35){float a=ign(gl_FragCoord.xy,uFrame)*6.2831853,w=1.;vec3 s=c;for(int i=0;i<14*uOne;i++){float t=sqrt((float(i)+.5)/14.),b=a+float(i)*2.3999632;vec2 e=u+vec2(cos(b),sin(b))*t*co*uPx;float z=linz(tx(tD,e).r),k=z>lz-.05*lz?1.:.12;s+=min(tx(tC,e).rgb,vec3(30.))*k;w+=k;}c=mix(c,s/w,smoothstep(.35,.9,co));}}
 #endif
- ${SHOW}}`, { ...C, ...cam(), tC: null, tB: null, tE: null, uNoise: U.uNoise, uPrev: { value: prevVP }, uPx: new T.Vector2(), uBlur: 1, uBody: 0, uHurt: 0, uT: U.uT, uSpeed: 0, uPower: 0, uFade: 0, uNight: U.uNight, uAsp: 1.6, uDrops: 0, uAim: 0, uFocus: 20, uGlowK: new T.Vector4(0.1, 0.35, 0, 0) }); };
+ ${SHOW}}`, { ...C, ...cam(), tC: null, tB: null, tE: null, tO: null, uObj: 0, uNoise: U.uNoise, uPrev: { value: prevVP }, uPx: new T.Vector2(), uBlur: 1, uBody: 0, uHurt: 0, uT: U.uT, uSpeed: 0, uPower: 0, uFade: 0, uNight: U.uNight, uAsp: 1.6, uDrops: 0, uAim: 0, uFocus: 20, uGlowK: new T.Vector4(0.1, 0.35, 0, 0) }); };
 // ---- phones: the same camera with two looks for the fringes and one for the squares
 export const finalPhone = (own, C) => { const pc = eye.mat; eye.mat = null; eye.make(own); eye.phone = eye.mat; eye.mat = pc; return own(`uniform sampler2D tC,tB,uNoise;uniform vec2 uPx;uniform float uBody,uHurt,uT,uSpeed,uPower,uFade,uNight,uAsp,uDrops;flat in float vE;
 #define GRAIN 1.3

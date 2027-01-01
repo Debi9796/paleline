@@ -101,7 +101,7 @@ const geos = {}, get = (k, f) => (geos[k] ||= f()), part = (k, f) => get(k + f.n
 export function gunGeo(k) { const g = new MB(3000); frame(g, k); if (k === 'sawed') { g.m = new M4().makeTranslation(...HINGE); slide(g, k); } else { slide(g, k); g.m = seat(0); g.mat(BLACK, 0.45, 0, 0, 'gunp').bev(-0.0105, isSmg(k) ? -0.206 : -0.108, -0.0165, 0.0105, -0.01, 0.0165, 0.002); } g.m = null; return g.geo(); }
 export const geo = (k) => get(k, () => gunGeo(k));
 const mesh = (g) => { const m = new T.Mesh(g, WM); m.matrixAutoUpdate = false; m.frustumCulled = false; m.layers.set(0); m.layers.enable(1); m.userData.casc = 0; return m; };
-export const gunMesh = (k) => mesh(geo(k));
+export const gunMesh = (k) => { const m = mesh(geo(k)); m.userData.k = k; return m; };
 // the magazine in the gun, slid out along the grip by s metres
 function seat(s, o = new M4()) { return o.makeRotationX(LEAN).setPosition(SEAT[0], SEAT[1] - Math.cos(LEAN) * s, SEAT[2] - Math.sin(LEAN) * s); }
 

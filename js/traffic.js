@@ -1,4 +1,5 @@
 // Moving vehicles: somebody sits at the wheel, they keep left, obey the lights, turn at the crossings and so go round the city without end, brake for people, and can be vaulted, ridden or run across. Some stand at the kerb, waiting to be taken.
+import { Jets, NOZZLE } from './jets.js';
 import * as T from './lib/three.module.min.js';
 import { MB } from './gfx/mb.js';
 import { world as WM, worldI, glass as GM } from './gfx/mats.js';
@@ -10,7 +11,7 @@ import { Wreck } from './wreck.js';
 import { DRIVERS, SEAT, driverGeo, cabGeo, openUp } from './drivers.js';
 import { spotNear } from './fly.js';
 import { LABELS } from './sea.js';
-import { rng, clamp, lerp, damp, PI } from './util.js';
+import { rng, clamp, lerp, damp, smooth, PI } from './util.js';
 import { tune } from './tune.js';
 // what the Dev studio can change
 export const STREET = { cars: 1, pace: 1, people: 1 };
@@ -118,14 +119,22 @@ export function extras(g, k, col, d) {
   }
   return g;
 }
+// the chassis: a closed tray from sill to sill, arched over the fans, with a keel down the middle, and the two thrusters it carries at the back
+function belly(g, k, d) {
+  const t = TYPES[k], f = form(k), L = f.L - 0.03, M = PARTS(WHITE), zs = []; for (let z = -L; z < L; z += d ? 0.12 : 0.3) zs.push(z); for (const w of f.wh) for (const e of [-1, 1]) zs.push(w.z + e * (w.R + 0.03), w.z + e * (w.R - 0.03)); zs.push(L); zs.sort((a, b) => a - b);
+  const rows = zs.map((z) => { const a = f.half(z), y = f.side(z)[1][1], e = smooth(L - 0.5, L, Math.abs(z)), over = f.wh.some((w) => Math.abs(z - w.z) < w.R), h = [over ? 0.47 : f.fl(z) - 0.02, lerp(0.15, f.fl(z), e)], P = over ? [[a - 0.05, y + 0.01], [a - 0.07, h[0] + 0.03], [0.24, h[0]], [0.17, h[1] + 0.03], [0.13, h[1]]] : [[a - 0.03, y + 0.012], [a - 0.10, h[0]], [Math.min(a * 0.6, a - 0.12), Math.min(h[0], h[1] + 0.05)], [0.17, h[1] + 0.012], [0.13, h[1]]]; return [...P.map(([x, v]) => [x, v, z]), ...P.reverse().map(([x, v]) => [-x, v, z])].reverse(); });
+  g.mat([0.075, 0.08, 0.088], 0.55, 0.4, 0, 'plastic'); g.sheet(rows, { angle: 30 }); if (d) { g.mat(...M.steel); for (const z of [-0.7, 0, 0.7]) g.box(-0.62, f.fl(z) - 0.045, z - 0.03, 0.62, f.fl(z) - 0.015, z + 0.03); }
+  const was = g.m, n = [8, 14, 22][d], [x, y, z] = NOZZLE(t); for (const s of [1, -1]) { g.m = new T.Matrix4().makeRotationY(PI / 2).setPosition(s * x, y, z); g.mat(...M.steel).lathe([[-0.34, 0.07], [-0.22, 0.125], [-0.04, 0.12], [0, 0.10], [-0.02, 0.085], [-0.16, 0.07]], n, { angle: 40 }); g.mat([0.35, 0.8, 1], 0.4, 0, 3, 'glow').lathe([[-0.15, 0.07], [-0.15, 0]], n); } g.m = was;
+}
 // lift rings in the four corners, the light under them, fins at the tail and a line of light along the sill
 function rings(g, k, d) {
   const t = TYPES[k], f = form(k), n = [12, 20, 32][d], M = PARTS(WHITE), ICE = [[0.45, 0.85, 1], 0.4, 0, 6, 'glow'], was = g.m;
   for (const z of t.wz) for (const s of [1, -1]) {
     const x = s * (t.tr / 2 - 0.20), R = t.wr + 0.07, Y = 0.10; g.m = new T.Matrix4().makeRotationZ(PI / 2).setPosition(x, Y, z);
-    g.mat(...M.paint).lathe([[0.02, R - 0.09], [0, R - 0.05], [0.04, R], [0.17, R], [0.22, R - 0.06], [0.25, R - 0.12]], n, { angle: 40 }); g.mat(...M.trim).lathe([[0.25, R - 0.12], [0.30, 0.20], [0.52, 0.16], [0.54, 0]], n, { angle: 40 }); g.mat(...M.steel).lathe([[0.06, 0], [0.05, 0.07], [0.09, R - 0.10], [0.02, R - 0.09]], n, { angle: 40 }); g.mat(...ICE).lathe([[0.045, R - 0.19], [0.045, R - 0.12]], n).lathe([[0.045, R - 0.12], [0.045, R - 0.19]], n).lathe([[0.095, R + 0.004], [0.115, R + 0.004]], n);
+    g.mat(...M.paint).lathe([[0.02, R - 0.09], [0, R - 0.05], [0.04, R], [0.17, R], [0.22, R - 0.06], [0.25, R - 0.12]], n, { angle: 40 }); /* open at both ends: the fan turns in it (jets.js) */ g.mat(...M.trim).lathe([[0.25, R - 0.12], [0.23, R - 0.07], [0.02, R - 0.065]], n, { angle: 40 }).lathe([[0.03, 0], [0.05, 0.075], [0.24, 0.075], [0.29, 0]], n, { angle: 40 }); g.mat(...ICE).lathe([[0.045, R - 0.19], [0.045, R - 0.12]], n).lathe([[0.045, R - 0.12], [0.045, R - 0.19]], n).lathe([[0.095, R + 0.004], [0.115, R + 0.004]], n);
     // the arm that carries it, out of the middle of the car
-    g.m = was; g.mat(...M.trim).box(Math.min(s * 0.45, x), Y + 0.12, z - 0.10, Math.max(s * 0.45, x), Y + 0.30, z + 0.10); }
+    g.m = was; g.mat(...M.trim).box(Math.min(s * 0.16, x + s * (R - 0.06)), Y + 0.22, z - 0.035, Math.max(s * 0.16, x + s * (R - 0.06)), Y + 0.27, z + 0.035); }
+  belly(g, k, d);
   g.m = was; const L = f.L, y = f.up(-L + 0.4), W = f.W; for (const s of [1, -1]) { g.mat(...M.trim); const x = s * W * 0.80, p = (dx, h, z) => [x + s * dx, y + h, z]; for (const o of [0, 0.03]) { const q = [p(o, -0.04, -L + 0.85), p(o, -0.04, -L + 0.12), p(o + 0.10, 0.34, -L - 0.06), p(o + 0.10, 0.34, -L + 0.24)]; g.quad(...(s > 0 === o > 0 ? q.reverse() : q)); g.quad(...q.reverse()); } g.mat(...ICE).box(Math.min(s * (W - 0.02), s * (W + 0.008)), 0.300, t.wz[0] + 0.55, Math.max(s * (W - 0.02), s * (W + 0.008)), 0.318, t.wz[1] - 0.55); }
 }
 const lum = (c) => c[0] * 0.3 + c[1] * 0.6 + c[2] * 0.1;
@@ -243,7 +252,7 @@ export class Traffic {
     const mids = this.lanes.filter((l) => l.i > 0 && l.i < N); list.forEach((q, k) => { const L = mids[Math.floor(((k * 7 + 3) % mids.length))]; this.join({ ...q, v: 9, vmax: R.f(8.5, 12.5) * (q.ty === 'bus' || q.ty === 'flat' ? 0.85 : 1), x: 0, z: 0, y: 0, a: 0, horn: 0, spin: 0, steer: 0, off: 0, yo: 0, dizzy: 0, boxes: [] }, L, (((k * 0.618) % 1) * 2 - 1) * (HALF - 24)); });
     homes.forEach((q, k) => { const b = this.bays[k]; this.stand({ ...q, v: 0, vmax: R.f(9, 12), x: b.x, z: b.z, y: 0.155, a: b.a, horn: 0, spin: k, steer: 0, off: 0, yo: 0, dizzy: 0, boxes: [], home: b }); });
     this.roofed = { ...roof, v: 0, x: 0, y: 0, z: 0, a: 0, horn: 0, spin: 0, steer: 0, off: 0, yo: 0, dizzy: 0, boxes: [] }; this.flyers = this.parked.filter((c) => c.t.fly);
-    this.addBikes(n, mids); this.gates(); this.bayGeo(); this.M = new T.Matrix4(); this.update(0.016);
+    this.addBikes(n, mids); this.gates(); this.bayGeo(); this.M = new T.Matrix4(); this.jets = new Jets(this); this.update(0.016);
   }
   // about one motorbike to seven cars, each in a gap of its own, and some more on their stands at the kerb
   addBikes(n, mids) {
@@ -368,6 +377,11 @@ export class Traffic {
   voices(P) { const A = this.G.audio; if (!A?.carNear) return; const best = (this.loud ||= [{}, {}, {}, {}]); for (const b of best) { b.d = 70; b.c = null; } for (const c of this.cars) { const d = Math.hypot(c.x - P.x, P.y, c.z - P.z); if (d >= best[3].d) continue; let i = 3; while (i > 0 && best[i - 1].d > d) { best[i].d = best[i - 1].d; best[i].c = best[i - 1].c; i--; } best[i].d = d; best[i].c = c; } for (const b of best) if (b.c) A.carNear((b.c.id ||= ++this.ids), b.c.x, 0.6, b.c.z, b.c.v, VOICE[b.c.ty]); }
   inst(geo, n, o, mat = worldI) { if (!geo.boundingSphere) geo.computeBoundingSphere(); /* asked for later, when the points have already gone to the graphics card */ const m = new T.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); this.G.world.add(m, o); return m; }
   // hand every visible car and wheel to the graphics card: the fine shapes close to you, the plain ones further away
+  // the vehicles near you for the blur they leave (gfx/blur.js), nearest first, your own before all
+  movers() {
+    const D = this.G.drive, P = this.G.player.p, o = [], one = (c, m) => o.push([c, m, c.t.w / 2 + 0.1, c.t.h + 0.1, c.t.l / 2 + 0.12]); for (const l of [this.cars, this.friends || [], this.parked]) for (const c of l) { if (c === D.car || (l === this.parked && !c.v)) continue; const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < 90) o.push([d, c]); }
+    o.sort((a, b) => a[0] - b[0]); const near = o.splice(0).slice(0, 11); if (D.car && !D.car.bike && D.mat) one(D.car, D.mat); else if (D.car) one(D.car, (D.car.mv ||= new T.Matrix4()).makeRotationY(D.car.a).setPosition(D.car.x, D.car.y || 0, D.car.z)); for (const [, c] of near) one(c, (c.mv ||= new T.Matrix4()).makeRotationY(c.a).setPosition(c.x, c.y || 0, c.z)); return o;
+  }
   draw() {
     const P = this.G.dev?.pos || this.G.player?.p, px = P?.x || 0, pz = P?.z || 0, py = P?.y || 0, ms = this.meshes, W = this.wheels, far = this.low ? 60 : 150, rest = this.low ? 170 : 900, w = [0, 0]; for (const k in ms) ms[k][0].count = ms[k][1].count = 0; const see = this.see ||= [...Object.values(this.cabs).flat(), ...this.drivers.filter(Boolean)]; for (const m of see) m.count = 0; this.fleet?.begin();
     for (const l of [this.cars, this.parked, this.friends ||= []]) for (const c of l) {
@@ -375,7 +389,7 @@ export class Traffic {
       const wk = c.wk; if (!c.inside && !c.shut && !wk) { this.M.makeRotationY(c.a).setPosition(c.x, c.y, c.z); if (m.count < m.instanceMatrix.count) m.setMatrixAt(m.count++, this.M); if (f) this.inside(c); } else if (wk && f && !c.dead) { this.M.makeRotationY(c.a).setPosition(c.x, c.y, c.z); const q = this.cabs[c.ty]?.[0]; if (q && q.count < q.instanceMatrix.count) q.setMatrixAt(q.count++, this.M); this.driver(c); } else if (c.inside && l === this.friends) { /* you sit beside them */ this.M.makeRotationY(c.a).setPosition(c.x, c.y, c.z); this.driver(c); } if (d > far) continue;
       const t = c.t, S = Math.sin(c.a), K = Math.cos(c.a); for (let i = 0; i < (t.fly ? 0 : t.wz.length); i++) for (const s of [1, -1]) { if (wk?.wh?.[i * 2 + (s > 0 ? 0 : 1)]) continue; const u = t.wz[i], x = c.x + K * s * (t.tr / 2 + 0.004) + S * u, z = c.z - S * s * (t.tr / 2 + 0.004) + K * u; this.wheel(W[f].instanceMatrix.array, w[f]++, x, (c.wy ? c.wy[i * 2 + (s > 0 ? 0 : 1)] : c.y) + t.wr, z, c.a + (i === t.wz.length - 1 ? c.steer : 0) + (s > 0 ? 0 : PI), c.spin * s, t.wr); }
     }
-    this.wreck.wheels((b, low) => { if (w[1] >= W[1].instanceMatrix.count) return; const q = _q.copy(b.q); if (b.sd < 0) q.multiply(_half); this.M.compose(_p.set(0.1225, 0, 0).applyQuaternion(q).add(b.p), q, _s.set(0.245, b.r, b.r)); this.M.elements[13] += low; W[1].setMatrixAt(w[1]++, this.M); }, false);
+    this.jets?.update(); this.wreck.wheels((b, low) => { if (w[1] >= W[1].instanceMatrix.count) return; const q = _q.copy(b.q); if (b.sd < 0) q.multiply(_half); this.M.compose(_p.set(0.1225, 0, 0).applyQuaternion(q).add(b.p), q, _s.set(0.245, b.r, b.r)); this.M.elements[13] += low; W[1].setMatrixAt(w[1]++, this.M); }, false);
     this.fleet?.end(); for (const m of see) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; } for (const i of [0, 1]) { W[i].count = Math.min(w[i], W[i].instanceMatrix.count); W[i].visible = w[i] > 0; W[i].instanceMatrix.needsUpdate = true; for (const k in ms) { const m = ms[k][i]; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; } }
   }
   // what is behind the windows of a car whose place is in this.M. Nobody sits in the ones at the kerb

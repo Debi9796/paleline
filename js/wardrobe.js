@@ -17,6 +17,7 @@ export const PARTS = [
 ];
 export const OWN = '0000000', OTHER = '1003022'; // OTHER: the second runner in the menu
 const OLD = { track: '0002022', court: '0001052', street: '0001011', utility: '0001034', office: '0004045', smart: '0044045' }; // outfits saved before the parts came
+export const anyLook = () => Array.from({ length: 7 }, () => Math.floor(Math.random() * 6)).join('');
 export const lookOf = (w) => (typeof w !== 'string' ? OWN : /^[0-5]{7}$/.test(w) ? w : Object.hasOwn(OLD, w) ? OLD[w] : OWN);
 // top, legs: the colour at a spot of the body. x: to the side, y: height, 1 at the hips, z: to the front, all in body sizes; side: how far round the leg, 0 on its outside
 const TOPS = [null,

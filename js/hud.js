@@ -118,10 +118,10 @@ export class Hud {
     this.top(c, W, k, L); this.corner(c, W, k, L); if (L.car) this.dash(W, H, k, L); else { this.ammo(W, H, k, L); this.pace(W, H, k, L); } this.mid(c, W, H, k, L, dt); if (L.flying) this.fly(W, H, k, L); this.tell(L, k);
   }
 
-  // ---- speed: short white dashes that fly outwards past the sides of the picture, when you sprint and when you fall
+  // ---- speed: hardly visible streaks that fly outwards past the sides of the picture, when you sprint and when you fall
   rush(c, W, H, k) {
     const G = this.G, P = G.player, a = P.dead || P.state === 'drive' || G.set.motion === 0 ? 0 : Math.max(smooth(3.6, 7.5, P.speed) * (P.state === 'ground' || P.state === 'air' || P.state === 'wall' ? 0.9 : 0), P.state === 'air' || P.state === 'suit' ? smooth(9, 26, -P.v.y) : 0); this.rushA = damp(this.rushA || 0, a, 6, 1 / 60); if (this.rushA < 0.03) return;
-    const R = Math.hypot(W, H) / 2; c.lineCap = 'round'; for (let i = 0; i < 44; i++) { const h = (n) => { const v = Math.sin(i * 12.99 + n * 78.2) * 43758.5; return v - Math.floor(v); }, u = G.time * (1.5 + h(1)) + h(2), t = u - Math.floor(u), g = Math.floor(u) * 2.4 + i * 2.399, x = Math.cos(g), y = Math.sin(g) * 0.8; if (Math.abs(x) < 0.45) continue; const d = R * (0.56 + 0.42 * t), l = R * (0.035 + 0.06 * t); c.globalAlpha = this.rushA * 0.95 * Math.sin(t * PI); c.beginPath(); c.moveTo(W / 2 + x * d, H / 2 + y * d); c.lineTo(W / 2 + x * (d + l), H / 2 + y * (d + l)); this.line('#fff', (1.6 + 1.8 * h(3)) * k); } c.globalAlpha = 1; c.lineCap = 'butt';
+    const R = Math.hypot(W, H) / 2; c.lineCap = 'round'; for (let i = 0; i < 44; i++) { const h = (n) => { const v = Math.sin(i * 12.99 + n * 78.2) * 43758.5; return v - Math.floor(v); }, u = G.time * (1.5 + h(1)) + h(2), t = u - Math.floor(u), g = Math.floor(u) * 2.4 + i * 2.399, x = Math.cos(g), y = Math.sin(g) * 0.8; if (Math.abs(x) < 0.45) continue; const d = R * (0.56 + 0.42 * t), l = R * (0.035 + 0.06 * t); c.globalAlpha = this.rushA * 0.11 * Math.sin(t * PI); c.beginPath(); c.moveTo(W / 2 + x * d, H / 2 + y * d); c.lineTo(W / 2 + x * (d + l), H / 2 + y * (d + l)); this.line('#fff', (0.8 + 0.8 * h(3)) * k); } c.globalAlpha = 1; c.lineCap = 'butt';
   }
   // ---- slow motion: the edges darken and a small dial runs as slowly as the world does
   dusk(c, W, H, k) {

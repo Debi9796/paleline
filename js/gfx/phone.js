@@ -1,5 +1,6 @@
 // The picture for phones: two small shadow maps, one main pass, light shafts at a quarter of the size, one pass that blends frames, a short glow chain and one last pass to the screen.
 // Every target is cleared before it is drawn, so the chip never has to fetch old pixels back from memory.
+import { Movers } from './blur.js';
 import * as T from '../lib/three.module.min.js';
 import { U } from './mats.js';
 import { PACK } from './glsl.js';
@@ -37,31 +38,31 @@ ivec2 g=ivec2(gl_FragCoord.xy)&3;float k0=(float((g.x*5+g.y*11+((g.x&g.y)<<1))&1
 o0=vec4(clamp(1.-s*.235,0.,1.),sqrt(-p.z/70.),0.,1.);}`, { ...C, uPx: new T.Vector2() });
     this.mSoft = own(`uniform sampler2D tA;uniform vec2 uPx;void main(){float d0=linz(tx(tD,vUv).r);vec4 s=vec4(0.);float w=0.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec2 u=vUv+vec2(i,j)*uPx*1.34;float k=exp(-abs(linz(tx(tD,u).r)-d0)/(d0*.05+.05));vec4 c=tx(tA,u);s+=vec4(dec(c.rgb),c.a)*k;w+=k;}s/=w;o0=vec4(enc(s.rgb),s.a);}`, { ...C, tA: null, uPx: new T.Vector2() });
     // adds the shafts and blends with the frame before, which also takes care of jagged edges
-    this.mMix = own(`uniform sampler2D tC,tH,tV,tA;uniform vec3 uAmbZ,uAmbH;uniform vec2 uPa;uniform mat4 uPrev;uniform vec2 uPx;uniform float uReset;vec3 sq(vec3 c){return c/(1.+max(c.r,max(c.g,c.b)));}vec3 un(vec3 c){return c/max(1.-max(c.r,max(c.g,c.b)),4e-3);}
+    this.mMix = own(`uniform sampler2D tC,tH,tV,tA,tO;uniform float uObj;uniform vec3 uAmbZ,uAmbH;uniform vec2 uPa;uniform mat4 uPrev;uniform vec2 uPx;uniform float uReset;vec3 sq(vec3 c){return c/(1.+max(c.r,max(c.g,c.b)));}vec3 un(vec3 c){return c/max(1.-max(c.r,max(c.g,c.b)),4e-3);}
 // contact shade falls on light from the sky only: a spot much brighter than that stands in the sun or under a lamp
 vec3 shade(vec3 c,float ao,float am){return c*mix(ao,1.,smoothstep(1.5,4.,dot(c,vec3(.3,.59,.11))/am));}
 void main(){vec4 v=tx(tV,vUv);v.rgb=dec(v.rgb);float z9=sqrt(min(linz(tx(tD,vUv).r),70.)/70.),ao=0.,aw=1e-3,am=dot(uAmbZ+uAmbH,vec3(.02,.04,.01))+1e-3;vec2 ab=(floor(vUv/uPa-.5)+1.)*uPa;for(int i=0;i<4;i++){vec2 q=tx(tA,ab+uPa*(vec2(i&1,i>>1)*2.-1.)).rg;float k=max(0.,1.-abs(q.g-z9)*28.)+1e-3;ao+=q.r*k;aw+=k;}ao=(ao+1e-3)/aw;ao*=ao;
 #define S(o) sq(min(shade(dec(tx(tC,vUv+uPx*o).rgb),ao,am),vec3(200.))*v.a+v.rgb)
 vec3 c0=S(vec2(0.)),a=S(vec2(1.,0.)),b=S(vec2(-1.,0.)),c=S(vec2(0.,1.)),d=S(vec2(0.,-1.));if(!(dot(c0,vec3(1.))<9.))c0=vec3(0.);
-float z=tx(tD,vUv).r;z=min(z,min(tx(tD,vUv+uPx).r,tx(tD,vUv-uPx).r));float lz=linz(z);vec2 pu=vUv;if(lz>1.15){vec4 w=uIV*vec4(vpos(vUv,min(z,.9999995)),1.),q=uPrev*w;pu=q.xy/q.w*.5+.5;}
+float z=tx(tD,vUv).r;z=min(z,min(tx(tD,vUv+uPx).r,tx(tD,vUv-uPx).r));float lz=linz(z);vec2 pu=vUv;if(lz>1.15){vec4 w=uIV*vec4(vpos(vUv,min(z,.9999995)),1.),q=uPrev*w;pu=q.xy/q.w*.5+.5;}if(uObj>.5){vec4 o=tx(tO,vUv);if(o.b>.5)pu=vUv-(o.rg*2.-1.)*.04;}
 if(uReset>.5||any(lessThan(pu,vec2(0.)))||any(greaterThan(pu,vec2(1.)))){o0=vec4(enc(un(c0)),1.);return;}
-vec3 lo=min(c0,min(min(a,b),min(c,d))),hi=max(c0,max(max(a,b),max(c,d))),m=(c0+a+b+c+d)*.2;lo=mix(lo,m,.12);hi=mix(hi,m,.12);vec3 h=clamp(sq(dec(tx(tH,pu).rgb)),lo,hi);float mv=length((pu-vUv)/uPx),k=lz<1.15?.4:mix(.11,.26,clamp(mv*.08,0.,1.));vec3 o=mix(h,c0,k);if(!(dot(o,vec3(1.))<9.))o=c0;o0=vec4(enc(un(o)),1.);}`, { ...C, tC: null, tH: null, tV: null, tA: null, uPa: new T.Vector2(), uAmbZ: U.uAmbZ, uAmbH: U.uAmbH, uPrev: { value: p.prevVP }, uPx: new T.Vector2(), uReset: 1 });
+vec3 lo=min(c0,min(min(a,b),min(c,d))),hi=max(c0,max(max(a,b),max(c,d))),m=(c0+a+b+c+d)*.2;lo=mix(lo,m,.12);hi=mix(hi,m,.12);vec3 h=clamp(sq(dec(tx(tH,pu).rgb)),lo,hi);float mv=length((pu-vUv)/uPx),k=lz<1.15?.4:mix(.11,.26,clamp(mv*.08,0.,1.));vec3 o=mix(h,c0,k);if(!(dot(o,vec3(1.))<9.))o=c0;o0=vec4(enc(un(o)),1.);}`, { ...C, tC: null, tH: null, tV: null, tA: null, tO: null, uObj: 0, uPa: new T.Vector2(), uAmbZ: U.uAmbZ, uAmbH: U.uAmbH, uPrev: { value: p.prevVP }, uPx: new T.Vector2(), uReset: 1 });
     this.mDown = own(`uniform sampler2D tC;uniform vec2 uPx;uniform float uFirst;vec3 s(vec2 o){vec3 c=dec(tx(tC,vUv+o*uPx).rgb);return uFirst>.5?c/(1.+dot(c,vec3(.3))*.08):c;}void main(){o0=vec4(enc((s(vec2(-1.,-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.,1.)))*.25),1.);}`, { tC: null, uPx: new T.Vector2(), uFirst: 0 });
     this.mUp = own(`uniform sampler2D tC,tB;uniform vec2 uPx;vec3 s(vec2 o){return dec(tx(tC,vUv+o*uPx).rgb);}void main(){o0=vec4(enc(dec(tx(tB,vUv).rgb)+(s(vec2(-.7,-.7))+s(vec2(.7,-.7))+s(vec2(-.7,.7))+s(vec2(.7,.7)))*.2125),1.);}`, { tC: null, tB: null, uPx: new T.Vector2() });
     const E = `#ifdef LDR\n#define readE(t) (dot(texelFetch(t,ivec2(0),0).rg,vec2(65280.,255.)/65535.)*4.)\n#define showE(e,L) o0=vec4(floor(clamp((e)*.25,0.,1.)*255.99)/255.,fract(clamp((e)*.25,0.,1.)*255.99),0.,1.)\n#else\n#define readE(t) texelFetch(t,ivec2(0),0).r\n#define showE(e,L) o0=vec4(e,L,0.,1.)\n#endif\n`; this.pack = (this.fmt.ldr ? '#define LDR\n' : '') + E;
     this.mExp = own(E + EXP_FS, { uTwi: U.uTwi, uWx: U.uWx, tC: null, tP: null, uDt: 0.016, uNight: U.uNight, uReset: 1 });
-    this.mFinal = finalPhone(own, C);
+    this.mFinal = finalPhone(own, C); this.move = new Movers(p, own, C, true);
     // the exposure is one number, so it is read once per corner instead of once per pixel
     this.mFinal.vertexShader = `precision highp float;precision highp sampler2D;out vec2 vUv;uniform sampler2D tE;flat out float vE;\n${this.fmt.ldr ? '#define LDR\n' : ''}${E}void main(){vUv=uv;vE=readE(tE);gl_Position=vec4(position.xy,0.,1.);}`;
-    this.shaders = [this.mSky, this.mAO, this.mVol, this.mSoft, this.mMix, this.mDown, this.mUp, this.mExp, this.mFinal];
+    this.shaders = [this.mSky, this.mAO, this.mVol, this.mSoft, this.mMix, this.mDown, this.mUp, this.mExp, this.mFinal, this.move.m, this.move.trail];
   }
   // shadow maps and the reflection cube, made by the pipeline when this level is switched on
   shadowMap(S) { const t = new T.WebGLRenderTarget(S, S, { depthBuffer: true, minFilter: T.NearestFilter, magFilter: T.NearestFilter, format: T.RedFormat, type: T.UnsignedByteType }); t.depthTexture = new T.DepthTexture(S, S, T.UnsignedShortType); t.depthTexture.compareFunction = T.LessEqualCompare; t.depthTexture.minFilter = t.depthTexture.magFilter = T.LinearFilter; return t; }
-  free() { for (const k of ['main', 'vol', 'vol2', 'ao']) { this[k]?.dispose(); this[k] = null; } for (const k of ['hist', 'bl', 'bu']) { this[k]?.forEach((t) => t.dispose()); this[k] = null; } }
+  free() { for (const k of ['main', 'vol', 'vol2', 'ao', 'obj', 'out']) { this[k]?.dispose(); this[k] = null; } for (const k of ['hist', 'bl', 'bu']) { this[k]?.forEach((t) => t.dispose()); this[k] = null; } }
   size(W, H) {
     this.free(); const { light, alpha, history } = this.fmt, rt = this.rt, q = (n) => Math.max(4, Math.ceil(n));
     this.main = rt(W, H, { ...light, depthBuffer: true }); this.main.depthTexture = new T.DepthTexture(W, H, T.UnsignedIntType);
-    this.vol = rt(q(W / 4), q(H / 4), alpha); this.vol2 = rt(q(W / 4), q(H / 4), alpha); this.ao = rt(q(W / 2), q(H / 2), { format: T.RGFormat, type: T.UnsignedByteType }); this.hist = [rt(W, H, history), rt(W, H, history)];
+    this.vol = rt(q(W / 4), q(H / 4), alpha); this.vol2 = rt(q(W / 4), q(H / 4), alpha); this.ao = rt(q(W / 2), q(H / 2), { format: T.RGFormat, type: T.UnsignedByteType }); this.hist = [rt(W, H, history), rt(W, H, history)]; if (this.p.q.desk) { this.obj = rt(q(W / 2), q(H / 2), { format: T.RGBAFormat, type: T.UnsignedByteType }); this.out = rt(W, H, history); }
     this.bl = [4, 8, 16, 32].map((n) => rt(q(W / n), q(H / n), light)); this.bu = [4, 8, 16].map((n) => rt(q(W / n), q(H / n), light));
   }
   go(m, t, o) { const p = this.p; if (o) for (const k in o) { const u = m.uniforms[k]; u.value?.isVector2 ? u.value.copy(o[k]) : (u.value = o[k]); } p.quad.material = m; p.r.setRenderTarget(t); p.r.clear(true, !t, false); p.r.render(p.qs, p.qc); }
@@ -87,9 +88,9 @@ vec3 lo=min(c0,min(min(a,b),min(c,d))),hi=max(c0,max(max(a,b),max(c,d))),m=(c0+a
     if (!p.warming) for (const o of casters) { const w = o.userData.away; if (!o.visible || w === undefined) continue; if ((o.userData.trim && w > q.trim) || (o.userData.clutter && w > q.clutter) || w > o.userData.near) p.hide(o); else if (o.userData.ball && w > NEAR_BODY) this.simplify(o); } p.lod(casters, (2 * q.lod) / (P0.elements[5] * H));
     r.render(p.scene, cam); this.restore(); p.showAll(); p.keep(this.main.depthTexture, null, P0);
     pickLamps(cam, q.lamps); this.go(this.mAO, this.ao, { uPx: this.px(this.main) }); this.go(this.mVol, this.vol2); this.go(this.mSoft, this.vol, { tA: this.vol2.texture, uPx: this.px(this.vol2) });
-    const A = this.hist[f & 1], B = this.hist[(f + 1) & 1]; this.go(this.mMix, A, { tC: this.main.texture, tH: B.texture, tV: this.vol.texture, tA: this.ao.texture, uPa: this.pa.set(1 / this.ao.width, 1 / this.ao.height), uPx: this.px(A), uReset: p.reset ? 1 : 0 });
+    const A = this.hist[f & 1], B = this.hist[(f + 1) & 1]; const L = p.lens, mv = this.obj && p.movers && this.move.take(p.movers()) && !p.reset; if (mv) this.go(this.move.m, this.obj); this.go(this.mMix, A, { ...(this.obj && { tO: this.obj.texture, uObj: mv ? 1 : 0 }), tC: this.main.texture, tH: B.texture, tV: this.vol.texture, tA: this.ao.texture, uPa: this.pa.set(1 / this.ao.width, 1 / this.ao.height), uPx: this.px(A), uReset: p.reset ? 1 : 0 });
     let src = A; for (let i = 0; i < 4; i++) { this.go(this.mDown, this.bl[i], { tC: src.texture, uPx: this.px(src), uFirst: i ? 0 : 1 }); src = this.bl[i]; } for (let i = 2; i >= 0; i--) { this.go(this.mUp, this.bu[i], { tC: src.texture, tB: this.bl[i].texture, uPx: this.px(src) }); src = this.bu[i]; }
     const e0 = this.exp[f & 1], e1 = this.exp[(f + 1) & 1]; this.go(this.mExp, e0, { tC: this.bl[3].texture, tP: e1.texture, uDt: dt, uReset: p.expReset === false ? 0 : 1 }); p.expReset = false;
-    const L = p.lens; this.go(this.mFinal, p.target || null, { tC: A.texture, tB: this.bu[0].texture, tE: e0.texture, uPx: this.px(A), uBody: L.body, uHurt: L.hurt, uSpeed: L.speed, uPower: L.power, uFade: L.fade, uAsp: p.outW / p.outH, uDrops: L.drops }); p.rain.draw(p.target || null, e0.texture, dt); p.prevVP.copy(p.VP); p.reset = false;
+    const tr = mv && L.blur > 0.01; if (tr) { this.go(this.move.trail, this.out, { tC: A.texture, tO: this.obj.texture, uWorld: L.ride ? L.blur : 0 }); } this.go(this.mFinal, p.target || null, { tC: (tr ? this.out : A).texture, tB: this.bu[0].texture, tE: e0.texture, uPx: this.px(A), uBody: L.body, uHurt: L.hurt, uSpeed: L.speed, uPower: L.power, uFade: L.fade, uAsp: p.outW / p.outH, uDrops: L.drops }); p.rain.draw(p.target || null, e0.texture, dt); p.prevVP.copy(p.VP); p.reset = false;
   }
 }

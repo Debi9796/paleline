@@ -7,7 +7,7 @@ import { Bolt } from './gfx/bolt.js';
 import { SKY } from './gfx/clouds.js';
 import { rainMap } from './tex.js';
 // what each kind of weather is heading for
-const GOAL = { clear: { over: 0, rain: 0, storm: 0, wind: 1.4 }, fog: { over: 0.34, rain: 0, storm: 0, wind: 0.8, fog: 1 }, cloud: { over: 0.82, rain: 0, storm: 0, wind: 3.2 }, rain: { over: 1, rain: 0.62, storm: 0, wind: 4.2 }, storm: { over: 1, rain: 1, storm: 1, wind: 10.5 }, snow: { over: 0.92, rain: 0, storm: 0, wind: 1.8, snow: 1 } };
+const GOAL = { clear: { over: 0, rain: 0, storm: 0, wind: 1.4 }, fog: { over: 0.34, rain: 0, storm: 0, wind: 0.8, fog: 1 }, cloud: { over: 0.82, rain: 0, storm: 0, wind: 3.2 }, rain: { over: 1, rain: 0.62, storm: 0, wind: 4.2 }, drizzle: { over: 0.45, rain: 0.16, storm: 0, wind: 1.6 }, storm: { over: 1, rain: 1, storm: 1, wind: 10.5 }, snow: { over: 0.92, rain: 0, storm: 0, wind: 1.8, snow: 1 } };
 const SOUND = 343; // metres per second
 const toward = (a, b, step) => (a < b ? Math.min(b, a + step) : Math.max(b, a - step));
 const R = (a, b) => a + (b - a) * Math.random();

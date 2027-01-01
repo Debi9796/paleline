@@ -1,6 +1,6 @@
-// The music: a hard techno track for every race, slow synthwave for the rest of the time. All of it is composed in tools/music/tracks.js. Both lists are shuffled, and no track plays twice in a row
-export const LISTS = { race: ['razor', 'volt', 'shift', 'courier'], city: ['dusk', 'neon', 'drift'] }, TAIL = { race: 2, city: 5 }; // seconds a track rings on for, while the next one already begins
-const LEVEL = { volt: 0.8 }; // this one is cut louder than the others
+// The music: a hard techno track for every race, twelve songs in as many moods for the rest of the time. All of it is composed in tools/music/tracks.js. Both lists are shuffled, and no track plays twice in a row
+export const LISTS = { race: ['razor', 'volt', 'shift', 'courier'], city: ['dusk', 'neon', 'drift', 'lowrider', 'monsoon', 'metro', 'rooftop', 'arcade', 'alley', 'harbour', 'sprint', 'lantern'] }, TAIL = { race: 2, city: 5 }; // seconds a track rings on for, while the next one already begins
+const LEVEL = { volt: 0.8, harbour: 0.6 }; // these are louder than the others
 const get = (c, n) => fetch(new URL(`../assets/snd/${n}.txt`, import.meta.url)).then((r) => { if (!r.ok) throw new Error('Status ' + r.status); return r.text(); }).then((t) => c.decodeAudioData(Uint8Array.from(atob(t.trim()), (q) => q.charCodeAt(0)).buffer));
 
 export class Score {

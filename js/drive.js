@@ -32,7 +32,12 @@ for (const k in BIKES) SPEC[k] = { ...BIKES[k], turn: 0.75 };
 export const CAR = { pull: 1, top: 1, grip: 1, brake: 1, turn: 1 };
 tune('Cars', 'car', CAR, [['pull', 'Pull', 0.2, 4, 0.05, 'x'], ['top', 'Top speed', 0.2, 3, 0.05, 'x'], ['grip', 'Grip of the tyres', 0.2, 3, 0.05, 'x'], ['brake', 'Brakes', 0.1, 3, 0.05, 'x'], ['turn', 'Turning in', 0.3, 3, 0.05, 'x']]);
 // getting in and out, in seconds: the door opens, you move, the door closes behind you
-export const GET_IN = 0.80, GET_OUT = 0.60;
+export const GET_IN = 1.75, GET_OUT = 0.60;
+const QUICK = GET_IN / 0.8; // who jumps in, off the street or out of the air, has no time for all of this
+// getting in one thing after another, in seconds: you lean in and take hold of the wheel, the leg next to it goes in, you let yourself down after your hand, the other leg follows, and the free hand pulls the door shut (openness). The same for you and for how friends see you
+export const entry = (q) => ({ head: 0.56 * smooth(0, 0.42, q) + 0.44 * smooth(0.66, 1.24, q), lean: smooth(0.05, 0.42, q) * (1 - smooth(0.70, 1.2, q)), near: smooth(0.46, 0.90, q), far: smooth(0.86, 1.28, q), drop: smooth(1.02, 1.20, q) * (1 - smooth(1.20, 1.55, q)), glance: smooth(1.0, 1.22, q) * (1 - smooth(1.5, GET_IN, q)) });
+// which hand takes the wheel while you still stand outside: the one away from the hinge side, if the wheel is on this side of the car
+export const firstHand = (ty, d) => (d !== 'R' && d !== 'L' ? null : sideOf(d) === Math.sign(eyeAt(ty)[0]) ? (d === 'R' ? 'L' : 'R') : null);
 const SWING = 1.08, DOOR = 0.75, pillar = (S) => S.eye[2] - 0.42;
 const RIM = 0.178, TUBE = 0.0145, HOME = { R: PI + 0.3, L: -0.3 }, FOLLOW = 0.3, NAMES = ['R', 'L']; // the rim, half its thickness, and where the hands lie on it: just under nine and three, nearest to you. FOLLOW: how far they go along with it, in radians
 const LK = new T.Matrix4(), UPV = new V(0, 1, 0), M0 = new V(), M3 = new V(), v1 = new V(), v4 = new V(), v2 = new V(), v3 = new V(), q1 = new Q(), q2 = new Q(), e1 = new E(), M1 = new T.Matrix4(), M2 = new T.Matrix4(), IN = { th: 0, br: 0, steer: 0, hand: 0 };
@@ -48,12 +53,12 @@ export const seatsOf = (ty) => (SPEC[ty] ? (ty === 'shuttle' ? 6 : FOUR.has(ty) 
 // a door by its name: R and L in front, r and l behind them, T the tailgate. Which one belongs to a seat
 export const doorFor = (ty, n) => (n > 3 ? 'T' : n > 1 ? (n % 2 ? 'r' : 'l') : n ? 'L' : 'R');
 export const DOORS = ['R', 'L', 'r', 'l', 'T'];
-const sideOf = (d) => (d === 'R' || d === 'r' ? -1 : 1), span = (ty, d) => (d === 'r' || d === 'l' ? rearDoor(ty) : [pillar(SPEC[ty]), DOOR]);
+export const sideOf = (d) => (d === 'R' || d === 'r' ? -1 : 1), span = (ty, d) => (d === 'r' || d === 'l' ? rearDoor(ty) : [pillar(SPEC[ty]), DOOR]);
 export const eyeAt = (ty, n = 0) => { const [x, y, z] = SPEC[ty].eye; return n ? [n > 1 && n % 2 ? x : -x, y, z - (n > 3 ? 1.76 : n > 1 ? 0.86 : 0)] : [x, y, z]; };
 // where a passenger's hand rests: on the ledge of the window beside them. In the space of the car
 export const ledge = (ty, n) => { const [x, , z] = eyeAt(ty, n), B = shell(ty), s = Math.sign(x), u = z + 0.27; return [s * (B.half(u) * 0.955 - 0.06), B.waist(u) + 0.035, u, s]; };
 // how far a door is open while somebody uses it. q: seconds as in `in`, or 100 and more on the way out. pre: how long they stood outside first
-export const openness = (q, pre) => (q >= 100 ? smooth(0, 0.26, q - 100) : (pre ? smooth(0.6, 1.0, q + pre) : smooth(0, 0.26, q)) * (1 - smooth(0.60, GET_IN + 0.06, q)));
+export const openness = (q, pre) => (q >= 100 ? smooth(0, 0.26, q - 100) : (pre ? smooth(0.6, 1.0, q + pre) : smooth(0, 0.26, q)) * (1 - smooth(1.36, GET_IN, q)));
 // the way of the head from where you stand to beside the open door, in the space of the car: to the handle, back from the door as it swings, round to the opening. The same for you and for how friends see you
 export function approach(ty, d, t, pull, from, out) {
   const W = TYPES[ty].w / 2, L = TYPES[ty].l / 2, s = sideOf(d), [a, b] = span(ty, d), y = 1.6, H = TYPES[ty].h, P = from.y > H + 0.9 && d !== 'T' ? /* off the roof: down on your knees at its edge, a hand on the door below, and in with a swing */ [[s * (W - 0.15), H + 0.62, a + 0.2], [s * (W + 0.2), H + 0.42, a], [s * (W + 0.62), y - 0.1, pull ? a : a + 0.3 * (b - a)]] : d === 'T' ? [[0.2, y, -L - 0.62], [0.35, y, -L - 1.15], [0.1, y - 0.1, -L - 0.55]] : [[s * (W + 0.6), y, a - 0.12], [s * (W + 1), y, a - 0.75], [s * (W + (pull ? 0.72 : 0.78)), y - (pull ? 0.12 : 0), pull ? a - 0.3 : a + 0.1 * (b - a)]], k = [smooth(0, 0.38, t), smooth(0.55, 0.88, t), smooth(0.85, 1.12, t)];
@@ -92,7 +97,7 @@ export class Drive {
   get eye() { return eyeAt(this.car.ty, this.guest?.n); }
   // the hand on the window side goes up on to its ledge once you sit, and stays there
   rest(n) {
-    const g = this.guest; if (!g || this.out || this.in < 1.5) return null; const [x, y, z, s] = ledge(this.car.ty, g.n); if ((s > 0 ? 'L' : 'R') !== n) return null; const h = (this.rh ||= { p: new V(), d: new V(), u: new V(), f: 0.25, swing: 0.5, rad: 0, rate: 5 });
+    const g = this.guest; if (!g || this.out || this.in < GET_IN + 0.7) return null; const [x, y, z, s] = ledge(this.car.ty, g.n); if ((s > 0 ? 'L' : 'R') !== n) return null; const h = (this.rh ||= { p: new V(), d: new V(), u: new V(), f: 0.25, swing: 0.5, rad: 0, rate: 5 });
     h.p.set(x, y, z).applyMatrix4(this.mat); h.d.set(-s * 0.12, -0.05, 1).normalize().transformDirection(this.mat); h.u.set(-s, 0.25, 0).normalize().transformDirection(this.mat); return h;
   }
   reach(P) { return 6 + clamp(-P.v.y, 0, 40) * 0.12; } // the faster you fall, the shorter the moment
@@ -161,9 +166,9 @@ export class Drive {
   // Cars you left far behind, out of sight: they drive themselves, so they go back to their charging place or into the traffic
   tidy(o) { const G = this.G, t = G.traffic, P = G.player.p; for (const c of o) { if (c.inside || this.roll.includes(c) || (c.sid && G.race.city) /* friends see it standing here */) continue; const d = Math.hypot(c.x - P.x, c.z - P.z), lane = t.ground(c.x, c.z) < 0.1; if (d < (lane ? 70 : 240) || (d < 300 && G.inView?.(c.x, 1, c.z))) continue; if (c.home) { if (this.broken(c) && !c.dead) { /* repaired while nobody looks */ if (c.wk) t.wreck.free(c.wk); c.dmg = 0; c.told = false; } const h = c.home; if (Math.hypot(h.x - P.x, h.z - P.z) < 60 || t.parked.some((q) => q !== c && Math.hypot(q.x - h.x, q.z - h.z) < 5.2)) continue; c.x = h.x; c.z = h.z; c.a = h.a; this.settle(c); t.fit(c); } else { const L = t.lanes.find((l) => l.i > 0 && l.i < 9 && !l.cars.some((q) => q.s * l.d < -t.E + 24) && Math.hypot((l.ax ? -t.E * l.d : l.c) - P.x, (l.ax ? l.c : -t.E * l.d) - P.z) > 120); if (!L) continue; t.parked.splice(t.parked.indexOf(c), 1); c.v = 8; t.join(c, L, -t.E * L.d); } break; } }
   ride(dt, I) {
-    if (this.car.bike) return this.moto.ride(dt, I); const G = this.G, P = G.player, c = this.car, was = this.in; /* in from the other side you slide across to the wheel */ this.in += this.in > 0 && this.in < GET_IN && this.walked ? dt / (this.doorS === 'T' || sideOf(this.doorS) === Math.sign(this.eye[0]) ? 1.25 : 2) : dt; if (this.in < 0) { if (was + this.pre < 0.45 && this.in + this.pre >= 0.45) G.audio?.click?.(0.5); if (this.pull) this.haul(dt); } if (this.out) { this.out.t += dt; if (this.out.t > GET_OUT) { this.leave(); return; } } this.doorK = c.dead ? 0 : openness(this.phase, this.walked ? this.pre : 0); if (!this.out && !this.slam && this.in > GET_IN) { this.slam = true; G.audio?.carDoor?.(); }
+    if (this.car.bike) return this.moto.ride(dt, I); const G = this.G, P = G.player, c = this.car, was = this.in; /* in from the other side you slide across to the wheel */ this.in += this.in >= 0 && this.in < GET_IN ? (this.walked ? dt / (this.doorS === 'T' || sideOf(this.doorS) === Math.sign(this.eye[0]) ? 1 : 1.4) : dt * QUICK) : dt; if (this.in < 0) { if (was + this.pre < 0.45 && this.in + this.pre >= 0.45) G.audio?.click?.(0.5); if (this.pull) this.haul(dt); } if (this.out) { this.out.t += dt; if (this.out.t > GET_OUT) { this.leave(); return; } } this.doorK = c.dead ? 0 : openness(this.phase, this.walked ? this.pre : 0); if (!this.out && !this.slam && this.in > GET_IN) { this.slam = true; G.audio?.carDoor?.(); }
     if (this.guest) return this.along(dt, I);
-    if (G.arms?.cur && !G.arms.busy) G.arms.pick(G.arms.cur); const on = this.in > 0.62 && !this.out && !P.dead; IN.th = IN.br = IN.steer = IN.hand = 0;
+    if (G.arms?.cur && !G.arms.busy) G.arms.pick(G.arms.cur); const on = this.in > 1.36 && !this.out && !P.dead; IN.th = IN.br = IN.steer = IN.hand = 0;
     // stick and keys: forward pulls, back brakes and then reverses
     const f = c.vx * Math.sin(c.a) + c.vz * Math.cos(c.a); if (on) { const y = Math.abs(I.my) < 0.08 ? 0 : I.my; if (y > 0) f < -0.6 ? (IN.br = y) : (IN.th = y); else if (y < 0) f > 0.6 ? (IN.br = -y) : (IN.th = y); IN.steer = clamp(I.mx, -1, 1); IN.hand = I.jumpHeld ? 1 : 0; } else IN.br = 1; IN.up = on ? (I.jumpHeld ? 1 : 0) - (I.downHeld ? 1 : 0) : 0;
     if (this.broken(c) && !c.dead) { IN.th = 0; IN.up = c.t.fly ? -1 : 0; if (!c.told) { c.told = true; G.hud.toast('The motor is finished. Find another car', 3); } }
@@ -268,7 +273,7 @@ export class Drive {
   // looking around: the mouse turns the view inside the car, and it drifts back to the road
   gaze(dt, I) {
     const P = this.G.player, c = this.car, base = c.a + PI, seen = this.lastYaw === null ? 0 : wrap(P.yaw - this.lastYaw); this.look = this.out3 > 0 ? wrap(this.look + seen) : clamp(this.look + seen, -2.6, 2.6); const pit = P.pitch - (this.lastPit ?? P.pitch); if (Math.abs(seen) + Math.abs(pit) > 0.0004) this.quiet = 0.9; else this.quiet -= dt; void I;
-    const k = this.quiet > 0 ? 0 : Math.min(1, 0.25 + Math.abs(c.v) / 9), aim = this.out3 > 0 ? -0.13 : (this.G.W < this.G.H ? -0.04 : -0.125) - (c.bike ? 0.165 : 0); this.look = damp(this.look, 0, 2.6 * k, dt); P.pitch = clamp(damp(P.pitch, aim, 2.2 * k, dt), -1.0, this.out3 > 0 ? 0.35 : 0.75); P.yaw = wrap(base + this.look); this.lastYaw = P.yaw; this.lastPit = P.pitch;
+    const k = this.quiet > 0 ? 0 : Math.min(1, 0.25 + Math.abs(c.v) / 9), going = this.walked && this.in < GET_IN, aim = this.out3 > 0 ? -0.13 : (this.G.W < this.G.H ? -0.04 : -0.125) - (c.bike ? 0.165 : 0); this.look = damp(this.look, 0, going && this.quiet <= 0 ? 2.4 * smooth(0.2, 0.8, this.in) : 2.6 * k, dt); P.pitch = clamp(damp(P.pitch, aim, 2.2 * k, dt), -1.0, this.out3 > 0 ? 0.35 : 0.75); P.yaw = wrap(base + this.look); this.lastYaw = P.yaw; this.lastPit = P.pitch;
   }
   // ---- the camera behind the car. It hangs back a little: it follows where the car goes and not where its nose points, so a slide shows the side of the car
   swap() { const S = this.G.set; S.chase = S.chase === false; this.G.save(); this.G.hud.toast(S.chase ? 'View from behind' : 'First person view', 1.6); }
@@ -294,11 +299,11 @@ export class Drive {
     const c = this.car, G = this.G, P = G.player, E = this.eye, m = G.set?.motion ?? 1, h = this.head, t = c.tilt, at = Math.abs(c.v);
     // your head hangs on your neck like a weight on a spring: thrown outwards in a bend, forward when you brake, up and down with the road. You look into the bend before the car gets there
     sway(h, 'x', clamp(-c.al * 0.0085, -0.085, 0.085) * m, 8, 0.5, dt); sway(h, 'z', clamp(-c.ax * 0.009, -0.07, 0.10) * m, 7, 0.5, dt); sway(h, 'y', clamp(-t.vy * 0.05, -0.05, 0.05) * m, 11, 0.4, dt); sway(h, 'nod', clamp(c.ax * 0.0055, -0.055, 0.03) * m, 7, 0.45, dt); sway(h, 'tip', clamp(-c.al * 0.006, -0.05, 0.05) * m, 6, 0.6, dt); sway(h, 'bend', clamp((c.w || 0) * 0.3, -0.34, 0.34) * smooth(2, 9, at) * m, 5.5, 1, dt);
-    if (U.uSelf) U.uSelf.value = this.in < 0.6 || this.out ? 1.15 : c.t.l * 0.5 + 0.55; const T0 = G.time, v = Math.abs(c.v), buzz = (0.0007 + 0.0016 * smooth(8, 38, v) + 0.0012 * Math.min(1, c.slip || 0)) * m * smooth(1, 5, v), sk = (G.shake || 0) ** 2 * m, n = (k) => Math.sin(T0 * (31 + k * 7) + k * 2) * Math.sin(T0 * (17 + k * 5) + k);
+    if (U.uSelf) U.uSelf.value = this.in < 1.4 || this.out ? 1.15 : c.t.l * 0.5 + 0.55; const T0 = G.time, v = Math.abs(c.v), buzz = (0.0007 + 0.0016 * smooth(8, 38, v) + 0.0012 * Math.min(1, c.slip || 0)) * m * smooth(1, 5, v), sk = (G.shake || 0) ** 2 * m, n = (k) => Math.sin(T0 * (31 + k * 7) + k * 2) * Math.sin(T0 * (17 + k * 5) + k);
     const ahead = h.bend * (1 - Math.min(1, Math.abs(this.look) * 2)), road = Math.sin(T0 * 41) * 0.5 + Math.sin(T0 * 67 + 1.3) * Math.sin(T0 * 9.1); v1.set(E[0] + h.x + Math.sin(this.look) * 0.05, E[1] + h.y + road * buzz + n(1) * 0.03 * sk, E[2] + h.z + n(2) * 0.03 * sk).applyMatrix4(this.mat);
     q2.setFromEuler(e1.set(P.pitch + h.nod - t.p * 0.5 * m + road * buzz * 0.6 + n(3) * 0.03 * sk, PI + this.look + ahead + n(1) * 0.025 * sk, n(2) * 0.035 * sk - t.r * (0.3 + 0.3 * m) + h.tip, 'YXZ')); q1.copy(this.q).multiply(q2);
     if (this.in < 0) this.walk(cam, c);
-    else if (this.in < GET_IN) { const k = smooth(this.walked ? 0 : 0.10, GET_IN, this.in); this.through(cam.position, this.from.p, v1, k); cam.quaternion.slerpQuaternions(this.from.q, q1, k); if (this.walked) { /* the near shoulder goes in first, then the rest of you */ const w = Math.sin(k * PI), s = -sideOf(this.doorS); cam.position.y -= 0.07 * w; cam.quaternion.multiply(q2.setFromEuler(e1.set(0, 0, s * 0.2 * w, 'YXZ'))); } }
+    else if (this.in < GET_IN) { const e = entry(this.in), k = this.walked ? e.head : smooth(0.2, GET_IN, this.in); this.through(cam.position, this.from.p, v1, k); cam.quaternion.slerpQuaternions(this.from.q, q1, k); if (this.walked) { /* the near shoulder goes in first, then the rest of you */ const w = Math.sin(k * PI), s = -sideOf(this.doorS); if (firstHand(c.ty, this.doorS)) cam.position.add(v2.set(...rimAt(c.ty)).applyMatrix4(this.mat).sub(cam.position).multiplyScalar(0.44 * e.lean)); cam.position.y -= 0.06 * w + 0.045 * e.drop; cam.quaternion.multiply(q2.setFromEuler(e1.set(-0.34 * w - 0.05 * e.drop - 0.12 * e.glance, -s * 0.5 * e.glance, s * 0.16 * w, 'YXZ'))); } }
     else if (this.out) { const o = this.out, k = smooth(0.12, GET_OUT, o.t); v2.set(o.x, o.y + 1.66, o.z); this.through(cam.position, v1, v2, k); q2.setFromEuler(e1.set(P.pitch, P.yaw, 0, 'YXZ')); cam.quaternion.slerpQuaternions(q1, q2, k); } else { cam.position.copy(v1); cam.quaternion.copy(q1); }
     cam.updateMatrixWorld(true); return true;
   }
@@ -332,9 +337,9 @@ export class Drive {
   grab() { return this.car?.bike ? this.moto.reach() : this.wheel(); }
   // Hands on the rim. p: middle of the grip on the rim, d: where the fingers point before they close (away from you), u: where the thumb points (up along the rim), shape: the piece of the rim they close on
   wheel() {
-    const c = this.car; if (c?.bike) return this.moto.wheel(); if (!c || this.guest || this.in < 0.5 || this.out || !this.gr) return null; const K = this.kit, H = this.hold, W = (this.two ||= {}), out = this.doorS, M = M1.multiplyMatrices(this.mat, K.base), v = (x, y, z) => new V(x, y, z).applyMatrix4(M);
+    const c = this.car; if (c?.bike) return this.moto.wheel(); const first = this.walked && firstHand(c.ty, this.doorS); if (!c || this.guest || this.in < (first ? 0.06 : 1.1) || this.out || !this.gr) return null; const K = this.kit, H = this.hold, W = (this.two ||= {}), out = this.doorS, M = M1.multiplyMatrices(this.mat, K.base), v = (x, y, z) => new V(x, y, z).applyMatrix4(M);
     for (const n of NAMES) {
-      const g = this.gr, h = H[n], s = n === 'R' ? -1 : 1; if (n === out && this.in < 0.84) { W[n] = null; continue; } W[n] = h;
+      const g = this.gr, h = H[n], s = n === 'R' ? -1 : 1; if (n === out && this.in < GET_IN + 0.05) { W[n] = null; continue; } W[n] = h;
       // the palm keeps the turn it has at home, whatever the wheel does
       const a = HOME[n] + g.off, b = HOME[n] + g.off * 0.25, x = Math.cos(b), y = Math.sin(b); h.p.set(Math.cos(a) * RIM, Math.sin(a) * RIM, 0).applyMatrix4(M); h.u.set(-y * s, x * s, 0).transformDirection(M); h.d.set(-x * 0.3, -y * 0.3, 1).normalize().transformDirection(M);
       const P = (q) => v(Math.cos(a + q) * RIM, Math.sin(a + q) * RIM, 0); h.shape = [rod(P(-0.36), P(-0.12), TUBE), rod(P(-0.12), P(0.12), TUBE), rod(P(0.12), P(0.36), TUBE)]; h.rad = TUBE; h.swing = 0.12; h.lean = 0.3; h.amount = 1 - 0.1 * g.slip; h.f = 0.9; h.rate = 34; h.pose = 'rim';
@@ -343,7 +348,7 @@ export class Drive {
   }
   // the hand on the door side pulls it shut from the seat, and pushes it open to get out
   door(n) {
-    const c = this.car; if (c && !c.bike && this.kit && this.in < 0) return this.outer(n); if (!c || c.bike || !this.kit || this.doorS === 'T' || n !== this.doorS.toUpperCase()) return null; const pull = !this.out && this.in > 0.26 && this.in < 0.84, push = this.out && this.out.t < 0.34; if (!pull && !push) return null; const D = this.kit.doors[this.doorS], dz = D.z - DOOR, B = shell(c.ty), s = n === 'R' ? -1 : 1, h = (this.dh ||= { p: new V(), d: new V(), u: new V(), f: 0.7, swing: 0.6, rad: 0.05 }), y = B.waist(0.2) * 0.66, x = s * (B.W - 0.13), m = D.m[0].matrixWorld;
+    const c = this.car; if (c && !c.bike && this.kit && this.in < 0) return this.outer(n); if (!c || c.bike || !this.kit || this.doorS === 'T' || n !== this.doorS.toUpperCase()) return null; const pull = !this.out && this.in > (this.walked ? 1.0 : 0.6) && this.in < GET_IN + 0.05, push = this.out && this.out.t < 0.34; if (!pull && !push) return null; const D = this.kit.doors[this.doorS], dz = D.z - DOOR, B = shell(c.ty), s = n === 'R' ? -1 : 1, h = (this.dh ||= { p: new V(), d: new V(), u: new V(), f: 0.7, swing: 0.6, rad: 0.05 }), y = B.waist(0.2) * 0.66, x = s * (B.W - 0.13), m = D.m[0].matrixWorld;
     M1.makeTranslation(x, y - 0.025, 0.07 + dz).premultiply(m); h.shape = [box(M1, 0.055, 0.025, 0.35, 0.01)]; h.p.set(x - s * 0.02, y - 0.02, 0.27 + dz).applyMatrix4(m); h.d.set(s * 0.75, push ? 0.1 : -0.35, 0.65).normalize().transformDirection(m); h.u.set(-s * 0.55, 0.25, 0.8).normalize().transformDirection(m); h.rad = 0.02; h.amount = push ? 0.45 : 0.9; return h;
   }
   // boots on the pegs of a motorbike, null in a car. chest: where the camera on your chest is while you ride
