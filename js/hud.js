@@ -4,12 +4,14 @@ import { GUNS } from './guns.js';
 import { HALF, B, blockOrigin } from './city.js';
 import { WALL } from './walled.js';
 import { BUSTEE } from './bustee.js';
+import { TRACKS, line } from './derby.js';
 import { district, LABELS, SEA } from './sea.js';
 import { DIVE } from './input.js';
 import { K } from './player.js';
 import { unbend } from './gfx/final.js';
 const F = '"Archivo Narrow","Arial Narrow",Arial,sans-serif', AMB = '#ffb03a', INK = '#0b1218', SOFT = 'rgba(255,255,255,.88)', WELL = 'rgba(10,18,26,.62)', MIN = 13;
 const MONO = 'ui-monospace,"Roboto Mono","Cascadia Mono",Consolas,Menlo,"DejaVu Sans Mono",monospace', DEVICE = 'Corvane B3'; // the chest camera, an invented make
+const LINE = { car: '#ff8a3a', bike: '#56d4ff', foot: '#ffd23a' }; // the courses on the map
 const SPAN = WALL.x1 - BUSTEE.x0 + 24, MID = (WALL.x1 + BUSTEE.x0) / 2; // metres on the map from side to side, the quarters on both quays included, and the x in its middle
 const two = (n) => String(n).padStart(2, '0'), clock = (s) => `${Math.floor(s / 60)}:${two(Math.floor(s % 60))}`;
 const WAY = '#6cc4ff';
@@ -324,15 +326,33 @@ export class Hud {
     this.text(Math.round(v * 3.6) + ' km/h', x, y, 26 * k, { a: 'right', w: 600 }); this.text(`${Math.round(alt)} m ${L.touch ? 'up' : 'above ground'}`, x, y + 25 * k, 18 * k, { a: 'right', c: alt < 45 && P.state === 'suit' ? AMB : '#fff' });
   }
 
+  // the sheet that the round map and the screens in the cars lay under you, drawn once, with the line of the race on it. s: size of a metre
+  ground(c, p, s, w) {
+    const Q = 1.6; if (!this.plan) { const v = (this.plan = document.createElement('canvas')), n = (v.width = v.height = Math.ceil(SPAN * Q)), g = v.getContext('2d'), x = this.x; this.x = g; this.plain = 1; this.chart(g, n, n, 1.1, Q, (u) => n / 2 + (u - MID) * Q, (u) => n / 2 + u * Q, { cur: 1 }); this.plain = 0; this.x = x; } const n = this.plan.width;
+    c.save(); c.scale(s / Q, s / Q); c.drawImage(this.plan, -n / 2 - (p.x - MID) * Q, -n / 2 - p.z * Q); c.restore(); this.courses(c, (v) => (v - p.x) * s, (v) => (v - p.z) * s, w);
+  }
+  // the way of the race that is on: the racing line of the cars, or the legs between the points on foot. all: both courses on wheels, while nothing is on
+  courses(c, X, Z, w, all) {
+    const G = this.G, D = G.derby, R = G.race, L = D?.on ? [D.kind] : all && !R.on && !G.missions.cur ? Object.keys(TRACKS) : [], go = (P, col, shut, dash) => { c.beginPath(); P.forEach((q, i) => (i ? c.lineTo(X(q.x), Z(q.z)) : c.moveTo(X(q.x), Z(q.z)))); if (shut) c.closePath(); c.setLineDash(dash || []); c.lineJoin = 'round'; c.strokeStyle = 'rgba(8,12,17,.7)'; c.lineWidth = w * 1.9; c.stroke(); c.strokeStyle = col; c.lineWidth = w; c.stroke(); c.setLineDash([]); };
+    for (const k of L) go(line(k), LINE[k], true); if (R.on && !R.city && !R.hunt && R.at?.[3]) { const [a, b, e, z] = R.at; for (const m of [b, e]) go([a, m, z], LINE.foot, false, [w * 3, w * 2]); }
+  }
+  // the screen in the middle of the dashboard (drive.js): the city turns under you, ahead is up
+  gps(c, W, H, car) {
+    const G = this.G, x = this.x, k = H / 188, s = 0.62 * k, y = H * 0.62, cs = Math.cos(car.a + Math.PI), sn = Math.sin(car.a + Math.PI), to = (o, r) => { const dx = (o.x - car.x) * s, dz = (o.z - car.z) * s, u = dx * cs - dz * sn, v = dx * sn + dz * cs, f = Math.min(1, (W / 2 - 14 * k) / (Math.abs(u) || 1), (v < 0 ? y - 14 * k : H - y - 34 * k) / (Math.abs(v) || 1)); return f < 1 && !r ? null : [W / 2 + u * f, y + v * f]; }; this.x = c; this.plain = 1;
+    c.fillStyle = '#0b1a24'; c.fillRect(0, 0, W, H); c.save(); c.translate(W / 2, y); c.rotate(car.a + Math.PI); this.ground(c, car, s, 5 * k); c.restore();
+    for (const o of this.rides()) { const q = to(o); if (q) this.mark(c, 'car', q[0], q[1], 0.9 * k); } for (const [o, col] of [...G.race.dots(), ...(G.derby?.dots() || [])]) { const q = to(o); if (q) { c.beginPath(); c.arc(q[0], q[1], 5 * k, 0, 7); c.fillStyle = col; c.fill(); } }
+    const t = G.missions.target(), aim = t || G.ways[0]; if (t) this.dia(c, ...to(t, 1), 9 * k, 1); G.ways.forEach((w, i) => { const q = to(w, !i); if (q) this.dot(c, ...q, k, i + 1); });
+    c.beginPath(); c.moveTo(W / 2, y - 14 * k); c.lineTo(W / 2 + 10 * k, y + 11 * k); c.lineTo(W / 2, y + 5 * k); c.lineTo(W / 2 - 10 * k, y + 11 * k); c.closePath(); c.fillStyle = '#ffb03a'; c.fill(); c.strokeStyle = '#0b1a24'; c.lineWidth = 2 * k; c.stroke();
+    c.fillStyle = 'rgba(8,14,20,.82)'; c.fillRect(0, H - 30 * k, W, 30 * k); this.text(district(car.x, car.z), 12 * k, H - 9 * k, 20 * k, { sh: 0 }); this.text(aim ? `${Math.round(Math.hypot(aim.x - car.x, aim.z - car.z))} m` : 'NESW'[((Math.round((-car.a + Math.PI) / (Math.PI / 2)) % 4) + 4) % 4], W - 12 * k, H - 9 * k, 20 * k, { a: 'right', sh: 0, c: AMB }); this.x = x; this.plain = 0;
+  }
   // ---- the round map in the corner: what lies ahead is up. The same sheet as the large map, drawn once
   mini(c, H, k, L, dt) {
     const G = this.G, P = G.player, p = P.p, t = L.touch, R = (t ? 44 : 84) * k, [mx, my] = L.meter, x = (t ? L.M : mx) + R, y = (t ? Math.min(my, G.input.pads.stick.y - G.input.pads.stick.r - 12) : my - 100 * k) - R - (t && L.tall ? 52 * k : 0), Q = 1.6;
-    if (!this.plan) { const v = (this.plan = document.createElement('canvas')), n = (v.width = v.height = Math.ceil(SPAN * Q)), g = v.getContext('2d'); this.x = g; this.plain = 1; this.chart(g, n, n, 1.1, Q, (u) => n / 2 + (u - MID) * Q, (u) => n / 2 + u * Q, { cur: 1 }); this.plain = 0; this.x = c; }
-    const far = (this.far = damp(this.far || 110, L.car || L.flying ? 190 : 110, 2, dt)), s = R / far, a = P.yaw, cs = Math.cos(a), sn = Math.sin(a), n = this.plan.width, spot = (o, edge) => { const dx = (o.x - p.x) * s, dz = (o.z - p.z) * s, u = dx * cs - dz * sn, v = dx * sn + dz * cs, d = Math.hypot(u, v), m = R - 5 * k; if (d > m && !edge) return null; const f = d > m ? m / d : 1; return [x + u * f, y + v * f]; };
-    c.save(); c.beginPath(); c.arc(x, y, R, 0, 7); c.fillStyle = 'rgba(9,16,23,.8)'; c.fill(); c.clip(); c.globalAlpha = 0.92; c.translate(x, y); c.rotate(a); c.scale(s / Q, s / Q); c.drawImage(this.plan, -n / 2 - (p.x - MID) * Q, -n / 2 - p.z * Q); c.restore();
+    const far = (this.far = damp(this.far || 110, L.car || L.flying ? 190 : 110, 2, dt)), s = R / far, a = P.yaw, cs = Math.cos(a), sn = Math.sin(a), spot = (o, edge) => { const dx = (o.x - p.x) * s, dz = (o.z - p.z) * s, u = dx * cs - dz * sn, v = dx * sn + dz * cs, d = Math.hypot(u, v), m = R - 5 * k; if (d > m && !edge) return null; const f = d > m ? m / d : 1; return [x + u * f, y + v * f]; };
+    c.save(); c.beginPath(); c.arc(x, y, R, 0, 7); c.fillStyle = 'rgba(9,16,23,.8)'; c.fill(); c.clip(); c.globalAlpha = 0.92; c.translate(x, y); c.rotate(a); this.ground(c, p, s, 3.2 * k); c.restore();
     for (const o of this.rides()) { const q = spot(o); if (q) this.mark(c, 'car', q[0], q[1], 0.62 * k); }
     for (const f of G.foes?.list || []) { const q = !f.dead && (f.st === 'fight' || f.gang) && spot(f.h ? f.h.pos : f.p); if (q) { c.beginPath(); c.arc(q[0], q[1], 3.4 * k, 0, 7); c.fillStyle = '#ff5a4a'; c.fill(); } }
-    for (const [o, col] of G.race.dots()) { const q = spot(o); if (q) { c.beginPath(); c.arc(q[0], q[1], 4 * k, 0, 7); c.fillStyle = col; c.fill(); } }
+    for (const [o, col] of [...G.race.dots(), ...(G.derby?.dots() || [])]) { const q = spot(o); if (q) { c.beginPath(); c.arc(q[0], q[1], 4 * k, 0, 7); c.fillStyle = col; c.fill(); } }
     const m = G.missions, to = m.target(); if (to) this.dia(c, ...spot(to, 1), 6.5 * k, 1); else if (!m.cur) for (const q of m.list) { const at = spot(q.start); if (at) this.dia(c, ...at, 5 * k, 1); }
     G.ways.forEach((w, i) => { const q = spot(w, !i); if (q) this.dot(c, ...q, 0.72 * k, i + 1); });
     c.beginPath(); c.arc(x, y, R, 0, 7); this.line('rgba(255,255,255,.85)', 1.6 * k); const nn = spot({ x: p.x, z: p.z - 1e4 }, 1); c.beginPath(); c.arc(nn[0], nn[1], 8.5 * k, 0, 7); c.fillStyle = INK; c.fill(); this.text('N', nn[0], nn[1] + 4.6 * k, 13 * k, { a: 'center', w: 600, sh: 0 });
@@ -348,7 +368,7 @@ export class Hud {
       const v = document.createElement('canvas'); v.width = this.cv.width; v.height = this.cv.height; const g = v.getContext('2d'); g.setTransform(this.d, 0, 0, this.d, 0, 0);
       this.x = g; this.plain = 1; this.chart(g, W, H, k, s, X, Z, m); this.legend(g, W, H, k, q, m); this.plain = 0; this.x = c; this.sheet = { id, v };
     }
-    c.drawImage(this.sheet.v, 0, 0, W, H); for (const o of this.rides()) this.mark(c, 'car', X(o.x), Z(o.z), k);
+    c.drawImage(this.sheet.v, 0, 0, W, H); this.courses(c, X, Z, 2.6 * k, true); for (const o of this.rides()) this.mark(c, 'car', X(o.x), Z(o.z), k);
     const t = m.target(); if (t) this.dia(c, X(t.x), Z(t.z), 9 * k, 1); G.ways.forEach((w, i) => this.dot(c, X(w.x), Z(w.z), k, i + 1));
     if (!this.touch) { const o = (this.tip ||= { x: X(P.p.x), y: Z(P.p.z) }), r = 13 * k; c.beginPath(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(o.x + a * r * 0.35, o.y + b * r * 0.35); c.lineTo(o.x + a * r, o.y + b * r); } this.line('#fff', 2 * k); }
     c.save(); c.translate(X(P.p.x), Z(P.p.z)); c.rotate(-P.yaw); c.beginPath(); c.moveTo(0, -12 * k); c.lineTo(8 * k, 9 * k); c.lineTo(0, 4 * k); c.lineTo(-8 * k, 9 * k); c.closePath(); c.fillStyle = '#ff5a3c'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke(); c.restore();
@@ -362,7 +382,7 @@ export class Hud {
   }
   // size and middle of the map, and where its words go. On a phone it keeps off the notch and the two buttons that stay
   mapAt(W, H, k) {
-    const S = Math.min(W, H) * 0.86, step = 28 * k, n = 8, foot = (H + S) / 2 + (W < H ? 26 : 5) * k + 8;
+    const S = Math.min(W, H) * 0.86, step = 28 * k, n = 10, foot = (H + S) / 2 + (W < H ? 26 : 5) * k + 8;
     if (!this.touch) { const wide = W > S + 380 * k; return { S, cx: W / 2, cy: H / 2, wide, x: wide ? Math.max(16, (W - S) / 2 - 220 * k) : (W - S) / 2, y: wide ? null : (H + S) / 2 + 74 * k, fx: W / 2, foot }; }
     const { safe: [st, sr, sb, sl], bar, b } = this.G.input.pads;
     if (W < H) { const z = Math.min(W - sl - sr - 24, H - bar.y1 - sb - 48 - (n + 1.2) * step), x = (sl + W - sr) / 2, y = bar.y1 + 14 + Math.max(0, (H - sb - bar.y1 - z - (n + 1.2) * step - 34) / 3); return { S: z, cx: x, cy: y + z / 2, wide: false, x: x - z / 2, y: y + z + 26 * k + 1.6 * step, fx: x, foot: y + z + 26 * k }; }
@@ -393,7 +413,7 @@ export class Hud {
   pin(c, x, y, k, n) { this.dia(c, x, y, Math.max(11, 12 * k), 1); this.text(n, x, y + Math.max(4.6, 5 * k), 14 * k, { a: 'center', c: INK, sh: 0, w: 600 }); }
   // beside the map when there is room, under it on a tall phone
   legend(c, W, H, k, at, m) {
-    const rows = [['#ff5a3c', 'You'], ['#4fb4e8', 'Elevators'], [AMB, m.cur ? 'Objective, ziplines' : 'Ziplines'], ['#fff', 'Landing pads'], ['ladder', 'Ladders'], ['pad', 'Launch pads'], ['car', 'Cars to drive'], [WAY, this.touch ? 'Waypoint: tap the map' : 'Waypoint: click the map']], names = m.cur ? [] : m.list.map((q) => q.name), step = 28 * k, { S, wide } = at;
+    const rows = [['#ff5a3c', 'You'], ['#4fb4e8', 'Elevators'], [AMB, m.cur ? 'Objective, ziplines' : 'Ziplines'], ['#fff', 'Landing pads'], ['ladder', 'Ladders'], ['pad', 'Launch pads'], ['car', 'Cars to drive'], [LINE.car, 'Car race'], [LINE.bike, 'Bike race'], [WAY, this.touch ? 'Waypoint: tap the map' : 'Waypoint: click the map']], names = m.cur ? [] : m.list.map((q) => q.name), step = 28 * k, { S, wide } = at;
     const n = wide ? rows.length + names.length : rows.length, x0 = at.x, y0 = at.y ?? at.cy - (n / 2) * step + 14 * k;
     [...rows, ...names].forEach((r, i) => {
       const col = wide || i < n ? 0 : 1, x = x0 + 8 * k + (col * S) / 2, y = y0 + (i - col * n) * step;

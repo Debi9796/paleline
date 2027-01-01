@@ -3,6 +3,7 @@ import { BREAK } from './breaks.js';
 import * as T from './lib/three.module.min.js';
 import { MB } from './gfx/mb.js';
 import { world as WM, glass as GM, worldI, U } from './gfx/mats.js';
+import { mk, MODEL } from './gfx/core.js';
 import { rainPane, SWEEP, WIPE } from './gfx/walls.js';
 import { lin, COL } from './world.js';
 import { OUTLINE, STAND, UPRIGHT, TYPES, paint, taxiMarks, lowerBody, carLamps, TUM, extras, FLY, SHAPE } from './traffic.js';
@@ -14,6 +15,8 @@ import { fly, under, aloft } from './fly.js';
 import { clamp, damp, lerp, smooth, wrap, PI } from './util.js';
 import { tune } from './tune.js';
 const V = T.Vector3, Q = T.Quaternion, E = T.Euler, GR = 9.81;
+const NAV = { value: null }, navMat = mk('ownNav', { vdecl: 'out vec2 vUv;', vs: `${MODEL}vUv=uv;`, u: { uNav: NAV }, o: { shadow: false }, fs: `in vec2 vUv;uniform sampler2D uNav;
+void main(){vec3 c=pow(texture(uNav,vUv).rgb,vec3(2.2));put(c*mix(1.15,.6,uNight)+.004,normalize(vN),.3,0.);}` });
 const { DARK, AMBER, PALE } = COL, BLACK = [0.018, 0.021, 0.026], SOFT = lin([0.30, 0.34, 0.39]), LINING = lin([0.72, 0.75, 0.78]);
 // A0: pull from standing, top: m/s, turn: how hard it is to swing round, eye: where your eyes are (you sit on the right), wheel: middle of the steering wheel
 const SPEC = {
@@ -160,7 +163,7 @@ export class Drive {
     if (this.car) this.ride(dt, I || IN); this.owner(dt);
     for (let i = this.roll.length - 1; i >= 0; i--) { const q = this.roll[i]; let still = false; this.kn.v = 0; if (q.bike) still = this.moto.alone(q, dt); else { IN.th = 0; IN.br = 1; IN.steer = 0; IN.hand = 0; if (q.t.fly) { fly(this, q, dt, IN, SPEC[q.ty], false); still = !q.vy && q.y <= this.gap.floor + 0.02; } else { this.move(q, dt, IN); still = true; } } if (this.blow(q)) continue; this.people(q, dt); t.fit(q); this.bump(q); if (still && (q.bike || Math.hypot(q.vx, q.vz) < 0.15)) { this.roll.splice(i, 1); this.settle(q); t.fit(q); } }
     for (const q of t.parked) if (q.roll) { q.roll = false; if (!q.inside && !this.roll.includes(q)) { q.w = q.w || 0; this.roll.push(q); } }
-    this.others(dt); this.wipers(dt);
+    this.others(dt); this.wipers(dt); this.gps(this.car, dt);
     // cars the traffic has to watch for
     const o = t.obst; o.length = 0; for (const q of t.parked) if ((q.y || 0) < 2 && (q.inside || !q.home || Math.abs(q.x - q.home.x) + Math.abs(q.z - q.home.z) > 0.4)) o.push(q); if ((this.tidyT = (this.tidyT || 0) + dt) > 2) { this.tidyT = 0; this.tidy(o); } t.wreck.blocks(o); if (this.car && this.kit && !this.car.dead) t.wreck.cabin(this.kit, this.car); if (this.car?.wk) t.wreck.draw();
   }
@@ -378,6 +381,12 @@ export class Drive {
     const l = this.glow, n = q.n; l.i = 0.08 * n + p * (0.4 + 0.65 * n); if (l.i < 0.02) { l.t = 0; return; } const S = SPEC[c.ty]; if (c.bike) v1.set(0, S.dash[1] + 0.10, S.dash[2] - 0.16); else { const [x, y, z] = gauge(c.ty, S); v1.set(x, y + 0.03, z - 0.14); } v1.applyMatrix4(this.mat); l.x = v1.x; l.y = v1.y; l.z = v1.z; for (let i = 0; i < 3; i++) l.c[i] = lerp(HUE.ice[i], hot[i], p); l.t = l.T = 1; if (!G.lights.includes(l)) G.lights.push(l);
   }
   row(...a) { shiftRow(...a); }
+  // the screen in the middle: the map, drawn twelve times a second (hud.js, gps())
+  gps(c, dt) {
+    const M = this.nav, on = !!c && c.inside && !c.bike && !!SPEC[c.ty] && !c.dead; if (M) M.visible = on; if (!on) return; const S = SPEC[c.ty];
+    if (!M) { const v = document.createElement('canvas'); v.width = 512; v.height = 188; const t = (NAV.value = new T.CanvasTexture(v)); t.colorSpace = T.NoColorSpace; t.generateMipmaps = false; t.minFilter = T.LinearFilter; const m = (this.nav = new T.Mesh(new T.PlaneGeometry(0.34, 0.125), navMat)); m.frustumCulled = m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; this.G.world.add(m, { cast: false }); this.navT = 0; this.navC = v.getContext('2d'); return this.gps(c, dt); }
+    M.matrix.makeRotationY(PI).setPosition(0.02, dashTop(shell(c.ty), S) - 0.0125, S.wheel[2] + 0.1555).premultiply(this.mat); M.matrixWorld.copy(M.matrix); if ((this.navT -= dt) < 0) { this.navT = 1 / 12; this.G.hud.gps(this.navC, 512, 188, c); NAV.value.needsUpdate = true; }
+  }
   dash(L, c, q, p, hot) {
     const S = SPEC[c.ty], [X, Y, Z] = gauge(c.ty, S), b = c.box, kmh = String(Math.round(Math.abs(c.v) * 3.6)), H = q.halo, F = q.pulse * p, cool = HUE.white, name = b.name; L.at(X, Y, Z - 0.013);
     shiftRow(L, 12, 0.0245, 0.0093, 0.0046, (u) => 0.0585 - 0.34 * u * u, b.fill, q, p, hot);
@@ -386,10 +395,6 @@ export class Drive {
     for (let i = 0; i < kmh.length; i++) L.glyph(kmh[i], 0.062 + (i - kmh.length + 0.5) * 0.036, 0.003, 0.044, 0.0031, cool, 0.75, H * 0.15);
     for (let i = 0; i < 20; i++) { const on = i < b.turn * 20; L.bar(-0.046 + i * 0.0056, -0.037, 0.0017, i % 5 ? 0.0032 : 0.0046, i > 17 ? HUE.red : HUE.ice, on ? 0.9 : 0.10, on ? H * 0.2 : 0); }
     for (let i = 0; i < 4; i++) { const on = 'PRND'[i] === b.mode; L.glyph('PRND'[i], 0.128, 0.028 - i * 0.0205, 0.0125, 0.0011, on ? HUE.ice : cool, on ? 1.2 : 0.14, on ? H * 0.5 + F * 0.4 : 0); if (on) L.dot(0.112, 0.028 - i * 0.0205, 0.0022, HUE.amber, 1.1, H * 0.6); }
-    // the screen in the middle: the streets around you, the way you go is up. 1 metre is 1 mm
-    { const bl = this.G.city.blocks[0], sn = Math.sin(c.a), cs = Math.cos(c.a), W = 0.162, T = 0.056, line = (dx, dz, ux, uz) => { // a street through (dx, dz) from here, along (ux, uz)
-        const x = (dz * sn - dx * cs) / 1000, y = (dx * sn + dz * cs) / 1000, u = uz * sn - ux * cs, v = ux * sn + uz * cs; let a = -1, b = 1; for (const [p, d, r] of [[x, u, W], [y, v, T]]) { if (Math.abs(d) < 1e-4) { if (Math.abs(p) > r) return; continue; } const s = (-r - p) / d, t = (r - p) / d; a = Math.max(a, Math.min(s, t)); b = Math.min(b, Math.max(s, t)); } if (b - a < 0.01) return; const k = (a + b) / 2; L.bar(x + u * k, y + v * k, (b - a) / 2, 0.0028, HUE.ice, 0.2, 0, Math.atan2(v, u)); };
-      L.at(0.02, dashTop(shell(c.ty), S) - 0.0125, S.wheel[2] + 0.153); const near = (v, o) => o - 9 + Math.round((v - o + 9) / 82) * 82 - v; for (let i = -2; i <= 2; i++) { line(near(c.x, bl.ox) + i * 82, 0, 0, 1); line(0, near(c.z, bl.oz) + i * 82, 1, 0); } for (const s of [1, -1]) L.bar(s * 0.0042, -0.001, 0.013, 0.0028, HUE.amber, 1.2, H * 0.3, -s * 1.05); }
     // paddles behind the rim: right for up, left for down. The one at work lights up
     const [wx, wy, wz] = S.wheel, st = Math.sin(S.tilt), ct = Math.cos(S.tilt), d = 0.034; L.at(wx, wy - st * d, wz + ct * d, S.tilt); for (const s of [1, -1]) { const a = s === b.dir ? p : 0, h = s > 0 ? HUE.ice : HUE.amber; L.bar(s * 0.121, 0.046, 0.0016, 0.030, h, 0.45 + 1.4 * a, H * 0.3 + F * (a ? 1 : 0), -s * 0.10); L.bar(s * 0.103, 0.046, 0.0065, 0.0012, h, 0.5 + 1.2 * a, H * 0.3); if (s > 0) L.bar(s * 0.103, 0.046, 0.0012, 0.0065, h, 0.5 + 1.2 * a, H * 0.3); }
     // the selector in the middle: a ring round its foot and a band on the knob
