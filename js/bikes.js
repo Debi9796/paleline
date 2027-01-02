@@ -232,7 +232,7 @@ export function riderGeo(av, ty, foot, cell) {
 }
 
 // ---- where every bike stands and how it is drawn. One mesh a kind, whatever their number
-const e1 = new E(), q1 = new Q(), q2 = new Q(), v1 = new V(), v2 = new V(), m1 = new M4(), m2 = new M4(), m3 = new M4(), ONE = new V(1, 1, 1), LIES = 1.24;
+const e1 = new E(), q1 = new Q(), q2 = new Q(), v1 = new V(), v2 = new V(), v3 = new V(), m1 = new M4(), m2 = new M4(), m3 = new M4(), ONE = new V(1, 1, 1), LIES = 1.24;
 for (const k in BIKES) { const S = steering(k); BIKES[k].S = S; BIKES[k].to = new M4().makeTranslation(S.p.x, S.p.y, S.p.z); BIKES[k].back2 = new M4().makeTranslation(-S.p.x, -S.p.y, -S.p.z); }
 export const bikeType = (k) => { const B = BIKES[k]; return { l: B.l, w: B.w, h: B.h, parts: [[-B.l / 2, B.l / 2, B.h - 0.06]], wz: B.wz, wr: B.wr, tr: B.w, drive: true, bike: true }; };
 // from bike to world: on the road, then with springs and wheelie, then the part that turns with the bars
@@ -279,7 +279,7 @@ const LOW = { th: 0, br: 0, steer: 0, hand: 0 };
 export class Moto {
   constructor(D) { this.D = D; this.G = D.G; this.F = { road: new M4(), body: new M4(), front: new M4(), wheel: new M4() }; this.foot = 0; this.pegs = { R: { p: new V(), toe: new V(), knee: new V() }, L: { p: new V(), toe: new V(), knee: new V() }, hip: new V() }; this.tuck = 0; this.gas = 0; }
   spec(c) { return BIKES[c.ty]; }
-  enter(c) { c.box = new Gearbox(c.ty); c.lean ||= 0; c.lv = 0; c.fell = 0; c.air = false; c.vy = 0; c.wh = 0; c.pg = 0; c.gy = [c.y, c.y]; c.tilt = { h: 0, vh: 0, p: 0, vp: 0 }; this.from = c.lean; this.foot = 1; this.low = 0; this.D.shown = -1; frames(c, this.F); }
+  enter(c) { const p = this.G.player.p; this.stand = new V(p.x, c.y || 0, p.z); c.box = new Gearbox(c.ty); c.lean ||= 0; c.lv = 0; c.fell = 0; c.air = false; c.vy = 0; c.wh = 0; c.pg = 0; c.gy = [c.y, c.y]; c.tilt = { h: 0, vh: 0, p: 0, vp: 0 }; this.from = c.lean; this.foot = 1; this.low = 0; this.D.shown = -1; frames(c, this.F); this.stand.applyMatrix4(m3.copy(this.F.road).invert()); }
   // height of the road under a wheel, launch pads included
   under(x, z) { const t = this.G.traffic; let y = Math.max(0, t.ground(x, z)); for (const p of this.G.city.pads || []) if (p.y < 1 && Math.abs(p.x - x) < p.r && Math.abs(p.z - z) < p.r) { y = p.y + 0.16; this.pad = p; } return y; }
   move(c, dt, I) {
@@ -320,7 +320,7 @@ export class Moto {
   }
   // ---- every step while you ride
   ride(dt, I) {
-    const D = this.D, G = this.G, P = G.player, c = D.car; D.in += dt; if (D.out) { D.out.t += dt; c.lean = damp(c.lean, -this.spec(c).side, 7, dt); c.steer = damp(c.steer, 0.34, 6, dt); if (D.out.t > 0.46) { D.leave(); return; } }
+    const D = this.D, G = this.G, P = G.player, c = D.car; D.in += D.in < 0.6 ? dt * 0.7 : dt; if (D.out) { D.out.t += dt * 0.7; c.lean = damp(c.lean, -this.spec(c).side, 7, dt); c.steer = damp(c.steer, 0.34, 6, dt); if (D.out.t > 0.46) { D.leave(); return; } }
     if (G.arms?.cur && !G.arms.busy) G.arms.pick(G.arms.cur); const on = D.in > 0.5 && !D.out && !P.dead; LOW.th = LOW.br = LOW.steer = 0; const f = c.vx * Math.sin(c.a) + c.vz * Math.cos(c.a);
     if (on) { if (I.jump) { this.leap(1); return; } const y = Math.abs(I.my) < 0.08 ? 0 : I.my; if (y > 0) f < -0.6 ? (LOW.br = y) : (LOW.th = y); else if (y < 0) f > 0.6 ? (LOW.br = -y) : (LOW.th = y); LOW.steer = clamp(I.mx, -1, 1); } else LOW.br = 1; if (c.fall) { c.lean = damp(c.lean, 0, 9, dt); if (Math.abs(c.lean) < 0.05 || D.in > 0.55) c.fall = 0; } else if (D.in < 0.5) c.lean = damp(c.lean, 0, 8, dt);
     const safe = D.people(c, dt); if (safe > LOW.br) { LOW.br = safe; LOW.th = 0; } D.kn.v = 0; const hit = c.fall ? 0 : this.move(c, dt, LOW); if (hit <= 9) D.blow(c); this.gas = damp(this.gas, Math.max(0, LOW.th), 10, dt); this.hdt = dt; this.pull = on && LOW.br > 0.05 ? LOW.br : 0; { const b = c.box; b.step(dt, c.v, LOW.th, LOW.br, on, c.air ? LOW.th : clamp(c.slip * 0.8) * LOW.th); if (b.nod) { c.tilt.vp += b.nod * (b.nod > 0 ? 0.16 * LOW.th : 0.08); G.audio?.gear?.(b.nod, 'bike'); G.event('gear', { g: b.g, up: b.nod > 0 }); } this.clutch = b.t > 0 ? 1 : 0; } G.traffic.fit(c);
@@ -364,7 +364,24 @@ export class Moto {
     }
     return W;
   }
-  feet() { const D = this.D, c = D.car; if (!c || D.in < 0.42 || D.out) return null; const S = this.spec(c), H = this.pegs, M = this.F.body; for (const [n, s] of [['R', -1], ['L', 1]]) { const h = H[n], k = s > 0 ? this.foot : 0; h.p.set(s * -lerp(S.peg[0], -0.30, k), lerp(S.peg[1], 0.115, k), lerp(S.peg[2], S.hip[2] + 0.20, k)); if (k) h.p.x = lerp(-S.peg[0], 0.30, k); h.p.applyMatrix4(M); h.toe.set(s * 0.13, -0.2, 1).normalize().transformDirection(M); h.p.addScaledVector(h.toe, 0.11); h.p.y -= 0.09; h.knee.set(s * (0.30 + 0.2 * k), 0.25, 1).normalize().transformDirection(M); } H.hip.set(...S.hip).applyMatrix4(M); H.lean = c.bow; H.down = this.foot; return H; }
+  // 0: on your feet beside it, 1: in the saddle
+  get sat() { const D = this.D; return D.out ? 1 - clamp(D.out.t / 0.46) : clamp(D.in / 0.6); }
+  feet() {
+    const D = this.D, c = D.car; if (!c) return null; const q = D.out ? v3.set(D.out.x, D.out.y, D.out.z).applyMatrix4(m3.copy(this.F.road).invert()) : this.stand; this.rise = damp(this.rise || 0, c.air ? 1 : 0, 7, this.hdt || 1 / 60);
+    return pegs(c, this.F.body, this.pegs, { foot: this.foot, sat: this.sat, q, rise: this.rise, rest: D.out ? 0 : this.foot });
+  }
+}
+// Where hips, boots and knees of a rider are, in the world: for you and for friends. foot: the left boot on the road, sat: how far into the saddle, from q beside the bike, rise: standing on the pegs in the air
+// You hang a little to the inside of a bend with the inner knee out. Getting on, the near foot stays on the road while the other leg swings over the seat
+export function pegs(c, M, H, { foot = 0, sat = 1, q = null, rise = 0 } = {}) {
+  const S = BIKES[c.ty], l = clamp((c.lean || 0) / 0.78, -1, 1) * (c.fall ? 0 : 1), hz = S.hip[2], near = q && q.x < 0 ? -1 : 1, go = smooth(0.12, 0.95, sat); H.hip.set(S.hip[0] - 0.085 * l, S.hip[1] - 0.02 * Math.abs(l) + 0.13 * rise - clamp(c.tilt?.h || 0, -0.08, 0.05) * 0.6, hz + 0.05 * rise);
+  if (q && sat < 1) { v1.set(q.x, 0.93, q.z); v1.lerp(H.hip, go); v1.y += 0.2 * Math.sin(go * PI); H.hip.copy(v1); }
+  for (const [n, s] of GRIPS) {
+    const h = H[n], k = s > 0 ? foot : 0, inner = Math.max(0, -s * l), outer = Math.max(0, s * l); h.p.set(s * lerp(-S.peg[0], 0.30, k), lerp(S.peg[1], 0.115, k), lerp(S.peg[2], hz + 0.20, k)); h.knee.set(s * (0.30 + 0.2 * k + 0.75 * inner - 0.16 * outer), 0.25, 1); h.toe.set(s * (0.13 + 0.25 * inner), -0.2, 1);
+    if (q && sat < 1) { const u = s === near ? smooth(0.62, 1, sat) : smooth(0.15, 0.9, sat), a = s === near ? v2.set(lerp(q.x + 0.1 * s, s * 0.36, smooth(0, 0.3, sat)), 0.115, lerp(q.z, hz + 0.12, smooth(0, 0.3, sat))) : v2.set(q.x + 0.1 * s, 0.115, q.z), top = s === near ? 0.3 : 2.3, e = 1 - u; h.p.set(a.x * e * e + 2 * u * e * near * 0.12 * (s === near ? 3 : 1) + h.p.x * u * u, a.y * e * e + 2 * u * e * top + h.p.y * u * u, a.z * e * e + 2 * u * e * (hz - (s === near ? 0 : 0.75)) + h.p.z * u * u); if (s !== near) h.knee.x += s * 1.2 * Math.sin(u * PI); }
+    h.p.applyMatrix4(M); h.toe.normalize().transformDirection(M); h.p.addScaledVector(h.toe, 0.11); h.p.y -= 0.09; h.knee.normalize().transformDirection(M);
+  }
+  H.hip.applyMatrix4(M); H.turn = l; H.lean = lerp(0.3, (c.bow ?? S.lean * 0.9 + 0.12) - 0.12 * rise + clamp((c.ax || 0) * 0.014, -0.15, 0.08), go); H.down = foot; return H;
 }
 const GRIPS = [['R', -1], ['L', 1]], LEVER = { isa: [[3, -4, 23, 0], [3, 4, 38, 15], [3, -4, 26, 20]], ren: [[3, -10, 20, 5], [3, 0, 26, 15], [3, -8, 16, 16]] }; // the first finger on the lever for each runner, in degrees: at rest, with the throttle open, and pulling
 const S0 = (c) => BIKES[c.ty], D3 = (o, m) => { if (o) { o.matrix.copy(m); o.matrixWorld.copy(m); } };

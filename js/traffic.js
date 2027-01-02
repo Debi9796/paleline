@@ -238,7 +238,7 @@ function wheelGeo(d) {
 }
 const HUES = { hawk: [6, 0, 4], muscle: [3, 6, 0], rally: [5, 0, 5], crest: [7, 1, 0], shuttle: [1, 6, 2], dart: [4, 4, 4], gale: [5, 5, 5], nomad: [3, 3, 3] };
 export const laneYaw = (L) => (L.ax ? (L.d * PI) / 2 : L.d > 0 ? 0 : PI);
-const _q = new T.Quaternion(), _half = new T.Quaternion(0, 1, 0, 0), _p = new T.Vector3(), _s = new T.Vector3(), _e = new T.Euler();
+const _lean = new T.Matrix4(), _q = new T.Quaternion(), _half = new T.Quaternion(0, 1, 0, 0), _p = new T.Vector3(), _s = new T.Vector3(), _e = new T.Euler();
 const NEARBY = 14; // how far from a junction a car starts to watch the crossing street
 export class Traffic {
   constructor(G, n) {
@@ -390,12 +390,13 @@ export class Traffic {
     const P = this.G.dev?.pos || this.G.player?.p, px = P?.x || 0, pz = P?.z || 0, py = P?.y || 0, ms = this.meshes, W = this.wheels, far = this.low ? 60 : 150, rest = this.low ? 170 : 900, w = [0, 0]; for (const k in ms) ms[k][0].count = ms[k][1].count = 0; const see = this.see ||= [...Object.values(this.cabs).flat(), ...this.drivers.filter(Boolean)]; for (const m of see) m.count = 0; this.fleet?.begin();
     for (const l of [this.cars, this.parked, this.friends ||= []]) for (const c of l) {
       const d = Math.hypot(c.x - px, c.z - pz, py), f = d < this.close ? 1 : 0, m = ms[c.key]?.[f]; if (l === this.parked && d > rest) continue; if (c.bike) { this.fleet?.put(c, d); continue; }
-      const wk = c.wk; if (!c.inside && !c.shut && !wk) { this.M.makeRotationY(c.a).setPosition(c.x, c.y, c.z); if (m.count < m.instanceMatrix.count) m.setMatrixAt(m.count++, this.M); if (f) this.inside(c); } else if (wk && f && !c.dead) { this.M.makeRotationY(c.a).setPosition(c.x, c.y, c.z); const q = this.cabs[c.ty]?.[0]; if (q && q.count < q.instanceMatrix.count) q.setMatrixAt(q.count++, this.M); this.driver(c); } else if (c.inside && l === this.friends) { /* you sit beside them */ this.M.makeRotationY(c.a).setPosition(c.x, c.y, c.z); this.driver(c); } if (d > far) continue;
+      const wk = c.wk; if (!c.inside && !c.shut && !wk) { this.stance(c); if (m.count < m.instanceMatrix.count) m.setMatrixAt(m.count++, this.M); if (f) this.inside(c); } else if (wk && f && !c.dead) { this.stance(c); const q = this.cabs[c.ty]?.[0]; if (q && q.count < q.instanceMatrix.count) q.setMatrixAt(q.count++, this.M); this.driver(c); } else if (c.inside && l === this.friends) { /* you sit beside them */ this.stance(c); this.driver(c); } if (d > far) continue;
       const t = c.t, S = Math.sin(c.a), K = Math.cos(c.a); if (c === this.G.drive?.car) { this.own = f; continue; } /* attach() */ for (let i = 0; i < (t.fly ? 0 : t.wz.length); i++) for (const s of [1, -1]) { if (wk?.wh?.[i * 2 + (s > 0 ? 0 : 1)]) continue; const u = t.wz[i], x = c.x + K * s * (t.tr / 2 + 0.004) + S * u, z = c.z - S * s * (t.tr / 2 + 0.004) + K * u; this.wheel(W[f].instanceMatrix.array, w[f]++, x, (c.wy ? c.wy[i * 2 + (s > 0 ? 0 : 1)] : c.y) + t.wr, z, c.a + (i === t.wz.length - 1 ? c.steer : 0) + (s > 0 ? 0 : PI), c.spin * s, t.wr); }
     }
     this.wreck.wheels((b, low) => { if (w[1] >= W[1].instanceMatrix.count) return; const q = _q.copy(b.q); if (b.sd < 0) q.multiply(_half); this.M.compose(_p.set(0.1225, 0, 0).applyQuaternion(q).add(b.p), q, _s.set(0.245, b.r, b.r)); this.M.elements[13] += low; W[1].setMatrixAt(w[1]++, this.M); }, false);
     this.fleet?.end(); for (const m of see) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; } for (const i of [0, 1]) { W[i].count = Math.min(w[i], W[i].instanceMatrix.count); W[i].visible = w[i] > 0; W[i].instanceMatrix.needsUpdate = true; for (const k in ms) { const m = ms[k][i]; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; } }
   }
+  stance(c) { this.M.makeRotationY(c.a); if (c.tilt) this.M.multiply(_lean.makeRotationFromEuler(_e.set(c.tilt.p, 0, c.tilt.r))); return this.M.setPosition(c.x, c.y, c.z); }
   // Once the car you are in has moved for this frame: its wheels go where its body went, each in its own arch, up and down by no more than the springs give, and the fans of the flying ones the same
   attach() {
     const D = this.G.drive, c = D?.car; this.jets?.update(); if (!c || c.bike || c.t.fly || !D.mat) return; const t = c.t, W = this.wheels[this.own ?? 1]; if (!W) return;

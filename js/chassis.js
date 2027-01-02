@@ -3,7 +3,7 @@
 import * as T from './lib/three.module.min.js';
 import { TYRE, SHELL } from './jolt.js';
 import { clamp, damp, lerp, smooth, wrap } from './util.js';
-const GR = 9.81, MASS = 1250, REST = 0.3, UP = 0.12, LOCK = 0.72, HZ = 1.75, SAG = GR / (HZ * 2 * Math.PI) ** 2, _e = new T.Euler(), _q = new T.Quaternion();
+const GR = 9.81, MASS = 1250, REST = 0.3, UP = 0.22, LOCK = 0.72, HZ = 1.75, SAG = GR / (HZ * 2 * Math.PI) ** 2, _e = new T.Euler(), _q = new T.Quaternion();
 export class Chassis {
   constructor(D) { this.D = D; this.c = null; this.grip = [1, 1]; }
   // a flying car has no tyres, and a bike balances by itself (bikes.js)
@@ -38,11 +38,12 @@ export class Chassis {
     if (Math.hypot(c.x - A.x, c.z - A.z) > 1e-3 || Math.abs(wrap(c.a - A.a)) > 1e-3) this.put(c); this.push(c);
     const s0 = Math.sin(c.a), k0 = Math.cos(c.a), f0 = c.vx * s0 + c.vz * k0, rev = I.th < 0, gas = Math.abs(I.th) * (rev ? 0.7 * Math.max(0, 1 - Math.abs(f0) / 9) : 1) * (c.box ? c.box.k : 1), T0 = this.ctl.GetTransmission(); T0.Set(rev ? -1 : 1, gas > 0.01 ? 1 : 0); const idle = gas < 0.01 && !I.br; this.grip[0] = mu * (I.hand ? 0.62 : 1); this.grip[1] = mu * 1.02;
     this.ctl.SetDriverInput(rev ? -gas : gas, -c.steer / LOCK, clamp(I.br * C.brake * Math.min(1, mu) + (idle ? 0.1 : 0), 0, 1), I.hand); let worst = 0, n = Math.max(1, Math.ceil(dt * 120 - 0.01)), jump = 0; const box = D.gather(c, dt), r = c.hl, B = [[r, 0], [-r, 0], [0, 1.2], [0, -1.2]], ahead = dt + 0.03;
-    for (const [u, q] of B) { const x = c.x + s0 * u + k0 * q + c.vx * ahead, z = c.z + k0 * u - s0 * q + c.vz * ahead, j = Math.floor((c.y + 0.4) / 8); K.cube(Math.floor(x / 8), j, Math.floor(z / 8)); if (c.y + 0.4 - j * 8 < 1) K.cube(Math.floor(x / 8), j - 1, Math.floor(z / 8)); }
+    for (const [u, q] of B) { const x = c.x + s0 * u + k0 * q + c.vx * ahead, z = c.z + k0 * u - s0 * q + c.vz * ahead, j = Math.floor((c.y + 0.4) / 8); K.cube(Math.floor(x / 8), j, Math.floor(z / 8), true); if (c.y + 0.4 - j * 8 < 1) K.cube(Math.floor(x / 8), j - 1, Math.floor(z / 8), true); }
     const x0 = c.vx, z0 = c.vz; K.update(dt, n, (h) => {
       this.read(c); const s = Math.sin(c.a), k = Math.cos(c.a), f = c.vx * s + c.vz * k, l = c.vx * k - c.vz * s, v = Math.abs(f), down = this.wheels.filter((w) => w.HasContact()).length / 4; c.drift = v > 4 ? Math.atan2(l, v) : 0;
       // the hand on the nose: it turns as the front wheels ask, as long as the road gives that much, and not at all once you pull the handbrake
       const turn = (f * Math.tan(c.steer)) / (L * (1 + v * v * 0.0011)), most = (mu * 1.12 * GR) / Math.max(v, 3), to = clamp(turn, -most, most); c.w += (to - c.w) * (1 - Math.exp(-(I.hand ? 0.4 : 4.2) * down * h));
+      this.vy = Math.min(this.vy, 1.5); this.wx = clamp(this.wx, -1.6, 1.6); this.wz = clamp(this.wz, -1.6, 1.6); /* a kerb at speed shakes the car and does not launch it */
       const air = 0.00042 * v * v * h; c.vx -= s * Math.sign(f) * air; c.vz -= k * Math.sign(f) * air; if (idle && v < 0.35 && Math.abs(l) < 0.3) { c.vx *= 0.8; c.vz *= 0.8; c.w *= 0.8; }
       const px = c.x, pz = c.z; worst = Math.max(worst, D.meet(c, box)); if (px !== c.x || pz !== c.z) this.put(c); this.push(c); c.v = c.vx * Math.sin(c.a) + c.vz * Math.cos(c.a); });
     // what everybody else looks at: the lean of the body, the wheels in their arches, the slip for the squeal and the smoke

@@ -5,7 +5,7 @@ import { WALLS, WALL_IN } from './walls.js';
 import { GROUND } from './ground.js';
 import { WATER } from './water.js';
 // ---- the everything material: colour, roughness, metalness, glow and a pattern number per vertex
-export const PAT = { plain: 0, panel: 1, roof: 2, ground: 3, ceil: 4, floor: 5, screen: 6, solar: 7, vent: 8, glow: 9, sign: 10, leaf: 11, metal: 12, leds: 13, wall: 14, water: 15, hazard: 16, skyline: 17, lamp: 18, paint: 19, rubber: 20, plastic: 21, steel: 22, chrome: 23, cloth: 24, leather: 25, cglass: 26, gunm: 27, gunp: 28, wood: 29, lived: 30 };
+export const PAT = { plain: 0, panel: 1, roof: 2, ground: 3, ceil: 4, floor: 5, screen: 6, solar: 7, vent: 8, glow: 9, sign: 10, leaf: 11, metal: 12, leds: 13, wall: 14, water: 15, hazard: 16, skyline: 17, lamp: 18, paint: 19, rubber: 20, plastic: 21, steel: 22, chrome: 23, cloth: 24, leather: 25, cglass: 26, gunm: 27, gunp: 28, wood: 29, lived: 30, drape: 31, marble: 32, petal: 33 };
 /* Materials for things, all physically based: metal is 0 or 1, the maps give relief and roughness. Use them as the pattern of MB.mat; colour and base roughness come from the call.
   paint   car paint: base coat with a soft highlight, clear coat with a sharp one and the city in it    cglass  dark or tinted hard glass, gloss black
   steel   brushed metal, bright worn edges    chrome  mirror    rubber    plastic  moulded, fine grain    cloth, leather  seats    gunm, gunp  the metal and the plastic of small things in the hand, finer grain, worn bright edges
@@ -33,6 +33,10 @@ void main(){vec3 n=normalize(vN),v=normalize(vP-uCam);if(!gl_FrontFacing)n=-n;Sr
  float bend=length(fwidth(vN))/max(length(px3)+length(py3),1e-6),coat=0.;
  vec4 N1=texture(uNoise,q*.11),N2=texture(uNoise,q*.73);
  // the wall of a small old house: paint in clouds, plaster gone down to the bricks, dirt splashed up from the lane and washed down from the roof
+ // thin cloth: folds, and daylight that comes through from the other side. Petals the same, thicker
+ if(k==31||k==33){n=n0*sign(-dot(n0,v)+1e-5);n=normalize(n+(N2.rgb-.5)*.5+(N1.brg-.5)*.45);s.tr=k==31?1.25:.8;s.r=.8;s.a*=.82+.36*N2.g;k=k==31?24:0;}
+ // limewash over stone, or glazed tiles where it is smooth: veins, water marks under every ledge, dirt near the ground
+ else if(k==32){k=0;vec4 B=texture(uNoise,q*vec2(.9,.06));if(s.r<.25){vec2 t=q*7.,f=abs(fract(t)-.5);float gr=smoothstep(.44,.47,max(f.x,f.y))*(1.-far);s.a*=(.72+.5*h21(floor(t)))*mix(1.,.45,gr);s.r=mix(s.r,.8,gr);}else{float vn=smoothstep(.035,.0,abs(N1.r*.6+N2.g*.4-.5));s.a*=(.86+.24*N2.r)*(1.-.16*vn);if(an.y<.6)s.a*=mix(vec3(1.),vec3(.66,.63,.56),smoothstep(.52,.8,B.g)*.75);s.r=clamp(s.r+(N2.b-.5)*.35,.2,.95);}s.a*=1.-.3*exp(-max(vP.y-.15,0.)*1.8);}
  if(k==30){k=0;s.r=.9;if(an.y<.6){float y=max(vP.y-.15,0.),big=N1.r*.55+N1.b*.2+N2.g*.25;vec4 B=texture(uNoise,q*vec2(.43,.035));s.a=mix(s.a,vec3(dot(s.a,vec3(.33)))*vec3(1.05,1.,.92),.25)*(.70+.55*N1.g);
   vec2 b=q/vec2(.24,.08);b.x+=.5*mod(floor(b.y),2.);vec2 f=(.5-abs(fract(b)-.5))*vec2(.24,.08);float mo=(1.-smoothstep(.004,.009+px,min(f.x,f.y)))*(1.-far),id=h21(floor(b)+7.);
   float cut=.60+.10*smoothstep(0.,2.6,y),bare=smoothstep(cut,cut+.012,big),rim=smoothstep(cut-.035,cut,big)*(1.-bare);

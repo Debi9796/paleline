@@ -189,7 +189,7 @@ nav.acts { min-height: 0; } nav.foot { display: flex; flex-wrap: wrap; gap: 0 22
   .split .single span { padding-left: 9vw; } .split .pvp i, .split .single i { width: 30vw; }
   .split [data-on=single] .single { --b: 60vw; } .split [data-on=single] .coop { --a: 60vw; --b: 80vw; } .split [data-on=coop] .coop { --b: 80vw; } .split [data-on=pvp] .pvp { --a: 40vw; }
   .split .modes button[aria-pressed=true] { pointer-events: none; } .split .modes button[aria-pressed=true] > * { opacity: 0; }
-  .split .single i { background-image: url(assets/menu/single.jpg); } .split .coop i { background-image: url(assets/menu/coop.jpg); } .split .pvp i { background-image: url(assets/menu/pvp.jpg); }
+  .split .modes i { background: linear-gradient(180deg, rgba(6, 11, 18, .62), rgba(12, 22, 34, .5)); } /* dark glass before the same storm */
   /* the edges between the doors */
   .split .modes::before, .split .modes::after { content: ''; position: absolute; top: -2%; bottom: -2%; width: 5px; margin-left: -2px; background: var(--mark); rotate: 0deg; transition: left .45s cubic-bezier(.2, .8, .2, 1); z-index: 2; clip-path: none; transform: skewX(calc(-1 * atan2(6vw, 100vh))); }
   .split .modes::before { left: 20vw; } .split .modes::after { left: 80vw; } .split .modes[data-on=single]::before { left: 60vw; } .split .modes[data-on=pvp]::after { left: 40vw; }
