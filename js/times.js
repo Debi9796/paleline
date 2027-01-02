@@ -4,8 +4,6 @@ import * as T from './lib/three.module.min.js';
 import { mk, MODEL } from './gfx/core.js';
 import { MB } from './gfx/mb.js';
 import { world } from './gfx/mats.js';
-import { Rig, ANIM } from './rig.js';
-import { frozen } from './drivers.js';
 import { rng, hash, clamp, smooth } from './util.js';
 export const CX = 41, CZ = 41; // the middle of it
 const REACH = 76, PI = Math.PI, DARK = [0.02, 0.021, 0.025], ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!', NEON = [[1, .10, .36], [.10, .80, 1], [1, .52, .08], [.25, 1, .55], [.62, .22, 1], [1, .9, .75]];
@@ -52,21 +50,23 @@ void main(){vec2 gx=dFdx(vUv),gy=dFdy(vUv);int m=int(vK.x+.5);vec3 c=vec3(0.);fl
  else if(m==5){float d=distance(vP.xz,uMe.xy),n=smoothstep(26.,4.,d),w=.5+.5*sin(d*1.1-uT*8.);float a=abs(vUv.y-.5)*vS.y*1.2,ch=smoothstep(.5,.35,abs(fract((vUv.x*vS.x-a)*.55-uT*(.6+uMe.z*.12))-.5));c=nc(vK.z)*(.05+.10*ch+n*(.25+w*ch*1.5));}
  else if(m==6){float n=smoothstep(26.,4.,distance(vP.xz,uMe.xy));int v=int(uMe.z*3.6+.5),g=vK.y<.5?v/100:vK.y<1.5?(v/10)%10:v%10;bool z=(vK.y<.5&&v<100)||(vK.y<1.5&&v<10);c=z?vec3(.003):vec3(1.,.95,.85)*(texture(uTs,ab(26+g,vUv).xy).r*(.03+1.5*n)+.003);led=0.;}
  else if(m==7){float d=length(vUv-.5),on=.45+.55*step(.35,fract(vK.z*.11-uT*.45));c=mix(vec3(.02),vec3(1.,.66,.26)*1.7,smoothstep(.40,.18,d)*on)+vec3(1.,.5,.15)*.12*on;led=0.;}
- vec2 l=vUv*vS*9.;float px=length(fwidth(l)),d=smoothstep(.62,.28,length(fract(l)-.5));c*=mix(1.,d*1.9,smoothstep(.5,.2,px)*led);put(c*mix(5.5,2.1,uNight)+.004,normalize(vN),.35,0.);}` });
+ vec2 l=vUv*vS*9.;float px=length(fwidth(l)),d=smoothstep(.62,.28,length(fract(l)-.5));c*=mix(1.,d*1.9,smoothstep(.5,.2,px)*led);put(c*mix(5.5,2.1,uNight)*uPow.x+.004,normalize(vN),.35,0.);}` });
 // Pictures of light. aH: turns about this place (x, z), what it is, its own number. aT: colour
 const HOLO = `float ho(vec3 n,float s){vec3 v=normalize(vP-uCam);float f=pow(1.-abs(dot(n,v)),1.6),d=distance(vP,uCam),l=mix(.62+.38*sin(vP.y*s-uT*7.),.8,smoothstep(60.,160.,d)),b=.86+.14*step(.06,h11(floor(uT*17.)));return (f*1.1+.16)*l*b;}
-void glow(vec3 c,float a){o0=vec4(c*a*mix(5.,1.7,uNight),clamp(a*.35,0.,.5));o0.rgb=enc(o0.rgb);O1(vec4(0.));}`;
+void glow(vec3 c,float a){a*=uPow.x;o0=vec4(c*a*mix(3.2,1.15,uNight),clamp(a*.16,0.,.22));o0.rgb=enc(o0.rgb);O1(vec4(0.));}`;
 const holo = mk('holo', { vdecl: 'in vec4 aH;in vec3 aT;out vec2 vUv;out vec3 vT;flat out float vKd;', u: { uTs }, o: { glass: true, side: T.DoubleSide, shadow: false },
-  vs: `vec3 p=position,n=normal;float k=aH.z,a=k<.5?uT*.7+aH.w:k<1.5?0.:uT*.09+aH.w;
+  vs: `vec3 p=position,n=normal;float k=aH.z,a=k<.5?uT*.7+aH.w:k<1.5?0.:k<2.5?uT*.09+aH.w:uT*aH.w;
  if(k>.5&&k<1.5){float w=p.x,s=aH.w,th=s*6.2831+uT*(.055+.02*fract(s*7.)),r=17.+22.*fract(s*3.7);p.z+=sin(w*.9+uT*3.2+s*30.)*.5*smoothstep(1.5,-3.5,w);p.y+=sin(uT*.5+s*20.)*2.;float ce=cos(th),se=sin(th);vec3 f=vec3(-se,0.,ce),o=vec3(ce,0.,se);p=vec3(aH.x+ce*r,uv.x+p.y,aH.y+se*r)+f*w+o*p.z;n=f*n.x+vec3(0.,n.y,0.)+o*n.z;}
  else{float c=cos(a),s=sin(a);p=vec3(aH.x+p.x*c-p.z*s,p.y+(k<.5?sin(uT*.9+aH.w)*.25:0.),aH.y+p.x*s+p.z*c);n=vec3(n.x*c-n.z*s,n.y,n.x*s+n.z*c);}
  P=p;N=n;vUv=uv;vT=aT;vKd=k;`,
   fs: `in vec2 vUv;in vec3 vT;flat in float vKd;uniform sampler2D uTs;${HOLO}
-void main(){vec3 n=normalize(vN);if(vKd>1.5){float x=texture(uTs,vUv).r;glow(vT,x*1.5*(.8+.2*sin(vP.y*9.-uT*5.)));return;}float a=ho(n,vKd<.5?34.:16.);if(vKd>.5)a*=max(uNight,smoothstep(.05,.3,uWx.x))*1.5*(.55+.6*step(.5,fract(sin(dot(floor(vP.xz*.9+vP.y*.7),vec2(12.9,78.2)))*43758.)));glow(vT,a);}` });
-const uWalk = { value: null }, uFr = { value: new T.Vector4(1, 1, 0, 0) };
-const man = mk('holoMan', { vdecl: 'in float aI;uniform highp sampler2D uWalk;uniform vec4 uFr;out float vH;float hh(float n){return fract(sin(n*91.345)*47453.5);}', u: { uWalk, uFr }, o: { glass: true, shadow: false },
-  vs: `float f=mod(uT*uFr.z,1.)*uFr.y,a=floor(f);int w=int(uFr.x),i=int(aI+.5),h=int(uFr.w),F=int(uFr.y);ivec2 q=ivec2(i%w,i/w);vec4 A=texelFetch(uWalk,q+ivec2(0,(int(a)%F)*h),0),B=texelFetch(uWalk,q+ivec2(0,((int(a)+1)%F)*h),0);vec3 p=mix(A.xyz,B.xyz,f-a);p.x+=step(.985,hh(floor(uT*9.)+floor(p.y*6.)))*.05;P=(modelMatrix*vec4(p,1.)).xyz;N=normalize(mat3(modelMatrix)*normal);vH=p.y;`,
-  fs: `in float vH;${HOLO}void main(){float a=ho(normalize(vN),5.)*(.35+.65*smoothstep(-.02,.35,vH));glow(mix(vec3(.10,.75,1.),vec3(.75,.35,1.),smoothstep(.3,1.9,vH)),a*1.5);}` });
+const vec3 ZIMA=vec3(.016,.36,.80);
+vec3 tl(float i,vec2 q){vec2 gx=dFdx(q),gy=dFdy(q);q=clamp(q,.006,.994);return pow(textureGrad(uTs,vec2((mod(i,4.)+q.x)*.25,1.-(floor(i*.25)+1.-q.y)*.2),gx*vec2(.25,.2),gy*vec2(.25,.2)).rgb,vec3(2.2));}
+void main(){vec3 n=normalize(vN);if(vKd>2.5){vec2 q=vUv;if(dot(n,uCam-vP)<0.)q.x=1.-q.x;vec2 e=smoothstep(vec2(0.),vec2(.05,.07),q)*smoothstep(vec2(0.),vec2(.05,.07),1.-q);float t=uT/14.+vT.x*.37,i=mod(floor(t)*5.+vT.x,13.),f=fract(t),in_=smoothstep(0.,.06,f)*smoothstep(1.,.94,f),sl=.72+.28*sin(vP.y*26.-uT*3.);vec3 c;
+  if(i>11.5){vec2 g=abs(fract(q*vec2(14.,8.))-.5);c=ZIMA*(1.15-.55*smoothstep(.44,.49,max(g.x,g.y)));} // one plain field of Zima Blue, tiled like the floor of a pool
+  else{c=tl(i,q);float l=dot(c,vec3(.25,.6,.15));c=mix(c*1.15,ZIMA*(.10+2.1*l),.55);}
+  c+=ZIMA*.10*(1.-e.x*e.y)*smoothstep(0.,.02,min(min(q.x,q.y),min(1.-q.x,1.-q.y)));float a=max(e.x*e.y,.25)*in_*sl*(.9+.1*step(.05,h11(floor(uT*17.)+vT.x)));glow(c,a*1.15);return;}
+if(vKd>1.5){float x=texture(uTs,vUv).r;glow(vT,x*1.5*(.8+.2*sin(vP.y*9.-uT*5.)));return;}float a=ho(n,vKd<.5?34.:16.);if(vKd>.5)a*=max(uNight,smoothstep(.05,.3,uWx.x))*1.5*(.55+.6*step(.5,fract(sin(dot(floor(vP.xz*.9+vP.y*.7),vec2(12.9,78.2)))*43758.)));glow(vT,a);}` });
 // ---- which walls look at the crossing, and what goes on them. Told before the houses are furnished, so nothing else is hung there
 export function reserve(C) {
   if (C.times) return C.times; C.times = []; const R = rng(8080);
@@ -118,20 +118,14 @@ export class Times {
     for (const [s, r, y, c, no] of [[near(0, 0, 1), 34, 92, NEON[1], 0], [near(90, 95, 1), 25, 104, NEON[0], 1], [near(90, 10, 1), 27, 134, NEON[2], 2]]) { if (!s) continue; const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2, n = lite ? 48 : 96, h = 5.4, o = hp.length / 3; for (let j = 0; j <= n; j++) { const a = (j / n) * PI * 2, u = 1 - ((j / n) * 1) % 1.0001; for (const k of [0, 1]) hv([Math.cos(a) * r, y + k * h, Math.sin(a) * r], [Math.cos(a), 0, Math.sin(a)], [u, 1 - (1216 + 3 * 96 + (1 - k) * 92 + 2) / AH], [x, z, 2, no], c); } for (let j = 0; j < n; j++) { const a = o + j * 2; tri(a, a + 2, a + 3); tri(a, a + 3, a + 1); } }
     // koi between the towers, at night and in the rain
     for (let f = 0; f < (lite ? 5 : 9); f++) { const o = hp.length / 3, y = 27 + (f * 7.3) % 24, t = NEON[[2, 0, 5][f % 3]], H = [CX, CZ, 1, (f * 0.137 + 0.05) % 1], k = 10, body = [[3.6, 0.05], [3.2, 0.5], [2.3, 0.85], [1, 1.0], [-0.6, 0.82], [-2, 0.48], [-3, 0.24], [-3.4, 0.2]]; for (const [x, r] of body) for (let j = 0; j <= k; j++) { const a = (j / k) * PI * 2; hv([x, Math.sin(a) * r * 1.15, Math.cos(a) * r * 0.72], [0, Math.sin(a), Math.cos(a)], [y, 0], H, t); } for (let i = 0; i < body.length - 1; i++) for (let j = 0; j < k; j++) { const a = o + i * (k + 1) + j, b = a + k + 1; tri(a, a + 1, b + 1); tri(a, b + 1, b); } for (const fin of [[[-3.3, 0, 0], [-5.4, 1.9, 0], [-4.5, 0.1, 0]], [[-3.3, 0, 0], [-4.5, 0.1, 0], [-5.4, -1.7, 0]], [[1.2, 1.05, 0], [-0.9, 2.0, 0], [-1.4, 0.75, 0]], [[1.8, -0.4, 0.6], [0.3, -1.1, 2.3], [0.6, -0.4, 0.6]], [[1.8, -0.4, -0.6], [0.3, -1.1, -2.3], [0.6, -0.4, -0.6]]]) tri(...fin.map((p) => hv(p, [0, 0.4, 0.9], [y, 0], H, t))); }
+    // in the middle, where the streets meet: pictures of light as large as houses, bent round a circle, drifting past each other so slowly that you can read them
+    for (const [r, y, h, arc, n, sp] of [[10, 23, 9.5, 1.45, 3, 0.055], [16, 35, 13, 1.2, 3, -0.036], [11, 51, 8.5, 1.9, 2, 0.045]]) for (let i = 0; i < n; i++) { const k = lite ? 10 : 20, o = hp.length / 3, a0 = (i / n) * PI * 2 + y; for (let j = 0; j <= k; j++) { const a = a0 + (j / k) * arc, c = Math.cos(a), e = Math.sin(a); for (const q of [0, 1]) hv([c * r, y + q * h, e * r], [c, 0, e], [1 - j / k, q], [CX, CZ, 3, sp], [(i * 4 + Math.round(y)) % 12, 0, 0]); } for (let j = 0; j < k; j++) { const a = o + j * 2; tri(a, a + 2, a + 3); tri(a, a + 3, a + 1); } }
     const geo = (L, idx) => { const q = new T.BufferGeometry(); for (const [n, a, k] of L) q.setAttribute(n, new T.Float32BufferAttribute(a, k)); q.setIndex(idx); q.computeBoundingSphere(); return q; }; W.add(new T.Mesh(geo([['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['aK', K, 4], ['aS', S, 2]], I), signs), { cast: false, cube: true }).name = 'times'; W.add(new T.Mesh(g.geo(), world), { cube: true, casc: 1 });
     const h = W.add(new T.Mesh(geo([['position', hp, 3], ['normal', hn, 3], ['uv', hu, 2], ['aH', hh, 4], ['aT', ht, 3]], hi), holo), { cast: false }); h.geometry.boundingSphere.set(new T.Vector3(CX, 70, CZ), 110); h.renderOrder = 14; h.name = 'holo'; void R;
   }
-  // the walker of light needs a body, and those arrive after the city: twelve steps of the walk, worked out once and kept in a small picture
-  walker(av) {
-    const src = av.g.attributes.position; if (!src.array.length || this.man) return; const r = new Rig(av), n0 = src.count, cell = this.W.lite ? 0.05 : 0.026, A = src.array, IX = av.g.index.array, first = new Map(), rep = new Uint32Array(n0), keep = []; for (let v = 0; v < n0; v++) { const k = [0, 1, 2].map((i) => Math.floor(A[v * 3 + i] / cell)).join(); let q = first.get(k); if (q === undefined) { q = keep.length; keep.push(v); first.set(k, q); } rep[v] = q; }
-    const idx = [], end = av.g.groups[0]?.count ?? IX.length; for (let i = 0; i < end; i += 3) { const [a, b, c] = [rep[IX[i]], rep[IX[i + 1]], rep[IX[i + 2]]]; if (a !== b && b !== c && a !== c) idx.push(a, b, c); }
-    const F = 12, w = 64, h = Math.ceil(keep.length / w), D = new Float32Array(w * h * F * 4), nr = new Float32Array(keep.length * 3), o = [0, 0, 0], n = [0, 0, 0], W0 = ANIM.clips.walk, len = (W0.n - 1) / W0.fps; for (let f = 0; f < F; f++) { r.pose.sample('walk', (f / F) * len); r.rot.identity(); r.pos.set(0, 0, 0); r.fk(); const at = frozen(av, r); keep.forEach((v, i) => { at(v, o, n); D.set(o, (w * h * f + i) * 4); if (!f) nr.set(n, i * 3); }); }
-    const t = new T.DataTexture(D, w, h * F, T.RGBAFormat, T.FloatType); t.needsUpdate = true; uWalk.value = t; uFr.value.set(w, F, 1 / 2.6, h); const q = new T.BufferGeometry(); q.setAttribute('position', new T.BufferAttribute(new Float32Array(keep.length * 3), 3)); q.setAttribute('normal', new T.BufferAttribute(nr, 3)); q.setAttribute('aI', new T.Float32BufferAttribute(keep.map((_, i) => i), 1)); q.setIndex(idx); q.boundingSphere = new T.Sphere(new T.Vector3(0, 1, 0), 1.3);
-    const m = (this.man = new T.Mesh(q, man)); m.scale.setScalar(16.5); m.position.set(CX, 25, CZ); m.rotation.y = PI * 1.25; m.updateMatrix(); this.W.add(m, { cast: false }); m.renderOrder = 15; m.name = 'holoMan'; r.dispose();
-  }
   update(dt) {
     const G = this.G, P = G.player, c = G.drive?.car, v = c ? Math.hypot(c.vx || 0, c.vz || 0) : Math.hypot(P.v.x, P.v.z), d = Math.hypot(P.p.x - CX, P.p.z - CZ), n = clamp((G.day?.night || 0) * 1.3); uMe.value.set(P.p.x, P.p.z, v, 0); if (d > 150) { for (const l of this.lamps) l.t = 0; return; }
-    this.lamps.forEach((l, i) => { const t = G.time * 0.23 + i * 1.7, a = NEON[Math.floor(t) % 6], b = NEON[(Math.floor(t) + 1) % 6], k = smooth(0.7, 1, t % 1); l.c = a.map((q, j) => q + (b[j] - q) * k); l.i = 9 * n; l.t = n > 0.05 ? 1 : 0; if (l.t && !G.lights.includes(l)) G.lights.push(l); });
-    if ((this.sp = (this.sp ?? 2) - dt) < 0) { this.sp = 1.5 + Math.random() * 4; const q = this.bad[Math.floor(Math.random() * this.bad.length)]; if (q && Math.hypot(q[0] - P.p.x, q[2] - P.p.z) < 45) G.fx?.spark?.({ x: q[0], y: q[1], z: q[2] }, { x: 0, y: -1, z: 0 }, 16); }
+    this.lamps.forEach((l, i) => { const t = G.time * 0.23 + i * 1.7, a = NEON[Math.floor(t) % 6], b = NEON[(Math.floor(t) + 1) % 6], k = smooth(0.7, 1, t % 1); l.c = a.map((q, j) => q + (b[j] - q) * k); l.i = 9 * n * (1 - (G.power?.off || 0)); l.t = n > 0.05 ? 1 : 0; if (l.t && !G.lights.includes(l)) G.lights.push(l); });
+    if (!G.power?.off && (this.sp = (this.sp ?? 2) - dt) < 0) { this.sp = 1.5 + Math.random() * 4; const q = this.bad[Math.floor(Math.random() * this.bad.length)]; if (q && Math.hypot(q[0] - P.p.x, q[2] - P.p.z) < 45) G.fx?.spark?.({ x: q[0], y: q[1], z: q[2] }, { x: 0, y: -1, z: 0 }, 16); }
   }
 }

@@ -232,7 +232,7 @@ export class Input {
     }
     if (I.turn && t && this.G.hook?.have) { I.turn = false; I.hook = true; } // on a touch screen it takes the place of Turn
     // with the map open the same hand moves the cross on it, and what fires sets a waypoint
-    if (this.G.hud?.map) { this.G.hud.aim(sx / 0.0021, sy / 0.0021, I.fire, !this.locked && this.device === 'key' ? this.at : null); sx = sy = 0; I.fire = I.fireHeld = false; }
+    if (this.G.hud?.map) { this.G.hud.aim(sx / 0.0021, sy / 0.0021, I.fire, !this.locked && this.device === 'key' ? this.at : null); sx = sy = 0; if (I.prev || I.next) this.G.hud.zoom(!!I.prev); I.fire = I.fireHeld = I.prev = I.next = false; }
     sx = Math.max(-0.9, Math.min(0.9, sx)); /* browsers now and then report one huge jump of the mouse: it must not spin you round */ I.lx = sx; I.ly = sy; P.yaw -= sx; P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - sy * (this.inv ? -1 : 1)));
     this.dx = this.dy = 0; this.e = {}; return I;
   }

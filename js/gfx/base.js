@@ -7,7 +7,7 @@ import { NOISE, BRDF, LAMP_GRID, CLOUD_SH } from './glsl.js';
 import { SURF_LAYERS } from '../tex.js';
 import { down, lower } from './guard.js';
 export const B = { uE: { value: 1 }, uFogC: { value: new T.Vector3() }, uSunK: { value: 1 } };
-const HEAD = `precision highp float;precision highp int;in vec3 vP;in vec3 vN;layout(location=0) out vec4 o0;uniform vec3 uCam,uSun,uSunC,uAmbZ,uAmbH,uAmbB,uFogC;uniform float uE,uSunK,uNight,uT;uniform sampler2D uNoise;
+const HEAD = `precision highp float;precision highp int;in vec3 vP;in vec3 vN;layout(location=0) out vec4 o0;uniform vec3 uCam,uSun,uSunC,uAmbZ,uAmbH,uAmbB,uFogC;uniform float uE,uSunK,uNight,uT;uniform vec3 uPow;uniform sampler2D uNoise;
 // the same warm, deep curve for every surface, close to the one of the full picture
 vec3 film(vec3 x){x*=.68;return pow(clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.),vec3(.4545));}
 // what a shiny surface sees: sky above, haze at the level of the eye, dark street below, and the sun
@@ -24,7 +24,7 @@ const FS = {
   world: `in vec4 vC;in vec4 vM;in vec2 vUv;uniform sampler2D uSigns;
 // line: a line w wide on both sides of d=0, softened over one pixel
 float line(float d,float w,float px){return clamp((w-abs(d))/px+.5,0.,1.)*min(1.,2.*w/px+.15);}
-void main(){int k=int(vM.w*255.+.5);vec3 n=nrm(),v=normalize(vP-uCam),a=vC.rgb,e=a*(vM.z*(2.+4.*uNight)),an=abs(n);vec2 q=an.y>.6?vP.xz:an.x>.6?vP.zy:vP.xy,pw=max(fwidth(q),vec2(.002));float r=vM.x,px=max(pw.x,pw.y),near=1.-smoothstep(.02,.2,px);vec4 N=texture(uNoise,q*.11),M=texture(uNoise,q*.73);
+void main(){int k=int(vM.w*255.+.5);vec3 n=nrm(),v=normalize(vP-uCam),a=vC.rgb,e=a*(vM.z*(2.+4.*uNight)*uPow.x),an=abs(n);vec2 q=an.y>.6?vP.xz:an.x>.6?vP.zy:vP.xy,pw=max(fwidth(q),vec2(.002));float r=vM.x,px=max(pw.x,pw.y),near=1.-smoothstep(.02,.2,px);vec4 N=texture(uNoise,q*.11),M=texture(uNoise,q*.73);
 if(k==3){vec2 w=vP.xz+369.,d=w-floor(w/82.+.5)*82.,c=abs(d);
  if(min(c.x,c.y)<5.){bool x=c.x<c.y;float u=x?d.x:d.y,t=mod(x?w.y:w.x,82.),pu=x?pw.x:pw.y,pt=x?pw.y:pw.x,mk=0.;a=vec3(.115,.125,.14)*(.80+.40*M.r)*(.86+.28*N.g);r=.64-.12*smoothstep(.5,.7,N.r);
   if(max(c.x,c.y)>5.){float mid=line(t-41.,26.5,pt);mk=max(mid*max(line(u,.07,pu)*line(fract(t/5.)*5.-1.1,1.1,pt),line(abs(u)-4.65,.05,pu)),max(line(t-12.15,1.65,pt),line(t-69.85,1.65,pt))*line(fract(u*1.05+.25)-.25,.25,pu));}
@@ -51,7 +51,7 @@ if((isG(st,int(b+.5),int(fl+.5))||dr)&&x>o.z&&x<bw-o.z&&y>lo&&y<o.y){vec3 d=vec3
  if(p.x<o.z||p.x>bw-o.z||p.y<lo||p.y>o.y)c=lit(vCc.rgb*.62,normalize(n+vec3(0.,p.y<lo?1.2:0.,0.)));
  else{if(vD.x>.5)discard;
   // a room as wide as two windows: which of its walls does the look meet first
-  float ri=floor(b*.5),h=hs(vec2(ri+vCc.w*91.,fl*7.+3.)),h2=hs(vec2(ri*3.+5.,fl+vCc.w*53.)),on=step(h,mix(.72,.45,uNight))*step(.12,vD.z);vec3 p3=vec3(p.x+(b-ri*2.)*bw,p.y,0.),B=vec3(bw*2.,3.7,5.5+3.*h2),t=(mix(vec3(0.),B,step(0.,d))-p3)/(abs(d)+1e-4)*sign(d),q;float m=min(t.x,min(t.y,t.z));q=p3+d*m;
+  float ri=floor(b*.5),h=hs(vec2(ri+vCc.w*91.,fl*7.+3.)),h2=hs(vec2(ri*3.+5.,fl+vCc.w*53.)),on=step(h,mix(.72,.45,uNight)*uPow.y)*step(.12,vD.z);vec3 p3=vec3(p.x+(b-ri*2.)*bw,p.y,0.),B=vec3(bw*2.,3.7,5.5+3.*h2),t=(mix(vec3(0.),B,step(0.,d))-p3)/(abs(d)+1e-4)*sign(d),q;float m=min(t.x,min(t.y,t.z));q=p3+d*m;
   vec3 lc=h2<.15?vec3(1.05,.75,.48):vec3(1.,1.02,1.05),sky=(uAmbH*.6+uAmbZ*.35)*.30*exp(-q.z*.36);
   if(m==t.y){if(d.y>0.){vec2 g=abs(fract(vec2(q.x/bw,q.z/3.2))-.5);c=vec3(.6)*(on*.5+sky)+lc*(on*2.6*step(g.x,.34)*step(g.y,.07));}else c=vec3(.26,.28,.31)*(lc*on+sky*2.);}
   else{vec3 w=m==t.z?(h>.72?vec3(.62,.34,.06):vec3(.66,.69,.72)):vec3(.58,.61,.64);w*=q.y<.8&&m==t.z?.5:1.;c=w*(lc*on*.75+sky);}
@@ -66,9 +66,8 @@ o0=show(c,1.);}`,
   hair: 'in vec2 vUv;uniform sampler2D uMapO;void main(){vec4 t=texture(uMapO,vUv);if(t.a<.5)discard;o0=show(lit(pow(t.rgb,vec3(2.2)),nrm()),1.);}',
   glass: 'void main(){vec3 v=normalize(vP-uCam),n=nrm();float f=.06+.8*pow(1.-abs(dot(n,v)),5.);vec4 c=show(env(reflect(v,n)),1.);o0=vec4(c.rgb*f,f+.05);}',
   pool: 'void main(){vec4 c=show(uAmbZ*.35+vec3(.01,.05,.06)*uAmbH,1.);o0=vec4(c.rgb*.6,.6);}',
-  times: 'in vec2 vUv;flat in vec4 vK;uniform sampler2D uTs;void main(){vec3 c=vec3(.03,.05,.08);if(vK.x<1.5){float i=mod(vK.y+floor(uT/6.+vK.z*9.),12.);c=texture(uTs,vec2((mod(i,4.)+vUv.x)*.25,1.-(floor(i*.25)+1.-vUv.y)*.2)).rgb;}else if(vK.x>2.5&&vK.x<3.5){int i=int(vK.y);float a=texture(uTs,vec2((float(i%19)*107.+7.+vUv.x*93.)/2048.,1.-(960.+float(i/19)*128.+8.+(1.-vUv.y)*114.)/1600.)).r;c=a*(vK.z<.5?vec3(1.,.25,.5):vK.z<1.5?vec3(.2,.85,1.):vec3(1.,.7,.2));}else if(vK.x>3.5)c=vec3(.9,.6,.25);o0=vec4(c,1.);}',
-  holo: 'in vec2 vUv;in vec3 vT;flat in float vKd;uniform sampler2D uTs;void main(){float a=vKd>1.5?texture(uTs,vUv).r*.7:.3;o0=vec4(vT*a,a*.3);}',
-  holoMan: 'void main(){o0=vec4(.08,.25,.35,.1);}',
+  times: 'in vec2 vUv;flat in vec4 vK;uniform sampler2D uTs;void main(){vec3 c=vec3(.03,.05,.08);if(vK.x<1.5){float i=mod(vK.y+floor(uT/6.+vK.z*9.),12.);c=texture(uTs,vec2((mod(i,4.)+vUv.x)*.25,1.-(floor(i*.25)+1.-vUv.y)*.2)).rgb;}else if(vK.x>2.5&&vK.x<3.5){int i=int(vK.y);float a=texture(uTs,vec2((float(i%19)*107.+7.+vUv.x*93.)/2048.,1.-(960.+float(i/19)*128.+8.+(1.-vUv.y)*114.)/1600.)).r;c=a*(vK.z<.5?vec3(1.,.25,.5):vK.z<1.5?vec3(.2,.85,1.):vec3(1.,.7,.2));}else if(vK.x>3.5)c=vec3(.9,.6,.25);o0=vec4(c*uPow.x,1.);}',
+  holo: 'in vec2 vUv;in vec3 vT;flat in float vKd;uniform sampler2D uTs;void main(){if(vKd>2.5){float i=mod(vT.x+floor(uT/14.),12.);vec3 c=texture(uTs,vec2((mod(i,4.)+vUv.x)*.25,1.-(floor(i*.25)+1.-vUv.y)*.2)).rgb;c=mix(c,vec3(.09,.72,.95)*dot(c,vec3(.33)),.55);o0=vec4(c*.5,.16)*uPow.x;return;}float a=vKd>1.5?texture(uTs,vUv).r*.7:.3;o0=vec4(vT*a,a*.3)*uPow.x;}',
   beam: 'uniform vec3 uCol;uniform float uA;in vec2 vUv;void main(){float f=pow(1.-vUv.y,1.6);o0=vec4(uCol*(.35*f),uA*f);}',
   own: 'in vec2 vQ;flat in vec4 vB;flat in vec4 vC;void main(){float d;if(vB.z<0.)d=abs(length(vQ)-vB.x)+vB.z;else{vec2 e=abs(vQ)-vB.xy+vB.z;d=length(max(e,0.))+min(max(e.x,e.y),0.)-vB.z;}if(d>0.)discard;o0=vec4(min(vC.rgb*.3,vec3(1.)),0.);}', // lit displays and rings (bloom.js)
   sky: `uniform float uCloud;void main(){vec3 d=normalize(vP-uCam);float s=max(dot(d,uSun),0.),y=max(d.y,0.);vec3 c=mix(uFogC,uAmbZ*vec3(.42,.62,.86)*uE*.55,pow(smoothstep(0.,.6,y),.7))+uSunK*(pow(s,900.)*8.+pow(s,12.)*.14)*vec3(1.,.93,.8);
@@ -87,7 +86,7 @@ const FOLD = `vec2 octX(vec3 n){n/=abs(n.x)+abs(n.y)+abs(n.z);vec2 q=n.z>=0.?n.x
 const HEAD_RICH = `precision highp float;precision highp int;precision highp sampler2D;precision highp sampler3D;precision highp samplerCube;precision highp sampler2DShadow;precision highp sampler2DArray;
 #define PI 3.14159265
 in vec3 vP;in vec3 vN;layout(location=0) out vec4 oX;vec4 o0;
-uniform vec3 uCam,uSun,uSunC,uAmbZ,uAmbH,uAmbB;uniform float uNight,uT,uPass,uSpec,uFrame,uLamp,uFog,uCubeL;uniform int uOne,uRooms;uniform sampler2D uNoise,uSkyL,uRainH;uniform vec4 uWx,uRainA,uShS,uVisA,uVisB,uRoomA[8],uRoomB[8];
+uniform vec3 uCam,uSun,uSunC,uAmbZ,uAmbH,uAmbB;uniform vec3 uPow;uniform float uNight,uT,uPass,uSpec,uFrame,uLamp,uFog,uCubeL;uniform int uOne,uRooms;uniform sampler2D uNoise,uSkyL,uRainH;uniform vec4 uWx,uRainA,uShS,uVisA,uVisB,uRoomA[8],uRoomB[8];
 uniform mat4 uShM[3];uniform sampler2DShadow uSh0,uSh1;uniform sampler3D uVis;uniform samplerCube uCube;
 #define uSunK uSpec
 uniform float uLampT;uniform vec3 uLampC;uniform vec4 uPL[16];uniform int uPLn;
@@ -171,7 +170,7 @@ export class Base {
   refuse(m) { if (down.has(m.name + '~')) return; lower(m.name + '~', 1); for (const q of sources()) if (q.name === m.name) small(q); }
   undress() { for (const m of sources()) if (m.isBase) { m.isBase = false; m.visible = true; } }
   light() {
-    const s = lum(U.uSunC.value) * Math.max(0, U.uSun.value.y * 1.05 + 0.08) * 0.32, z = U.uAmbZ.value, h = U.uAmbH.value, e = (1.25 - 0.92 * U.uNight.value) / Math.max(0.02, s + lum(z) * 0.35 + lum(h) * 0.5); B.uE.value += (Math.min(e, 14) - B.uE.value) * (this.lit ? 0.08 : 1); this.lit = true;
+    const s = lum(U.uSunC.value) * Math.max(0, U.uSun.value.y * 1.05 + 0.08) * 0.32, z = U.uAmbZ.value, h = U.uAmbH.value, e = U.uPow.value.z * (1.25 - 0.92 * U.uNight.value) / Math.max(0.02, s + lum(z) * 0.35 + lum(h) * 0.5); B.uE.value += (Math.min(e, 14) - B.uE.value) * (this.lit ? 0.08 : 1); this.lit = true;
     B.uFogC.value.set(h.x * 0.9 + z.x * 0.1, h.y * 0.9 + z.y * 0.1, h.z * 0.9 + z.z * 0.1).multiplyScalar(B.uE.value * 0.8); B.uSunK.value = this.p.lens.inside > 0.5 ? 0.15 : U.uSpec.value;
   }
   render(casters) {

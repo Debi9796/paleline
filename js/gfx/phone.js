@@ -50,7 +50,7 @@ vec3 lo=min(c0,min(min(a,b),min(c,d))),hi=max(c0,max(max(a,b),max(c,d))),m=(c0+a
     this.mDown = own(`uniform sampler2D tC;uniform vec2 uPx;uniform float uFirst;vec3 s(vec2 o){vec3 c=dec(tx(tC,vUv+o*uPx).rgb);return uFirst>.5?c/(1.+dot(c,vec3(.3))*.08):c;}void main(){o0=vec4(enc((s(vec2(-1.,-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.,1.)))*.25),1.);}`, { tC: null, uPx: new T.Vector2(), uFirst: 0 });
     this.mUp = own(`uniform sampler2D tC,tB;uniform vec2 uPx;vec3 s(vec2 o){return dec(tx(tC,vUv+o*uPx).rgb);}void main(){o0=vec4(enc(dec(tx(tB,vUv).rgb)+(s(vec2(-.7,-.7))+s(vec2(.7,-.7))+s(vec2(-.7,.7))+s(vec2(.7,.7)))*.2125),1.);}`, { tC: null, tB: null, uPx: new T.Vector2() });
     const E = `#ifdef LDR\n#define readE(t) (dot(texelFetch(t,ivec2(0),0).rg,vec2(65280.,255.)/65535.)*4.)\n#define showE(e,L) o0=vec4(floor(clamp((e)*.25,0.,1.)*255.99)/255.,fract(clamp((e)*.25,0.,1.)*255.99),0.,1.)\n#else\n#define readE(t) texelFetch(t,ivec2(0),0).r\n#define showE(e,L) o0=vec4(e,L,0.,1.)\n#endif\n`; this.pack = (this.fmt.ldr ? '#define LDR\n' : '') + E;
-    this.mExp = own(E + EXP_FS, { uTwi: U.uTwi, uWx: U.uWx, tC: null, tP: null, uDt: 0.016, uNight: U.uNight, uReset: 1 });
+    this.mExp = own(E + EXP_FS, { uTwi: U.uTwi, uWx: U.uWx, tC: null, tP: null, uDt: 0.016, uNight: U.uNight, uPow: U.uPow, uReset: 1 });
     this.mFinal = finalPhone(own, C); this.move = new Movers(p, own, C, true);
     // the exposure is one number, so it is read once per corner instead of once per pixel
     this.mFinal.vertexShader = `precision highp float;precision highp sampler2D;out vec2 vUv;uniform sampler2D tE;flat out float vE;\n${this.fmt.ldr ? '#define LDR\n' : ''}${E}void main(){vUv=uv;vE=readE(tE);gl_Position=vec4(position.xy,0.,1.);}`;

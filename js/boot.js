@@ -8,7 +8,7 @@ const inName = () => { try { const o = JSON.parse(globalThis.name || '{}'); retu
 // a full storage can still be read but no longer written, so what stands in the name is the newer answer. It goes as soon as the storage takes the key again
 const keep = { get(k) { const n = inName()[k]; if (n !== undefined) return n; try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); if (inName()[k] !== undefined) toName(k, null); } catch { toName(k, v); } } };
 // a note that a start is under way. If it is still there next time, this device could not finish it
-const NOTE = 'paleline.start', FINE = 'paleline.fine', AT = 'paleline.at', NO = 'paleline.no', AGAIN = 'paleline.again', SLOW = 'paleline.slow', FAST = 'paleline.fast', LONG = 'paleline.long', CARD = 'paleline.card', MEND = 'paleline.mend', REFUSED = 'paleline.refused', BUILD = '2 January, ninth'; let starting = false, stepAt = performance.now();
+const NOTE = 'paleline.start', FINE = 'paleline.fine', AT = 'paleline.at', NO = 'paleline.no', AGAIN = 'paleline.again', SLOW = 'paleline.slow', FAST = 'paleline.fast', LONG = 'paleline.long', CARD = 'paleline.card', MEND = 'paleline.mend', REFUSED = 'paleline.refused', BUILD = '2 January, tenth'; let starting = false, stepAt = performance.now();
 // GEN: goes up when the drawing changes enough that a stop under an earlier version says nothing about this one
 const GEN = 7;
 // tier: how much of the picture is being drawn or made ready right now. card: the graphics chip. said: what the browser said about the last stop
@@ -250,8 +250,8 @@ async function start() {
   // the switch stops the game for a moment. It waits for a good one, says so, and after a while any firm ground will do. A mission is never interrupted, but a pause is enough there
   const quiet = async () => {
     for (let n = 0, i = 0; n < 8; i++) {
-      await wait(100); if (dead) await new Promise(() => {}); if (next) throw CHANGE; const P = G.player, v = Math.hypot(P.v.x, P.v.y, P.v.z), on = G.missions?.cur; n = G.mode !== 'play' || G.paused || (!on && P.state === 'ground' && (v < 0.3 || i > 250)) ? n + 1 : 0;
-      if (!n && i % 300 === 20) ui.note(on ? 'Better graphics are ready. Pause the game to switch.' : 'Better graphics are ready. Stand still for a moment to switch.');
+      await wait(100); if (dead) await new Promise(() => {}); if (next) throw CHANGE; const P = G.player, v = Math.hypot(P.v.x, P.v.y, P.v.z), on = G.missions?.cur; n = G.mode !== 'play' || G.paused || (!on && (G.skyway.auto || (P.state === 'drive' && G.drive.car?.t.fly) || (P.state === 'ground' && (v < 0.3 || i > 250)))) ? n + 1 : 0;
+      if (!n && i % 300 === 20) ui.note(on ? 'Better graphics are ready. Pause the game to switch.' : 'Better graphics are ready. Stand still for a moment, or fly a car through the clouds.');
     }
   };
   // back to the simple picture after a level that failed. A lower level that ran here before takes over, else the choice is automatic again, so that Settings tells the truth
@@ -261,20 +261,20 @@ async function start() {
     if (G.growing) { next = q === aim ? null : q; return; } if (dead || !QUALITY[q] || q === G.pipe.qn) return; aim = q; mark(q); starting = false; if (G.mode !== 'play') ui.note('Better graphics are being made ready. You can start playing.'); // frames of the simple picture say nothing about the full one
     let since = performance.now(), most = 0; keep.set(LONG, null); G.pipe.careful = G.best === 'low' ? 5000 : 10000;
     try {
-      await G.upgrade(q, async (f, t) => { if (dead) await new Promise(() => {}); if (next && !G.hold) throw CHANGE; const now = performance.now(); if (now - since > most) keep.set(LONG, `${step}, ${((most = now - since) / 1000).toFixed(1)} s`); since = now; step = t || step; if (step !== told) keep.set(AT, (told = step)), stepAt = now; if (G.hold) await paint(); }, async () => { await quiet(); ui.note('One moment, switching to better graphics.'); await wait(60); since = performance.now(); });
+      await G.upgrade(q, async (f, t) => { if (dead) await new Promise(() => {}); if (next && !G.hold) throw CHANGE; const now = performance.now(); if (now - since > most) keep.set(LONG, `${step}, ${((most = now - since) / 1000).toFixed(1)} s`); since = now; step = t || step; if (step !== told) keep.set(AT, (told = step)), stepAt = now; if (G.hold) { G.skyway.tell(f); await paint(); } }, async () => { await quiet(); if (G.mode === 'play') await G.skyway.shut(); else { ui.note('One moment, switching to better graphics.'); await wait(60); } since = performance.now(); });
       if (dead) return; mark(q); last = 0; run = null; step = 'First pictures after the switch'; keep.set(AT, (told = step));
     } catch (e) {
       if (dead || G.r.getContext().isContextLost()) return; for (const m of G.pipe.twins?.splice(0) || []) m.dispose();
       if (e === CHANGE) { keep.set(NOTE, null); tier = 'base'; } else { console.error(e); drop(q, `${step}: ${e.message}`.slice(0, 200)); }
     }
-    if (next) { const n = next; next = null; if (n !== tier) G.pick(n); }
+    G.skyway.open(); if (next) { const n = next; next = null; if (n !== tier) G.pick(n); }
   };
   // a shader without which there is no city was refused in the middle of play
   G.pipe.broken = (e) => { drop(tier, `${step}: ${e.message}`.slice(0, 200)); if (next) setTimeout(() => { const n = next; next = null; if (n && !dead) G.pick(n); }, 0); };
   // a level picked in Settings: the player wants it, so what happened before no longer counts
   // It is always made ready piece by piece behind the simple picture. Going straight from one full level to another would build everything at once, which is what stops graphics cards
   G.pick = (q) => { climb = false; want = q; if (G.growing) { next = q === aim ? null : q; return; } if (!G.pipe.base) G.setQuality('base'); SET.quality = q; if (q === 'base') { mark(q); return; } grow(q); };
-  let last = 0, warm = 0, err = 0, rest = 0, sum = 0, climb = false, run = null;
+  let last = 0, warm = 0, err = 0, rest = 0, sum = 0, climb = false, run = null; Object.defineProperty(G, 'coming', { get: () => climb });
   // twenty seconds of real play show how well a level runs here
   const watch = (ms) => {
     if (tier === 'base' || starting || G.growing || G.mode !== 'play' || G.paused || ms > 250) return; run ||= { t: 0, n: 0 }; if (run.t > 2e4) return; run.t += ms; run.n++; if (run.t <= 2e4) return;

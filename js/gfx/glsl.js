@@ -19,7 +19,7 @@ float ign(vec2 p,float f){p+=5.588238*mod(f,64.);return fract(52.9829189*fract(d
 // pieces that the phone version of the lighting shares with the full one
 export const ROOM_AT = `int roomAt(vec3 p){for(int i=0;i<uRooms;i++){if(all(greaterThan(p,uRoomA[i].xyz))&&all(lessThan(p,uRoomB[i].xyz)))return i;}return -1;}
 `;
-export const ROOM_LIGHT = `vec3 roomLight(int i,vec3 p,vec3 n){vec3 a=uRoomA[i].xyz,b=uRoomB[i].xyz;float on=uRoomA[i].w,ty=uRoomB[i].w;vec3 lc=ty>5.5?vec3(1.,.62,.36):ty>4.5?vec3(.55,.75,1.1):ty>3.5?vec3(.62,.82,1.15):vec3(1.,1.03,1.06);vec2 g=abs(fract(p.xz/3.2)-.5);float pool=1.-.35*smoothstep(0.,.5,max(g.x,g.y));vec3 c=lc*on*pool*(.62+.55*n.y+.16*abs(n.x))*1.15;c+=lc*on*.32;
+export const ROOM_LIGHT = `vec3 roomLight(int i,vec3 p,vec3 n){vec3 a=uRoomA[i].xyz,b=uRoomB[i].xyz;float on=uRoomA[i].w*uPow.x,ty=uRoomB[i].w;vec3 lc=ty>5.5?vec3(1.,.62,.36):ty>4.5?vec3(.55,.75,1.1):ty>3.5?vec3(.62,.82,1.15):vec3(1.,1.03,1.06);vec2 g=abs(fract(p.xz/3.2)-.5);float pool=1.-.35*smoothstep(0.,.5,max(g.x,g.y));vec3 c=lc*on*pool*(.62+.55*n.y+.16*abs(n.x))*1.15;c+=lc*on*.32;
  vec4 d=vec4(p.x-a.x,b.x-p.x,p.z-a.z,b.z-p.z);vec4 w=exp(-d/3.4);vec4 f=vec4(-n.x,n.x,-n.z,n.z)*.5+.5;vec3 sky=(uAmbH*.6+uAmbZ*.4+uAmbB);float wn=dot(w,f*f);c+=sky*(wn*.62+.035);return c;}
 `;
 export const BRDF = `vec3 fApprox(vec3 f0,float r,float nv){vec4 q=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);float a=min(q.x*q.x,exp2(-9.28*nv))*q.x+q.y;vec2 ab=vec2(-1.04,1.04)*a+q.zw;return f0*ab.x+ab.y;}
@@ -35,7 +35,7 @@ vec3 laneL(vec3 p,vec3 n){if(p.x<395.||p.y>15.||abs(p.z)>111.)return vec3(0.);ve
 export const LAMP = `uniform float uLampT;uniform vec3 uLampC;${LAMP_GRID}
 vec3 lampOne(vec3 L,vec3 p,vec3 n,vec3 v,vec3 alb,float r,inout float amt){vec3 d=L-p;float l2=dot(d,d);if(l2>1100.)return vec3(0.);d*=inversesqrt(l2);float cone=smoothstep(.10,.78,d.y);float nl=max(dot(n,d)*.94+.06,0.);float e=uLamp*lampOn(L)*cone*54./(l2+8.)*smoothstep(1100.,500.,l2);vec3 h=normalize(d-v);float vh=max(dot(h,d),0.),g=max(r,.13);amt+=nl*e;return (alb/PI+vec3(ggx(g,max(dot(n,h),0.),max(nl,.01),clamp(dot(n,-v),.05,1.))*(.04+.96*pow(1.-vh,5.))))*nl*e*uLampC;}
 // The nearest lamp stands on one side of the street only. Close to the middle the one across takes over little by little, so a car there shows no edge
-vec3 lampAt(vec3 p,vec3 n,vec3 v,vec3 alb,float r,out float amt){amt=0.;vec3 o=vec3(0.);if(p.x>396.)return alb/PI*max(uLamp*uLampT,3.2)*laneL(p,n);if(uLamp<=0.)return o;if(p.y>7.)return o;vec2 c=-369.+floor((p.xz+369.)/82.+.5)*82.,e=p.xz-c;for(int i=0;i<6*uOne;i++){int k=i>>1;float x=k==0?abs(e.x):k==1?abs(e.y):abs(e.x+e.y)*.7,w=.5*smoothstep(2.6,0.,x),a=0.;if((i&1)==0)w=1.-w;if(w<=0.)continue;vec3 L=lampPos(p,k);if((i&1)==1){if(k!=1)L.x=2.*c.x-L.x;if(k!=0)L.z=2.*c.y-L.z;}o+=w*lampOne(L,p,n,v,alb,r,a);amt+=w*a;}return o;}
+vec3 lampAt(vec3 p,vec3 n,vec3 v,vec3 alb,float r,out float amt){amt=0.;vec3 o=vec3(0.);if(p.x>396.)return alb/PI*uPow.x*max(uLamp*uLampT,3.2)*laneL(p,n);if(uLamp<=0.)return o;if(p.y>7.)return o;vec2 c=-369.+floor((p.xz+369.)/82.+.5)*82.,e=p.xz-c;for(int i=0;i<6*uOne;i++){int k=i>>1;float x=k==0?abs(e.x):k==1?abs(e.y):abs(e.x+e.y)*.7,w=.5*smoothstep(2.6,0.,x),a=0.;if((i&1)==0)w=1.-w;if(w<=0.)continue;vec3 L=lampPos(p,k);if((i&1)==1){if(k!=1)L.x=2.*c.x-L.x;if(k!=0)L.z=2.*c.y-L.z;}o+=w*lampOne(L,p,n,v,alb,r,a);amt+=w*a;}return o;}
 `;
 // Lights with a size: signs, screens, light strips, lit rooms behind glass, lamps of cars. fog.js picks them (pickGlow) and writes four vectors each:
 // middle and reach (below zero: stands in a room), half the width as a vector, half the height as a vector, colour; the three spare numbers are the way it faces
@@ -82,7 +82,7 @@ export const COMMON = `
 precision highp float;precision highp int;precision highp sampler3D;precision highp sampler2DShadow;
 uniform mat4 uShM[3];uniform sampler2DShadow uSh0,uSh1,uSh2;uniform vec4 uShS;
 uniform vec3 uSun,uSunC,uAmbZ,uAmbH,uAmbB,uCam;uniform sampler3D uVis;uniform vec4 uVisA,uVisB,uShR;
-uniform samplerCube uCube;uniform float uCubeL,uT,uNight,uPass,uFrame,uLamp;uniform sampler2D uNoise,uSigns;
+uniform samplerCube uCube;uniform vec3 uPow;uniform float uCubeL,uT,uNight,uPass,uFrame,uLamp;uniform sampler2D uNoise,uSigns;
 uniform vec4 uRoomA[8],uRoomB[8];uniform int uRooms;uniform vec4 uPL[16];uniform int uPLn;
 #define PI 3.14159265
 #define ENV(R,l) textureLod(uCube,R,l).rgb
@@ -104,7 +104,7 @@ float OWN=0.;
 // returns light leaving the surface; ind = how much of it is indirect (used by the ambient occlusion pass)
 vec3 lit(inout Srf s,out float ind){float d=distance(s.p,uCam);wetten(s,d);float nv=clamp(dot(s.n,-s.v),.02,1.);vec3 f0=mix(vec3(.04),s.a,s.m),dif=s.a*(1.-s.m);int rm=uPass>.5?-1:roomAt(s.p+s.n*.03);
  vec3 amb=rm>=0?roomLight(rm,s.p,s.n):skyLight(s.p,s.n);vec3 R=reflect(s.v,s.n);float r2=max(s.r,.03);vec3 env=textureLod(uCube,R,min(sqrt(r2)*uCubeL,uCubeL)).rgb;
- if(rm>=0){env=mix(roomLight(rm,s.p,R)*.55,env,.22);if(R.y>.05&&uRoomA[rm].w>.1){float t=(uRoomB[rm].y-.3-s.p.y)/R.y;vec2 c=abs(fract((s.p.xz+R.xz*t)/3.2)-.5);float b=.02+s.r*.35;env+=uRoomA[rm].w*2.2*smoothstep(b,-b,max(c.x-.36,c.y-.06))*(1.-s.r);}}
+ if(rm>=0){env=mix(roomLight(rm,s.p,R)*.55,env,.22);if(R.y>.05&&uRoomA[rm].w>.1){float t=(uRoomB[rm].y-.3-s.p.y)/R.y;vec2 c=abs(fract((s.p.xz+R.xz*t)/3.2)-.5);float b=.02+s.r*.35;env+=uPow.x*uRoomA[rm].w*2.2*smoothstep(b,-b,max(c.x-.36,c.y-.06))*(1.-s.r);}}
  else{vec4 v=visAt(s.p+s.n*2.5);env=mix(env,amb*.4,smoothstep(.45,.95,s.r)*.55)*mix(1.,clamp(v.w*1.7+.18,0.,1.),smoothstep(.12,.55,s.r));}
  
 #ifdef WIDE
@@ -144,7 +144,7 @@ export const COMMON_P = `
 precision highp float;precision highp int;precision highp sampler2D;precision highp samplerCube;precision highp sampler3D;precision highp sampler2DShadow;
 uniform mat4 uShM[3];uniform sampler2DShadow uSh0,uSh1;uniform vec4 uShS;
 uniform vec3 uSun,uSunC,uAmbZ,uAmbH,uAmbB,uCam;uniform sampler3D uVis;uniform vec4 uVisA,uVisB;
-uniform samplerCube uCube;uniform float uCubeL,uT,uNight,uPass,uFrame,uLamp,uFog;uniform sampler2D uNoise,uSigns,uSkyL;
+uniform samplerCube uCube;uniform vec3 uPow;uniform float uCubeL,uT,uNight,uPass,uFrame,uLamp,uFog;uniform sampler2D uNoise,uSigns,uSkyL;
 uniform vec4 uRoomA[8],uRoomB[8];uniform int uRooms;uniform vec4 uPL[16];uniform int uPLn;
 #define PI 3.14159265
 uniform int uOne;
@@ -165,7 +165,7 @@ ${WET}${CAUSTICS}${MIRROR_P}${RIM}#ifdef WIDE
 float corner(int i,vec3 p,vec3 n){vec3 e=smoothstep(vec3(-.05),vec3(.95),min(p-uRoomA[i].xyz,uRoomB[i].xyz-vec3(0.,.3,0.)-p)),w=1.-abs(n);e=mix(vec3(1.),.62+.38*e,w);return e.x*e.y*e.z;}
 vec3 lit(inout Srf s,out float ind){ind=0.;float d=distance(s.p,uCam);wetten(s,d);float nv=clamp(dot(s.n,-s.v),.02,1.);vec3 f0=mix(vec3(.04),s.a,s.m),dif=s.a*(1.-s.m);int rm=uPass>.5?-1:roomAt(s.p+s.n*.03);
  vec3 amb,R=reflect(s.v,s.n);float r2=max(s.r,.03),ao=s.ao;vec3 env=ENV(R,min(sqrt(r2)*uCubeL,uCubeL));
- if(rm>=0){amb=roomLight(rm,s.p,s.n);env=mix(amb*.5,env,.22);ao*=corner(rm,s.p,s.n);if(R.y>.05&&uRoomA[rm].w>.1){float t=(uRoomB[rm].y-.3-s.p.y)/R.y;vec2 c=abs(fract((s.p.xz+R.xz*t)/3.2)-.5);float b=.02+s.r*.35;env+=uRoomA[rm].w*2.2*smoothstep(b,-b,max(c.x-.36,c.y-.06))*(1.-s.r);}}
+ if(rm>=0){amb=roomLight(rm,s.p,s.n);env=mix(amb*.5,env,.22);ao*=corner(rm,s.p,s.n);if(R.y>.05&&uRoomA[rm].w>.1){float t=(uRoomB[rm].y-.3-s.p.y)/R.y;vec2 c=abs(fract((s.p.xz+R.xz*t)/3.2)-.5);float b=.02+s.r*.35;env+=uPow.x*uRoomA[rm].w*2.2*smoothstep(b,-b,max(c.x-.36,c.y-.06))*(1.-s.r);}}
  else{vec4 v=visAt(s.p+s.n*2.6);amb=skyFrom(v,s.n);env=mix(env,amb*.4,smoothstep(.45,.95,s.r)*.55)*mix(1.,clamp(v.w*1.7+.18,0.,1.),smoothstep(.12,.55,s.r));ao*=mix(.80,1.,smoothstep(.10,.62,v.w))*mix(1.,.66+.34*smoothstep(0.,1.5,s.p.y),1.-abs(s.n.y));}
  
 #ifdef WIDE

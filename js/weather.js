@@ -53,7 +53,7 @@ export class Weather {
     // sheltered: 1 inside a building, half under a bridge or a slab
     const roof = !this.open(p.x, p.y + 1.9, p.z), into = roof ? (G.indoor ? 1 : 0.45) : 0; this.roof = roof; this.inside = damp(this.inside, into, 5, dt); this.lens = toward(this.lens, roof ? 0 : this.rain, dt / (roof || !this.rain ? 14 : 4));
     G.audio?.rain?.(this.rain, this.inside);
-    U.uFog.value *= (1 + this.over * 0.35 + this.rain * 1.1 + this.snow * 0.9 + this.storm * 1.0) * (1 - 0.78 * Math.min(1, this.flash * 1.6)); // a stroke shows the whole city, not a white wall of mist
+    U.uFog.value *= (1 + 0.55 * (G.power?.gloom || 0) + this.over * 0.35 + this.rain * 1.1 + this.snow * 0.9 + this.storm * 1.0) * (1 - 0.78 * Math.min(1, this.flash * 1.6)); // a stroke shows the whole city, not a white wall of mist
     const L = G.pipe?.lens; if (L) { L.drops = this.lens; L.inside = this.inside; L.aim = G.arms?.cur ? G.arms.ads || 0 : 0; L.dry = P.state === 'drive' || G.lift?.ride ? 1.7 : 0; L.slow = G.slow ?? 1; if (G.aimPoint) L.focus = G.aimPoint.distanceTo(G.view.position); }
   }
   // after dark, in fog and in storms the nearest cars light the road ahead of them. The one you drive has its own lights in drive.js
@@ -78,7 +78,7 @@ export class Weather {
     if (free && k === 'ground' && Math.random() < 0.7) { let sum = 0, best = []; for (const q of this.tall()) { const x = q[0] - c.x, z = q[2] - c.z, l = Math.hypot(x, z); if (Math.hypot(q[0] - p.x, q[2] - p.z) < 70 || l < 70 || (x * Math.cos(face) + z * Math.sin(face)) / l < 0.5) continue; sum += q[1] * q[1]; best.push([sum, q]); } const r = Math.random() * sum; to = best.find((q) => r <= q[0])?.[1]; }
     const mast = !!to; if (!to) { a ??= Math.random() < 0.72 ? face + R(-0.75, 0.75) : R(0, 6.28); d ??= k === 'cloud' ? R(500, 1300) : Math.random() < 0.65 ? R(650, 1500) : R(1500, 3000); const x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; to = [x, k === 'cloud' ? base - R(15, 45) : Math.max(0, this.map.at(x, z)), z]; }
     d = Math.hypot(to[0] - c.x, to[2] - c.z); const o = { to, base, eye: c, calm, far: (1 - smooth(900, 3600, d) * 0.45) * (k === 'ground' ? 1 : k === 'cloud' ? 0.8 : 0.55) }; if (k === 'sheet') this.bolt.sheet(o); else { if (k === 'cloud') { o.cloud = true; const b = face + (Math.random() < 0.5 ? 1 : -1) * R(0.9, 1.7), l = R(500, 1100); o.from = [to[0] + Math.cos(b) * l, base - R(10, 40), to[2] + Math.sin(b) * l]; } else o.onHit = (q) => this.sparks(q, d, mast); this.bolt.strike(o); }
-    this.sounds.push({ t: d / SOUND + this.bolt.lead, d: k === 'ground' ? d : d + 600 }); this.next = this.storm > 0.5 ? R(4.5, 13) : R(9, 22);
+    if (this.storm > 0.5 && k === 'ground') G.power?.struck(); this.sounds.push({ t: d / SOUND + this.bolt.lead, d: k === 'ground' ? d : d + 600 }); this.next = this.storm > 0.5 ? R(4.5, 13) : R(9, 22);
   }
   // where it comes down: a ball of light, sparks that fall, a wisp of smoke
   sparks(q, d, mast) {

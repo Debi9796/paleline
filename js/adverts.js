@@ -24,7 +24,7 @@ const screen = mk('ads', { vdecl: 'in vec2 aK;out vec2 vUv;out vec2 vK;', vs: `$
 vec3 ad(float i,vec2 q,vec2 gx,vec2 gy){i=mod(i,8.);q=clamp(q,.004,.996);return pow(textureGrad(uAds,vec2((mod(i,4.)+q.x)*.25,1.-(floor(i*.25)+1.-q.y)*.5),gx*vec2(.25,.5),gy*vec2(.25,.5)).rgb,vec3(2.2));}
 void main(){vec2 gx=dFdx(vUv),gy=dFdy(vUv);float t=uT/7.+vK.x,i=floor(t),f=fract(t);vec2 q=(vUv-.5)*(1.-.07*f)+.5;float w=smoothstep(.93,1.,f);vec3 c=vUv.x<w?ad(i+1.,(vUv-.5)+.5,gx,gy):ad(i,q,gx,gy);
  // from close by you see that it is made of lamps
- vec2 l=vUv*vK.y*vec2(1.,1.25)*9.;float px=length(fwidth(l)),d=smoothstep(.62,.28,length(fract(l)-.5));c*=mix(1.,d*1.9,smoothstep(.5,.2,px));put(c*mix(5.5,1.9,uNight)+.01,normalize(vN),.35,0.);}` });
+ vec2 l=vUv*vK.y*vec2(1.,1.25)*9.;float px=length(fwidth(l)),d=smoothstep(.62,.28,length(fract(l)-.5));c*=mix(1.,d*1.9,smoothstep(.5,.2,px));put(c*mix(5.5,1.9,uNight)*uPow.x+.004,normalize(vN),.35,0.);}` });
 // which towers carry one, on which side, and where. Told before the towers are furnished, so nothing else is hung there
 export function plan(C) {
   if (C.ads) return C.ads; C.ads = []; const R = rng(4242), tall = C.secs.filter((s) => s.base && !s.hk && !s.wal && s.y1 > 46 && s.n > 9 && Math.min(s.W, s.D) > 17).sort((a, b) => b.y1 - a.y1); let k = 0;

@@ -15,7 +15,7 @@ vec3 skFall(vec3 n,vec3 L,float nv,float sh){float nl=dot(n,L);if(skK<=0.)return
  return mix(vec3(max(nl,0.)),k,skK);}
 float skGloss(float nh,float nl,float nv){return(.07+.05*skWet)*min(ggx(skOil,nh,nl,nv),30.);}
 // street lamps on skin. Right under a lamp the light would burn all relief away: the strongest light is held back
-vec3 skLamp(Srf s,vec3 dif,float nv,out float amt){if(skK<=0.)return lampAt(s.p,s.n,s.v,dif,s.r,amt);amt=0.;vec3 o=vec3(0.);if(s.p.x>396.)return dif/PI*max(uLamp*uLampT,3.2)*laneL(s.p,s.n);if(uLamp<=0.)return o;if(s.p.y>7.)return o;vec3 C=skTone(uLampC);
+vec3 skLamp(Srf s,vec3 dif,float nv,out float amt){if(skK<=0.)return lampAt(s.p,s.n,s.v,dif,s.r,amt);amt=0.;vec3 o=vec3(0.);if(s.p.x>396.)return dif/PI*uPow.x*max(uLamp*uLampT,3.2)*laneL(s.p,s.n);if(uLamp<=0.)return o;if(s.p.y>7.)return o;vec3 C=skTone(uLampC);
  for(int k=0;k<3;k++){vec3 L=lampPos(s.p,k),d=L-s.p;float l2=dot(d,d);if(l2>1100.)continue;d*=inversesqrt(l2);float e=uLamp*lampOn(L)*smoothstep(.10,.78,d.y)*54./(l2+8.)*smoothstep(1100.,500.,l2);if(e<=0.)continue;e/=1.+.17*e;
   vec3 h=normalize(d-s.v);float nl=max(dot(s.n,d),.01),nh=max(dot(s.n,h),0.),F=.04+.96*pow(1.-max(dot(h,d),0.),5.);o+=(dif/PI*skFall(s.n,d,nv,1.)*mix(1.,s.ao,.6)+F*nl*.6*(ggx(max(s.r,.13),nh,nl,nv)+skGloss(nh,nl,nv)))*e*C;amt+=e*nl;}return o;}
 `;
@@ -62,7 +62,7 @@ uniform sampler2D uMapC,uMapN,uMapO;uniform vec3 uTint;uniform float uFlash;void
 // ---- the arms you see in first person: bare skin, sleeve, wrist band
 // Rain is worked out by the arm itself (uWet), so the puddles and streaks of walls and streets stay off it
 const dryArm = (s) => swap(s, 'wetten(s,d);', '');
-const armLight = (s) => skinLight(swap(dryArm(s), 'env+=uRoomA[rm].w*2.2*', 'env+=uRoomA[rm].w*mix(.35,1.6,skWet)*')); // ceiling lights would show as hard stripes along a dry arm
+const armLight = (s) => skinLight(swap(dryArm(s), 'env+=uPow.x*uRoomA[rm].w*2.2*', 'env+=uPow.x*uRoomA[rm].w*mix(.35,1.6,skWet)*')); // ceiling lights would show as hard stripes along a dry arm
 // uMove: how far the flex and grip attributes reach, in metres (flex and grip from the header of the .bin when the attributes are normalised bytes, 1 and 1 when they are already metres)
 const ARM_VD = 'in vec4 joints;in vec4 weights;in vec4 flex;in vec4 grip;uniform highp sampler2D uBones;uniform vec2 uFlex,uGrip,uMove;out vec2 vUv;out vec4 vK;out vec3 vR;';
 const ARM_V = `

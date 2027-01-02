@@ -38,13 +38,13 @@ const EXP_FS = `
 #ifdef GLOW
 uniform float uSc;
 #endif
-uniform vec4 uWx,uTwi;uniform sampler2D tC,tP;uniform float uDt,uNight,uReset;void main(){float s=0.,w=0.;for(int n=0;n<48*uOne;n++){vec2 u=(vec2(n%8,n/8)+.5)/vec2(8.,6.);float k=(1.-.6*length(u-.5))*mix(1.,u.y>.55?.35:1.3,uTwi.x+uTwi.y);vec4 c4=tx(tC,u);vec3 c=dec(c4.rgb);
+uniform vec4 uWx,uTwi;uniform sampler2D tC,tP;uniform vec3 uPow;uniform float uDt,uNight,uReset;void main(){float s=0.,w=0.;for(int n=0;n<48*uOne;n++){vec2 u=(vec2(n%8,n/8)+.5)/vec2(8.,6.);float k=(1.-.6*length(u-.5))*mix(1.,u.y>.55?.35:1.3,uTwi.x+uTwi.y);vec4 c4=tx(tC,u);vec3 c=dec(c4.rgb);
 #ifdef GLOW
 float gl=c4.a;c=(c-vec3(gl))/uSc+gl;
 #else
 const float gl=0.;
 #endif
-s+=min(log2(max(dot(c,vec3(.25,.6,.15))-gl,1e-3)),mix(9.,-2.3,uNight))*k;w+=k;}float L=exp2(s/w);float key=mix(.36,.235,uNight)*(1.-uWx.z*(.20+.10*uWx.y))*(1.+.95*max(-uWx.x,0.)*(1.-uNight));float e=clamp(key/L,.10,mix(1.9,3.,uNight));float p=readE(tP);float k=1.-exp(-uDt*(e<p?2.6:1.5));showE(uReset>.5?e:mix(p,e,k),L);}`;
+s+=min(log2(max(dot(c,vec3(.25,.6,.15))-gl,1e-3)),mix(9.,-2.3,uNight))*k;w+=k;}float L=exp2(s/w);float key=mix(.36,.235,uNight)*(1.-uWx.z*(.20+.10*uWx.y))*(1.+.95*max(-uWx.x,0.)*(1.-uNight));float e=clamp(key*uPow.z/L,.10,mix(1.9,3.,uNight)*uPow.z);float p=readE(tP);float k=1.-exp(-uDt*(e<p?2.6:1.5));showE(uReset>.5?e:mix(p,e,k),L);}`;
 const rt = (w, h, o = {}) => { const t = new T.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: T.HalfFloatType, format: T.RGBAFormat, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, generateMipmaps: false, ...o }); return t; };
 // phone draws at about 540 lines (px times scale) and the last pass enlarges that to px. tex and px are read by main.js
 // mir: the mirror picture of the streets. s: size, n: drawn every n frames, looks: per street pixel, then how far away ledges, small things and people still show in it
@@ -124,7 +124,7 @@ void main(){vec2 bu=vUv;float bd=1.;for(int n=0;n<9*uOne;n++){vec2 u=vUv+vec2(n%
     this.mDown = pass(`uniform sampler2D tC;uniform vec2 uPx;uniform float uFirst,uGlow,uSc;vec4 s(vec2 o){vec4 q=tx(tC,vUv+o*uPx);if(uFirst<.5)return q;vec3 c=q.rgb;float f=max(1.-q.a,0.),l=dot(c,vec3(.25,.6,.15)),b=min(f,1.);vec3 g=c*(b*uGlow/(1.+l*b*uGlow*.09)+max(f-1.,0.));return vec4(c/(1.+dot(c,vec3(.3))*.08)*uSc+g,dot(g,vec3(.25,.6,.15)));}void main(){vec4 a=s(vec2(-1.,-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.,1.));vec4 b=s(vec2(-2.,-2.))+s(vec2(2.,-2.))+s(vec2(-2.,2.))+s(vec2(2.,2.))+2.*(s(vec2(0.,-2.))+s(vec2(0.,2.))+s(vec2(-2.,0.))+s(vec2(2.,0.)))+4.*s(vec2(0.));o0=a*.125+b*.03125;}`, { tC: null, uPx: new T.Vector2(), uFirst: 0, uGlow: 5, uSc: 0.35 });
     this.mUp = pass(`uniform sampler2D tC,tB;uniform vec2 uPx;uniform float uK;void main(){vec3 c=vec3(0.);for(int n=0;n<9*uOne;n++){int i=n%3-1,j=n/3-1;c+=tx(tC,vUv+vec2(i,j)*uPx).rgb*(i==0?2.:1.)*(j==0?2.:1.);}// each size takes its share from the next wider one: nothing is added, light is only spread, with a long gentle tail
 o0=vec4(mix(tx(tB,vUv).rgb,c/16.,uK),1.);}`, { tC: null, tB: null, uPx: new T.Vector2(), uK: 0.85 });
-    this.mExp = pass(EXP_FS, { uSc: 0.35, uTwi: U.uTwi, uWx: U.uWx, tC: null, tP: null, uDt: 0.016, uNight: U.uNight, uReset: 1 });
+    this.mExp = pass(EXP_FS, { uSc: 0.35, uTwi: U.uTwi, uWx: U.uWx, tC: null, tP: null, uDt: 0.016, uNight: U.uNight, uPow: U.uPow, uReset: 1 });
     this.mFinal = finalPC(pass, C, this.prevVP); this.move = new Movers(this, pass, C);
     this.mOpen = pass('layout(location=1) out vec4 o1;uniform highp sampler2D tC;void main(){uvec4 k=floatBitsToUint(texelFetch(tC,ivec2(gl_FragCoord.xy),0));o0=vec4(unpackHalf2x16(k.x),unpackHalf2x16(k.y));o1=vec4(unpackHalf2x16(k.z),unpackHalf2x16(k.w));}', { tC: null });
     this.mCopy = pass('uniform sampler2D tC;void main(){o0=tx(tC,vUv);}', { tC: null });

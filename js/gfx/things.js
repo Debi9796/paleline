@@ -26,7 +26,7 @@ vec4 nq(vec2 p,vec2 k,vec2 a,vec2 b){return textureGrad(uNoise,p*k,a*k,b*k);}
 #endif
 // the clear coat over car paint: a thin sharp layer with the city and the sun in it
 vec3 coatOver(vec3 c,Srf s,vec3 n){float nv=clamp(dot(n,-s.v),.02,1.),F=.04+.80*pow(1.-nv,5.);vec3 R=reflect(s.v,n),h=normalize(uSun-s.v);vec3 env=ENV(R,.14*uCubeL);if(uPass<.5&&roomAt(s.p)>=0)env*=.35;float nl=max(dot(n,uSun),0.);c=c*(1.-F)+env*F;if(SUNV>0.)c+=uSunC*SUNV*nl*F*min(ggx(.10,max(dot(n,h),0.),max(nl,.001),nv),60.)*uSpec;return c;}
-void main(){vec3 n=normalize(vN),v=normalize(vP-uCam);if(!gl_FrontFacing)n=-n;Srf s=S0();s.p=vP;s.v=v;s.a=vC.rgb;s.r=vM.x;s.m=vM.y;s.e=vec3(0.);s.ao=1.;s.tr=0.;float glow=vM.z*8.;int k=int(vM.w*255.+.5);vec3 an=abs(n);vec2 q=an.y>.6?vP.xz:an.x>.6?vP.zy:vP.xy;float px=length(fwidth(q));float far=smoothstep(.12,.7,px);vec2 qx=dFdx(q),qy=dFdy(q),ux=dFdx(vUv),uy=dFdy(vUv);
+void main(){vec3 n=normalize(vN),v=normalize(vP-uCam);if(!gl_FrontFacing)n=-n;Srf s=S0();s.p=vP;s.v=v;s.a=vC.rgb;s.r=vM.x;s.m=vM.y;s.e=vec3(0.);s.ao=1.;s.tr=0.;float glow=vM.z*8.*uPow.x;int k=int(vM.w*255.+.5);vec3 an=abs(n);vec2 q=an.y>.6?vP.xz:an.x>.6?vP.zy:vP.xy;float px=length(fwidth(q));float far=smoothstep(.12,.7,px);vec2 qx=dFdx(q),qy=dFdy(q),ux=dFdx(vUv),uy=dFdy(vUv);
  // the place on the thing itself, so that the maps ride along on cars and guns, and how it changes from pixel to pixel
  vec3 lx=dFdx(vLP),ly=dFdy(vLP),lf=abs(cross(lx,ly));int fc=lf.y>=max(lf.x,lf.z)?1:lf.x>lf.z?0:2;vec2 lq=fc==1?vLP.xz:fc==0?vLP.zy:vLP.xy,gx=fc==1?lx.xz:fc==0?lx.zy:lx.xy,gy=fc==1?ly.xz:fc==0?ly.zy:ly.xy;vec3 px3=dFdx(vP),py3=dFdy(vP),n0=n;
  // how sharply the surface bends here, per metre: bevels wear bright first
