@@ -8,7 +8,7 @@ export class Bank {
   constructor(c) { this.c = c; this.one = new Map(); this.fam = new Map(); this.last = new Map(); this.state = 'waiting'; this.errors = 0; this.words = null; this.said = []; }
   // first what you hear all the time, then the rest
   async load(read = (n) => fetch(new URL(`../assets/snd/${n}.txt`, import.meta.url)).then((r) => { if (!r.ok) throw new Error('Status ' + r.status); return r.text(); })) {
-    if (this.state !== 'waiting') return; this.state = 'loading'; for (const n of ['a', 'b']) { let text = null; for (let i = 0; i < 3 && text === null; i++) { try { text = await read(n); } catch { if (i < 2) await wait(700 + i * 2500); } } try { await this.unpack(text); } catch { this.errors++; } }
+    if (this.state !== 'waiting') return; this.state = 'loading'; for (const n of matchMedia('(pointer: coarse)').matches ? ['a', 'b'] : ['a', 'b', 'd']) { let text = null; for (let i = 0; i < 3 && text === null; i++) { try { text = await read(n); } catch { if (i < 2) await wait(700 + i * 2500); } } try { await this.unpack(text); } catch { this.errors++; } }
     this.state = this.one.size ? 'ready' : 'failed';
     // what people say, see tools/voice. Unpacked line by line when somebody says it: all of it at once would fill 100 MB
     try { const t = await read('c'), cut = t.indexOf('\n'); this.words = JSON.parse(t.slice(0, cut)); this.text = t.slice(cut + 1); } catch { this.words = null; } }

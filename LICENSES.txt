@@ -106,6 +106,21 @@ The runners' arms (assets/arms): shape made from the base body and shape targets
   (tools/arms-build).
 
 
+== Sounds of places (assets/snd/d.txt)
+Also Creative Commons Zero recordings, cut, looped and encoded again for this game (tools/amb/build.py).
+Copied from the public repository github.com/Tonitee/fogtown (audio/CREDITS.md states author and CC0 licence of each):
+  Beds: 120307_ManhattanWide01 by blaukreuz (212146); street corner at night in Cusco by kyles (413949); Harbor City
+    Center, Hamburg by Pfannkuchn (457613); Harbor during the night, Valparaiso by felix.blume (501340); Pier Lap by
+    craigsmith (438839); Room tone by visionear (565536)
+  Dogs barking far by felix.blume (705299); foghorns by Danjocross (507471) and oddbro2020 (541608); bicycle bells by
+    marcolo91 (156064) and gis_sweden (536554); Explosion 1 by Deganoth (165911); gravel steps by jedg (505831);
+    punches by Wigglesworth (853588); Drag Body Across Floor by craigsmith (481862)
+Copied from the public repository github.com/funcoder/omarchy-ambient (CREDITS.md, CC0): Soft rain on a tile roof by
+  richwise (466241)
+Copied from github.com/lavenderdotpet/cc0-public-domain-sounds (CC0): 100-CC0-wood-metal-SFX, hammers, sheet metal, keys
+The voices in the crowds are Kokoro-82M (see Voices), many at once. Temple bell, pressure cooker, sewing machine and siren
+  are computed.
+
 == Voices (assets/snd/c.txt)
 Every line was spoken by Kokoro-82M, an open speech model by hexgrad, released under the Apache License 2.0:
 https://huggingface.co/hexgrad/Kokoro-82M and https://www.apache.org/licenses/LICENSE-2.0 . No actor was recorded.

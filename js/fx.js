@@ -114,9 +114,11 @@ export class Fx {
     // a few leaves and now and then a sheet of paper, more of them the harder it blows
     const wd = Math.hypot(wx.wind.x, wx.wind.z), gy = wx.map.at(p.x, p.z); if (!G.indoor && wd > 1 && p.y - gy < 14 && gy > -1) for (let i = this.rate('lf', 0.10 + 0.34 * smooth(1.2, 5, wd) + 0.9 * smooth(6, 12, wd), dt); i > 0; i--) { const b = 5 + 9 * R(), e = S() * 18, ux = wx.wind.x / wd, uz = wx.wind.z / wd, x = p.x - ux * b - uz * e, z = p.z - uz * b + ux * e, y0 = wx.map.at(x, z); if (y0 < -1 || Math.abs(y0 - gy) > 4) continue; const paper = R() < 0.14, s = paper ? 0.19 : 0.05 + 0.045 * R(); this.parts.put(paper ? K.paper : K.leaf, x, y0 + 0.05 + (R() < 0.6 ? 0.1 : 3.2 * R()), z, wx.wind.x * 0.7, 0.3, wx.wind.z * 0.7, 7 + 5 * R(), s, s, paper ? 2.6 : 2.1, 1.7, paper ? [0.80, 0.81, 0.82] : LEAF[Math.floor(R() * 4)], 1, paper ? 0.55 : 0.8, S() * 9, y0); }
   }
+  // as many particles as this picture level can carry. Gives back the shader that moves them, so that it can be made while loading
+  fit() { const X = this.parts, pipe = this.G.pipe; if (X.qn !== pipe.qn) { X.level(this.G.r, pipe.qn, !!pipe.phone?.fmt.ldr); this.many = MANY[pipe.qn] ?? 1; } return X.mStep; }
   // the clock of the particles: it stands still in a pause and slows down with everything else
   update(dt) {
-    const G = this.G, X = this.parts, pipe = G.pipe; if (!pipe) return; if (X.qn !== pipe.qn) { X.level(G.r, pipe.qn, !!pipe.phone?.fmt.ldr); this.many = MANY[pipe.qn] ?? 1; } pipe.parts = X;
+    const G = this.G, X = this.parts, pipe = G.pipe; if (!pipe) return; this.fit(); pipe.parts = X;
     if (X.t - X.t0 > 0.045) X.flow(pipe); X.t += dt; const w = G.wx; X.blow.value.set(w ? w.wind.x * 0.7 : 0, w ? w.wind.z * 0.7 : 0, this.wet, w?.rain || 0); { const P = G.player, on = P && G.mode === 'play' && (P.state === 'ground' || P.state === 'slide' || P.state === 'roll'); if (on) { X.foot.value.set(P.p.x, P.p.y, P.p.z, P.state === 'ground' ? 0.42 : 0.6); X.kick.value.set(P.v.x, P.v.z, 0, 0); } else X.kick.value.set(0, 0, 0, 0); } if (G.mode === 'play') this.around(dt);
   }
 }

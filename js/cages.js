@@ -7,6 +7,7 @@ import { lane, roof as tops } from './kwc.js';
 const N4 = [[0, -1], [1, 0], [0, 1], [-1, 0]], lin = (c) => c.map((v) => Math.pow(v, 2.2));
 const RUST = lin([0.42, 0.27, 0.19]), TIN = lin([0.50, 0.53, 0.53]), DARK = lin([0.16, 0.17, 0.18]), PIPE = lin([0.62, 0.62, 0.58]), GREEN = lin([0.22, 0.38, 0.32]), OLD = lin([0.72, 0.71, 0.66]), RED = lin([0.55, 0.16, 0.12]);
 const TINS = [TIN, RUST, GREEN, lin([0.30, 0.40, 0.48]), lin([0.60, 0.46, 0.26])], CLOTH = [[0.85, 0.85, 0.82], [0.66, 0.24, 0.20], [0.24, 0.36, 0.52], [0.78, 0.64, 0.34], [0.32, 0.46, 0.38], [0.76, 0.56, 0.58]].map(lin);
+const BLIND = [[0.56, 0.44, 0.27], [0.44, 0.35, 0.23], [0.34, 0.25, 0.16]].map(lin), FADED = [[0.72, 0.68, 0.60], [0.50, 0.58, 0.62], [0.66, 0.50, 0.46], [0.56, 0.60, 0.48], [0.70, 0.60, 0.42]].map(lin);
 const TUBE = [[0.75, 1, 0.92], [1, 0.86, 0.62], [1, 0.30, 0.42], [0.35, 0.85, 1]];
 // g: things of one block, d: thin things that vanish far away
 export function dress(W, bl, big, g, d) {
@@ -24,7 +25,10 @@ export function dress(W, bl, big, g, d) {
     const roof = (h, u0, u1, y, v, drop) => sheet(h, P(u0, y - drop, v), P(u1, y - drop, v), P(u1, y, 0), P(u0, y, 0));
     lane(W, s, sd, g, d, { B, S, P, L, gap, w, nb, door, clear });
     if (gap > 2.5) for (let f = 1; f < s.n; f++) for (let b = 0; b < nb; b++) {
-      const r = hash(s.seed + sd * 7, f, b), r2 = hash(s.seed + 3, b * 5 + sd, f), y = f * FH, u0 = b * w + m - 0.12, u1 = (b + 1) * w - m + 0.12; if (!hasGlass(s, b, f, sd)) { if (r < 0.5 && clear(b * w + 1, b * w + 2.4)) { d.mat(TINS[Math.floor(r2 * 5)], 0.7, 0, 0, 'vent'); B(d, b * w + 0.5, y + 0.4, 0, b * w + w - 0.5, y + 3.1, 0.05); } continue; } if (!clear(u0, u1)) continue;
+      const r = hash(s.seed + sd * 7, f, b), r2 = hash(s.seed + 3, b * 5 + sd, f), y = f * FH, u0 = b * w + m - 0.12, u1 = (b + 1) * w - m + 0.12; if (!hasGlass(s, b, f, sd)) { if (r < 0.5 && clear(b * w + 1, b * w + 2.4)) { d.mat(TINS[Math.floor(r2 * 5)], 0.7, 0, 0, 'vent'); B(d, b * w + 0.5, y + 0.4, 0, b * w + w - 0.5, y + 3.1, 0.05); } continue; }
+      // nobody up here leaves a window bare: bamboo blinds on a string, a bed sheet that the sun has bleached, a board. They hang between the glass and the cage
+      const r3 = 0.74 * hash(s.seed + 61 + sd, f, b * 3); if (r3 < 0.62) { const low = y + 3.02 - (1.15 + 1.4 * hash(s.seed + 67, b, f * 5 + sd)), a = u0 + 0.16, e = u1 - 0.16, half = r3 > 0.44 && r3 < 0.54 ? (a + e) / 2 : e; if (r3 < 0.34) { big.mat(BLIND[Math.floor(r3 * 100) % 3], 0.85, 0, 0, 'reed'); sheet(big, P(a, low, 0.07), P(half, low, 0.07), P(half, y + 3.02, 0.04), P(a, y + 3.02, 0.04)); d.mat(BLIND[2], 0.8, 0, 0, 'plain').tube(P(a, low, 0.09), P(e, low, 0.09), 0.035, 0.035, 5); } else { big.mat(FADED[Math.floor(r3 * 1000) % 5], 0.95, 0, 0, 'drape'); sheet(big, P(a, low, 0.05), P(half, low, 0.05), P(half, y + 3.02, 0.05), P(a, y + 3.02, 0.05)); } }
+      if (!clear(u0, u1)) continue;
       if (r < 0.70) { // a cage around the window: one more square metre of home
         const v = Math.min(0.55 + r2 * 0.75, gap / 2 - 0.55), y0 = y + 0.42, y1 = y + 3.05, c = TINS[Math.floor(r2 * 97) % 5]; big.mat(c, 0.75, 0.1, 0, 'plain'); B(big, u0, y0 - 0.1, 0, u1, y0, v); roof(big, u0 - 0.12, u1 + 0.12, y1 + 0.32, v + 0.16, 0.26); S(u0, y0 - 0.1, 0, u1, y1, v, 'cage');
         d.mat(r2 < 0.5 ? DARK : PIPE, 0.55, 0.3, 0, 'plain'); const n = lite ? 4 : 9, t = lite ? 0.022 : 0.013; for (let i = 0; i <= n; i++) { const u = u0 + ((u1 - u0) * i) / n; B(d, u - t, y0, v - 2 * t, u + t, y1, v, 51 & 63); } for (const yy of [y0 + 0.55, y0 + 1.3, y1 - 0.02]) { B(d, u0, yy, v - 0.03, u1, yy + 0.03, v); B(d, u0, yy, 0, u0 + 0.03, yy + 0.03, v); B(d, u1 - 0.03, yy, 0, u1, yy + 0.03, v); }

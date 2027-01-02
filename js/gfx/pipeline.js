@@ -6,7 +6,7 @@ import { NOISE, ATMO } from './glsl.js';
 import { PhoneKit } from './phone.js';
 import { Rain } from './rain.js';
 import { Clouds } from './clouds.js';
-import { finalPC, look, CAM } from './final.js';
+import { finalPC, look, CAM, eye } from './final.js';
 import { detailTex } from '../tex.js';
 import { VOL_FS, volUniforms, pickLamps, pickGlow } from './fog.js';
 import * as SH from './shadow.js';
@@ -57,7 +57,6 @@ const HALF_BOX = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 
 const CUBE = [[1, 0, 0, 0, 1, 0], [-1, 0, 0, 0, 1, 0], [0, 1, 0, 0, 0, -1], [0, -1, 0, 0, 0, 1], [0, 0, 1, 0, 1, 0], [0, 0, -1, 0, 1, 0]];
 const _x = new T.Vector3(), _y = new T.Vector3(), _z = new T.Vector3(), _d = new T.Vector3(), _c = new T.Vector3(), _p = new T.Vector3(), _m = new T.Matrix4(), _f = new T.Frustum(), _P0 = new T.Matrix4();
 const halton = (n, b) => { let f = 1, q = 0; while (n > 0) { f /= b; q += f * (n % b); n = Math.floor(n / b); } return q; };
-const LATE = new Set(['wreck', 'bolt', 'beam', 'bits']); // see finish()
 // what a pass of the picture does when the browser refuses its real shader: hand the picture on, or add nothing. Passes that are not here are simply not drawn
 const HAND = 'o0=tx(tC,vUv);', PASS = { mSky: 'o0=vec4(enc(mix(uAmbH,uAmbZ,vUv.y)*.35),1.);', mAO: 'o0=vec4(1.);', mBlur: 'o0=tx(tA,vUv);', mSoft: 'o0=tx(tA,vUv);', mVol: 'o0=vec4(enc(vec3(0.)),1.);', mSSR: 'o0=vec4(0.);', mComp: HAND, mTAA: HAND, mCopy: HAND, mMix: 'vec4 v=tx(tV,vUv);o0=vec4(enc(dec(tx(tC,vUv).rgb)*v.a+dec(v.rgb)),1.);', 'p.mDown': HAND, mDown: 'o0=vec4(tx(tC,vUv).rgb*(uFirst>.5?uSc:1.),0.);', mUp: 'o0=tx(tB,vUv);', clouds: 'o0=vec4(0.,0.,0.,1.);',
   mExp: 'float L=0.;for(int i=0;i<4*uOne;i++)L+=.25*dot(dec(tx(tC,vec2(i&1,i>>1)*.5+.25).rgb),vec3(.25,.6,.15));showE(clamp(mix(.36,.235,uNight)/max(L/SC,1e-3),.1,2.),L);', mFinal: 'vec3 x=dec(tx(tC,vUv).rgb)*(EXPO*.5);x=pow(clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.),vec3(.4545));o0=vec4(mix(x,vec3(.015,.02,.028),uFade),1.);' };
@@ -239,7 +238,7 @@ o0=vec4(mix(tx(tB,vUv).rgb,c/16.,uK),1.);}`, { tC: null, tB: null, uPx: new T.Ve
     { const t = this.target; this.target ||= rt(64, 64); this.scratch = this.target === t ? null : this.target; } look.step(); pickGlow(this.scene, this.cam, 1); // the shapes that shine are found now, while the pictures of the signs are still in memory
    
     let part = 0; const r = this.r, kit = this.phone, g = new T.PlaneGeometry(), hold = new T.Scene(), skip = (o) => o.userData.phone && !kit; let t = performance.now(); const rest = async (ms = 25) => { if (performance.now() - t < ms) return; await tell?.(Math.min(1, part)); await new Promise((q) => setTimeout(q, 0)); t = performance.now(); };
-    const late = (m) => LATE.has(m?.name?.replace(/-d$/, '')), list = kit ? [...kit.shaders] : Object.values(this).filter((m) => m?.isShaderMaterial); for (const m of all) { if ((m.only && !kit) || (m.full && kit)) continue; list.push(m); if (m.depth) list.push(m.depth); } list.push(this.rain.mat); this.recall(list); this.late = list.filter(late); for (const m of this.late) list.splice(list.indexOf(m), 1);
+    const list = kit ? [...kit.shaders] : Object.values(this).filter((m) => m?.isShaderMaterial); for (const m of all) { if ((m.only && !kit) || (m.full && kit)) continue; list.push(m); if (m.depth) list.push(m.depth); } list.push(this.rain.mat, ...this.extras()); this.recall(list);
     const made = [];
     const calm = (ms) => this.calm(ms);
     try {
@@ -250,29 +249,26 @@ o0=vec4(mix(tx(tB,vUv).rgb,c/16.,uK),1.);}`, { tC: null, tB: null, uPx: new T.Ve
     } catch (e) { if (e.refused || r.getContext().isContextLost()) throw e; console.warn('early compile skipped', e); }
     await tell?.(Math.min(1, part), 'First sky'); await this.clouds.first(this.cam, this.qn, kit?.fmt, calm); await tell?.(Math.min(1, part), 'First small picture');
     // show the objects one at a time in a very small picture, which sends their meshes and textures over in small portions
-    const kept = [], hidden = [], q = this.q, fade = this.lens.fade; this.scene.traverse((o) => { if (skip(o)) return; if (late(Array.isArray(o.material) ? o.material[0] : o.material)) { if (o.visible) hidden.push(o); o.visible = false; return; } kept.push([o, o.visible, o.frustumCulled, o.count, o.geometry?.instanceCount]); o.visible = false; o.frustumCulled = false; if (o.count === 0) o.count = 1; if (o.geometry?.instanceCount === 0) o.geometry.instanceCount = 1; });
+    const kept = [], q = this.q, fade = this.lens.fade; this.scene.traverse((o) => { if (skip(o)) return; kept.push([o, o.visible, o.frustumCulled, o.count, o.geometry?.instanceCount]); o.visible = false; o.frustumCulled = false; if (o.count === 0) o.count = 1; if (o.geometry?.instanceCount === 0) o.geometry.instanceCount = 1; });
     this.q = { ...q, ao: 2, ssr: q.ssr || 1, scale: 1 }; this.warming = true; this.lens.fade = 1; this.size(64, 64); this.shReady = 0;
     try {
       this.render(1 / 60, casters, true); part = 0.6; await rest(0); this.shReady = 0; // makes every target, so nothing below reads one that is not there yet
       await calm(); // Direct3D makes a shader anew for a picture with two layers. That happens at its first draw, so every surface is drawn once, as nothing at all, into the picture it is meant for, again one at a time
       // and into the other kinds it appears in: one side of the reflections, the mirror under the street, a shadow map
       const deep = new Set(all.map((m) => m.depth)); for (const o of made) { const m = o.material, d = deep.has(m); if (!d && !all.includes(m)) continue; for (const [k, face] of d ? [[this.sh[0]]] : m.transparent ? [[kit ? kit.main : this.main]] : [[kit ? kit.main : this.fold], [this.cubes[this.cw], 0], [this.mirror.raw]]) if (k) { await tell?.(part, 'Every surface once: ' + (m.name || 'effect') + (face === 0 ? ', reflections' : '')); const t1 = performance.now(), away = document.hidden; this.touch(o, k, face); await calm(); if (this.careful && !away && !document.hidden && performance.now() - t1 > this.careful) throw new Error('too slow'); } part += 0.05 / all.length; await rest(); }
-      await tell?.(part, 'Every object once'); this.scene.visible = true; for (const o of this.scene.children) { if (skip(o)) continue; o.traverse((c) => { c.visible = !late(Array.isArray(c.material) ? c.material[0] : c.material); }); if (kit) { r.setRenderTarget(kit.main); r.render(this.scene, this.cam); } else this.city(false); o.visible = false; part += 0.3 / this.scene.children.length; if (performance.now() - t > 25) await calm(1); await rest(); }
+      await tell?.(part, 'Every object once'); this.scene.visible = true; for (const o of this.scene.children) { if (skip(o)) continue; o.traverse((c) => { c.visible = true; }); if (kit) { r.setRenderTarget(kit.main); r.render(this.scene, this.cam); } else this.city(false); o.visible = false; part += 0.3 / this.scene.children.length; if (performance.now() - t > 25) await calm(1); await rest(); }
       // then draw a frame or two with every object shown and every effect on
       for (const [o] of kept) o.visible = true; await calm(); await tell?.(Math.min(1, part), 'First full picture'); this.render(1 / 60, casters, true); if (!kit) { await calm(); await rest(0); this.cut = true; this.render(1 / 60, casters, true); }
       await calm();
     } finally {
       r.setRenderTarget(null); // a picture that is let go while it is still the current one would be made again by whoever puts it back
       if (this.scratch) { this.target = null; this.scratch.dispose(); this.scratch = null; } for (const m of this.twins || []) m.dispose(); this.twins = null; r.getContext().guard?.list.splice(0); g.dispose(); made.forEach((o) => o.isInstancedMesh && o.dispose());
-      this.warming = false; this.q = q; this.lens.fade = fade; for (const [o, v, c, n, k] of kept) { o.visible = v; o.frustumCulled = c; if (n !== undefined) o.count = n; if (o.geometry && k !== undefined) o.geometry.instanceCount = k; } for (const o of hidden) o.visible = true;
+      this.warming = false; this.q = q; this.lens.fade = fade; for (const [o, v, c, n, k] of kept) { o.visible = v; o.frustumCulled = c; if (n !== undefined) o.count = n; if (o.geometry && k !== undefined) o.geometry.instanceCount = k; }
       this.W = this.H = 0; this.frame = this.shReady = this.cubeN = 0; this.cut = this.reset = this.expReset = true;
     }
   }
-  // the shaders that no first view needs are made one by one behind the menu or during the first steps. A browser that can work on them aside never waits for them
-  finish() {
-    if (this.busy || this.frame % 12) return; const m = this.late.shift(), g = new T.PlaneGeometry(), hold = new T.Scene(); this.busy = true; const end = () => { this.busy = false; g.dispose(); };
-    this.ready(m, g, hold).then(([o, bad]) => { if (this.base || this.warming) return; if (bad) { if (this.swap(m)) this.late.unshift(m); } else if (all.includes(m)) this.touch(o, this.phone ? this.phone.main : m.transparent ? this.main : this.fold); }).then(end, end);
-  }
+  // what is drawn outside the list of passes: the eye of the chest camera, the question behind the street mirror, and the step of the particles (more, set by the game). Made while loading, so that nothing is compiled in the middle of play
+  extras() { return [this.phone ? eye.phone : eye.mat, this.mirror?.probe?.material, ...(this.more?.() || [])].filter(Boolean); }
   // which layer of the main picture is drawn into: 0, 1, or both. Only the small pass that unfolds the picture draws into both, see OUT in glsl.js
   layer(k) { const r = this.r, gl = r.getContext(), A = gl.COLOR_ATTACHMENT0; r.setRenderTarget(this.main); gl.drawBuffers(k === 0 ? [A, gl.NONE] : k === 1 ? [gl.NONE, A + 1] : [A, A + 1]); }
   // the main picture: solid things folded into one picture, unfolded into two layers, then everything one can see through on top
@@ -305,7 +301,6 @@ o0=vec4(mix(tx(tB,vUv).rgb,c/16.,uK),1.);}`, { tC: null, tB: null, uPx: new T.Ve
   render(dt, casters, skyDirty) {
     if (!this.warming) { const l = this.r.getContext().guard?.list; if (l?.length) this.heal(l.splice(0)); }
     if (this.base) return this.base.render(casters);
-    if (this.late?.length && !this.warming) this.finish();
     const over = U.uWx.value.z; if (Math.abs(over - (this.skyO ?? 0)) > 0.004 || (over !== this.skyO && (!over || over === 1))) { this.skyO = over; skyDirty = true; } look.step(); pickGlow(this.scene, this.cam, this.q.glow || 0); this.clouds.draw(this.cam, this.qn, this.phone?.fmt); this.net.draw(this, this.warming); if (this.phone) return this.phone.render(dt, casters, skyDirty);
     const r = this.r, cam = this.cam, W = this.W, H = this.H; this.frame++; U.uFrame.value = this.frame % 64; r.info.reset(); U.uCam.value.copy(cam.position); cam.updateMatrixWorld();
     if (skyDirty || this.frame < 3) this.go(this.mSky, this.skyL); this.look(casters); this.shadows(casters, this.shReady < 2 || this.cut); this.shReady++; { const all = !this.warming && (this.cubeN < 1 || this.cut); if (all || this.warming || this.frame % ((this.q.side || 1) * (1 + this.thrift)) === 0) this.cube(casters, all ? 6 : 1); } this.mirror.draw(dt, casters, this.cut || this.frame < 3); this.cut = false;
