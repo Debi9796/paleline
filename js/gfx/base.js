@@ -66,6 +66,9 @@ o0=show(c,1.);}`,
   hair: 'in vec2 vUv;uniform sampler2D uMapO;void main(){vec4 t=texture(uMapO,vUv);if(t.a<.5)discard;o0=show(lit(pow(t.rgb,vec3(2.2)),nrm()),1.);}',
   glass: 'void main(){vec3 v=normalize(vP-uCam),n=nrm();float f=.06+.8*pow(1.-abs(dot(n,v)),5.);vec4 c=show(env(reflect(v,n)),1.);o0=vec4(c.rgb*f,f+.05);}',
   pool: 'void main(){vec4 c=show(uAmbZ*.35+vec3(.01,.05,.06)*uAmbH,1.);o0=vec4(c.rgb*.6,.6);}',
+  times: 'in vec2 vUv;flat in vec4 vK;uniform sampler2D uTs;void main(){vec3 c=vec3(.03,.05,.08);if(vK.x<1.5){float i=mod(vK.y+floor(uT/6.+vK.z*9.),12.);c=texture(uTs,vec2((mod(i,4.)+vUv.x)*.25,1.-(floor(i*.25)+1.-vUv.y)*.2)).rgb;}else if(vK.x>2.5&&vK.x<3.5){int i=int(vK.y);float a=texture(uTs,vec2((float(i%19)*107.+7.+vUv.x*93.)/2048.,1.-(960.+float(i/19)*128.+8.+(1.-vUv.y)*114.)/1600.)).r;c=a*(vK.z<.5?vec3(1.,.25,.5):vK.z<1.5?vec3(.2,.85,1.):vec3(1.,.7,.2));}else if(vK.x>3.5)c=vec3(.9,.6,.25);o0=vec4(c,1.);}',
+  holo: 'in vec2 vUv;in vec3 vT;flat in float vKd;uniform sampler2D uTs;void main(){float a=vKd>1.5?texture(uTs,vUv).r*.7:.3;o0=vec4(vT*a,a*.3);}',
+  holoMan: 'void main(){o0=vec4(.08,.25,.35,.1);}',
   beam: 'uniform vec3 uCol;uniform float uA;in vec2 vUv;void main(){float f=pow(1.-vUv.y,1.6);o0=vec4(uCol*(.35*f),uA*f);}',
   own: 'in vec2 vQ;flat in vec4 vB;flat in vec4 vC;void main(){float d;if(vB.z<0.)d=abs(length(vQ)-vB.x)+vB.z;else{vec2 e=abs(vQ)-vB.xy+vB.z;d=length(max(e,0.))+min(max(e.x,e.y),0.)-vB.z;}if(d>0.)discard;o0=vec4(min(vC.rgb*.3,vec3(1.)),0.);}', // lit displays and rings (bloom.js)
   sky: `uniform float uCloud;void main(){vec3 d=normalize(vP-uCam);float s=max(dot(d,uSun),0.),y=max(d.y,0.);vec3 c=mix(uFogC,uAmbZ*vec3(.42,.62,.86)*uE*.55,pow(smoothstep(0.,.6,y),.7))+uSunK*(pow(s,900.)*8.+pow(s,12.)*.14)*vec3(1.,.93,.8);

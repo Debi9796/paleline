@@ -19,7 +19,8 @@ bool isG(int st,int b,int f){return st==3?((b+f)%2!=0):st==5?((b+f*2)%4==1):st==
 `;
 const FAC_V = `vec2 q=position.xy;int sd=int(iA.w+.5);vec3 t=(sd==0||sd==2)?vec3(1.,0.,0.):vec3(0.,0.,1.);N=sd==0?vec3(0.,0.,-1.):sd==1?vec3(1.,0.,0.):sd==2?vec3(0.,0.,1.):vec3(-1.,0.,0.);P=iA.xyz+t*q.x*iB.x+vec3(0.,q.y*iB.y,0.);vUV=q*iB.xy;vB=iB;vCc=iC;vD=iD;vTg=t;`;
 // What a building is clad in: 0 cast concrete, 1 composite panels, 2 plaster, 3 painted metal, 4 brushed metal (only the darker towers, so the white city stays white)
-const CLAD = `${RND}int cladOf(int st){float h=fract(vCc.w*13.7);return st==0||st==4?(vCc.r<.40?4:3):st==2?(h<.6?2:1):st==1?0:(h<.5?0:1);}
+const CLAD = `${RND}bool oldTown(){return abs(vP.x)>395.;}
+int cladOf(int st){if(oldTown())return 2;float h=fract(vCc.w*13.7);return st==0||st==4?(vCc.r<.40?4:3):st==2?(h<.6?2:1):st==1?0:(h<.5?0:1);}
 // some storeys have a band of etched film on the lower part of the panes. The same sum is done in interior.js for real panes (glass() below reads it from the pane)
 bool frosty(int st,float fl){return st!=5&&st!=1&&fract(vCc.w*37.+fl*.37)>.70;}
 float film(vec2 e,float px){float m=smoothstep(1.42,1.02,e.y);if(m<=0.||m>=1.)return m;return mix(smoothstep(.0,.12,m*1.18-length(fract(e/.028)-.5)*1.42),m,smoothstep(.004,.011,px));}
@@ -37,7 +38,13 @@ const SKINW = `int cl=cladOf(st);float near=1.-far,hp=h21(vec2(bay,fl)+vCc.w*40.
  // rain runs down from the ends of the sills and carries a little dust with it
  float dn=g&&y<lo.y?lo.y-y:!g||y>hi.y?(isG(st,int(bay+.5),int(fl+1.5))?H-y+o.x:9.):9.;float run=RUN;
  if(dn<2.4&&x>lo.x-.12&&x<bw-lo.x+.12){float en=exp(-abs(x-lo.x-.03)*7.)+exp(-abs(bw-lo.x-.03-x)*7.);s.a*=1.-(cl==0?.17:.11)*smoothstep(.42,.72,run+en*.22)*exp(-dn*mix(2.2,.7,run))*smoothstep(0.,.02,dn)*(1.-.5*far);}
- s.a*=(cl==1?.945+.10*st2:.905+.17*st2)*(cl==0?.85+.28*N1.r:.955+.09*N1.r)*(1.-.07*smoothstep(.7,0.,vP.y));s.r=clamp(s.r+(.5-st2)*.18+(N1.g-.5)*.10,.12,.95);`;
+ s.a*=(cl==1?.945+.10*st2:.905+.17*st2)*(cl==0?.85+.28*N1.r:.955+.09*N1.r)*(1.-.07*smoothstep(.7,0.,vP.y));s.r=clamp(s.r+(.5-st2)*.18+(N1.g-.5)*.10,.12,.95);
+ // the walled city and the flats of Dharavi: pastel paint that comes off in sheets, black mould under every ledge, rust below some windows, moss where the lane stays wet
+ if(oldTown()){vec4 W1=textureGrad(uNoise,wq*.27,wx*.27,wy*.27),W2=textureGrad(uNoise,wq*1.9,wx*1.9,wy*1.9);float low=exp(-max(vP.y-.15,0.)*.55),hb=h21(vec2(bay,fl)+vCc.w*23.),pf=W1.r*.55+N1.g*.35+W2.g*.16+low*.10+(hb-.5)*.07,pe=smoothstep(.545,.565+px*.3,pf),lip=(smoothstep(.525,.545,pf)-pe)*near;
+  vec3 raw=mix(vec3(.25,.235,.21),vec3(.36,.345,.32),W2.r)*(.78+.45*W1.b);s.a=mix(s.a*(.64+.42*N1.b)*(.90+.2*W2.b),raw,pe);s.a*=1.+.35*lip;lean+=(W1.gb-.5)*.10*near+vec2(.0,-.28)*lip;sm*=.25;
+  float ms=textureGrad(uNoise,wq*vec2(.8,.045),wx*vec2(.8,.045),wy*vec2(.8,.045)).g,mo=smoothstep(.50,.78,ms+.16*(1.-smoothstep(0.,1.6,dn))+.10*low);s.a=mix(s.a,vec3(.028,.032,.026),mo*.72);
+  float rx=abs(x-bw*(.25+.5*h21(vec2(fl,bay)+3.))),ru=step(.52,hb)*exp(-rx*rx*26.)*smoothstep(.35,.75,ms*.5+W1.g*.6)*smoothstep(4.,0.,dn);s.a=mix(s.a,vec3(.24,.085,.030),ru*.85);
+  float gm=smoothstep(.55,.80,low*.62+N1.r*.5);s.a=mix(s.a,mix(vec3(.045,.070,.022),vec3(.09,.11,.05),W2.g),gm*.8);s.r=clamp(mix(.86,.52,mo*.6+gm*.3)+(W2.r-.5)*.2,.25,.97);}`;
 // after the map is read: put it all together
 const SKINE = `s.a*=(1.-.66*sm*near)*(1.-.72*hole);if(s.m>.5&&max(sm*near,hole)>.5)s.m=0.;s.n=normalize(N+vTg*(lean.x*.85+tl.x)+vec3(0.,lean.y*.85+tl.y,0.));
  // a folded metal sill under each window

@@ -35,7 +35,7 @@ vec3 laneL(vec3 p,vec3 n){if(p.x<395.||p.y>15.||abs(p.z)>111.)return vec3(0.);ve
 export const LAMP = `uniform float uLampT;uniform vec3 uLampC;${LAMP_GRID}
 vec3 lampOne(vec3 L,vec3 p,vec3 n,vec3 v,vec3 alb,float r,inout float amt){vec3 d=L-p;float l2=dot(d,d);if(l2>1100.)return vec3(0.);d*=inversesqrt(l2);float cone=smoothstep(.10,.78,d.y);float nl=max(dot(n,d)*.94+.06,0.);float e=uLamp*lampOn(L)*cone*54./(l2+8.)*smoothstep(1100.,500.,l2);vec3 h=normalize(d-v);float vh=max(dot(h,d),0.),g=max(r,.13);amt+=nl*e;return (alb/PI+vec3(ggx(g,max(dot(n,h),0.),max(nl,.01),clamp(dot(n,-v),.05,1.))*(.04+.96*pow(1.-vh,5.))))*nl*e*uLampC;}
 // The nearest lamp stands on one side of the street only. Close to the middle the one across takes over little by little, so a car there shows no edge
-vec3 lampAt(vec3 p,vec3 n,vec3 v,vec3 alb,float r,out float amt){amt=0.;vec3 o=vec3(0.);if(uLamp<=0.)return o;if(p.x>396.)return alb/PI*(uLamp*uLampT)*laneL(p,n);if(p.y>7.)return o;vec2 c=-369.+floor((p.xz+369.)/82.+.5)*82.,e=p.xz-c;for(int i=0;i<6*uOne;i++){int k=i>>1;float x=k==0?abs(e.x):k==1?abs(e.y):abs(e.x+e.y)*.7,w=.5*smoothstep(2.6,0.,x),a=0.;if((i&1)==0)w=1.-w;if(w<=0.)continue;vec3 L=lampPos(p,k);if((i&1)==1){if(k!=1)L.x=2.*c.x-L.x;if(k!=0)L.z=2.*c.y-L.z;}o+=w*lampOne(L,p,n,v,alb,r,a);amt+=w*a;}return o;}
+vec3 lampAt(vec3 p,vec3 n,vec3 v,vec3 alb,float r,out float amt){amt=0.;vec3 o=vec3(0.);if(p.x>396.)return alb/PI*max(uLamp*uLampT,3.2)*laneL(p,n);if(uLamp<=0.)return o;if(p.y>7.)return o;vec2 c=-369.+floor((p.xz+369.)/82.+.5)*82.,e=p.xz-c;for(int i=0;i<6*uOne;i++){int k=i>>1;float x=k==0?abs(e.x):k==1?abs(e.y):abs(e.x+e.y)*.7,w=.5*smoothstep(2.6,0.,x),a=0.;if((i&1)==0)w=1.-w;if(w<=0.)continue;vec3 L=lampPos(p,k);if((i&1)==1){if(k!=1)L.x=2.*c.x-L.x;if(k!=0)L.z=2.*c.y-L.z;}o+=w*lampOne(L,p,n,v,alb,r,a);amt+=w*a;}return o;}
 `;
 // Lights with a size: signs, screens, light strips, lit rooms behind glass, lamps of cars. fog.js picks them (pickGlow) and writes four vectors each:
 // middle and reach (below zero: stands in a room), half the width as a vector, half the height as a vector, colour; the three spare numbers are the way it faces
@@ -177,7 +177,7 @@ vec3 lit(inout Srf s,out float ind){ind=0.;float d=distance(s.p,uCam);wetten(s,d
  float sun=0.;
  vec3 c=(dif*amb/PI*(1.+(s.tr>1.?s.tr*.5-.5:s.tr))+env*fApprox(f0,r2,nv))*ao;float nl=dot(s.n,uSun),nw=s.tr>0.?(nl*.5+.5):nl;
  if(nw>0.){float sh=shadowAt(s.p+(s.tr>1.&&nl<0.?uSun*.45:vec3(0.)),s.tr>1.&&nl<0.?-s.n:s.n,d,uPass<.5);sh*=cloudSh(s.p);sun=sh;if(sh>0.){vec3 h=normalize(uSun-s.v);float nh=max(dot(s.n,h),0.),vh=clamp(dot(-s.v,h),0.,1.),nlc=max(nl,0.);vec3 F=f0+(1.-f0)*pow(1.-vh,5.);c+=uSunC*sh*CAUST(dif/PI*(s.tr>0.?thru(s,nl):vec3(nlc))+F*min(ggx(max(s.r,.09),nh,max(nlc,.001),nv),60.)*nlc*uSpec);}}
- float la;if(uLamp>0.)c+=lampAt(s.p,s.n,s.v,dif,s.r,la);if(uGLn>0)c+=glowAt(s.p,s.n,s.v,dif,f0,s.r,rm);
+ float la;if(uLamp>0.||s.p.x>396.)c+=lampAt(s.p,s.n,s.v,dif,s.r,la);if(uGLn>0)c+=glowAt(s.p,s.n,s.v,dif,f0,s.r,rm);
  for(int i=0;i<min(uPLn,3);i++){vec3 L=uPL[i*2].xyz-s.p;float l2=dot(L,L),rg=uPL[i*2].w;if(l2>rg*rg)continue;L*=inversesqrt(l2);float w=1.-l2/(rg*rg);c+=dif/PI*uPL[i*2+1].rgb*max(dot(s.n,L),0.)*w*w/(l2+.35);}
  if(s.rim>0.)c+=rimAt(s,nv,amb,sun);
  return c+s.e;}
